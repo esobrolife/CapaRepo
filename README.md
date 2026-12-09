@@ -1,58 +1,80 @@
 # CapaRepo
 
-基於 **Home Repo Pattern 改進版（混合架構）** 的個人公開共用設定與 Skills 儲存庫，支援 **Codex**、**Antigravity (agy)** 與 **Claude Code**。
+基於 **Home Repo Pattern 改進版（混合架構）** 的個人公開共用設定與 Skills 儲存庫，支援 **Codex**、**Antigravity (agy)** 與 **Claude Code**，並支援 **macOS / Windows / Linux** 跨平台運作。
 
 ## 目錄結構
 
 ```text
 CapaRepo/
-├── AGENTS.md                   # 共用入口規則主檔（SSOT）
-├── CLAUDE.md                   # 以 @AGENTS.md 引入，避免重複維護
-├── .local.env.example          # 本機私有設定範本（複製為 .local.env，不進 Git）
+├── AGENTS.md                       # 共用入口規則主檔（SSOT）
+├── CLAUDE.md                       # 以 @AGENTS.md 引入，避免重複維護
+├── .local.env.example              # 本機私有設定範本（複製為 .local.env，不進 Git）
+├── 開啟專案掛載管理.command / .bat   # 雙擊即開的跨平台專案掛載管理面板（免打指令）
 ├── docs/
-│   ├── rules/base.md           # 通用核心規則（含知識庫與 Skill/Rule 維護規範）
-│   ├── coding-standards.md     # 通用編碼慣例
-│   └── glossary.md             # 術語表
-├── skills/
-│   ├── default/                # 公開通用技能（所有專案預設掛載）
-│   │   └── knowledge-author/   # 自動產出「人機雙棲」知識頁與更新索引
-│   └── company/                # 公開但僅公司流程啟用的技能（如 bmad）
+│   ├── rules/base.md               # 通用核心規則（知識庫、Skill 自動歸位與 Bundles 規範）
+│   ├── coding-standards.md         # 通用編碼慣例
+│   └── glossary.md                 # 術語表
+├── skills/                         # 依領域分組的公開 Skill Bundles（按需多選掛載）
+│   ├── default/                    # 全專案預設通用（含自製 eso-knowledge-author）
+│   ├── company/                    # 公司流程限定
+│   ├── marketing/                  # 行銷／SEO／社群
+│   ├── blender/                    # 美術／Blender 3D
+│   └── photo/                      # 攝影／修圖
+├── knowledge/                      # 公開知識庫同步區（開啟 index.html 可離線閱讀）
 └── scripts/
-    └── setup-links.sh          # 專案層級掛載腳本（方案 B）
+    ├── project-hub.py / .html      # 專案掛載管理面板（port 8766）
+    ├── setup_links.py              # 跨平台核心掛載腳本（方案 B）
+    └── setup-links.sh              # Shell 薄外殼
 ```
 
-## 快速上手：掛載到目標專案
+---
 
-本儲存庫採用**方案 B（專案層級軟連結）**，不會寫入全域規則，也不會修改目標專案的 `.gitignore`（改寫入 `.git/info/exclude`）。
+## 給新使用者的 3 分鐘快速上手
+
+### 1. 直接開箱使用（不需建立私人知識庫也能用）
+1. Clone 本儲存庫：
+   ```bash
+   git clone https://github.com/esobrolife/CapaRepo.git
+   ```
+2. 啟動專案掛載管理面板：
+   * **macOS**：雙擊 `開啟專案掛載管理.command`
+   * **Windows**：雙擊 `開啟專案掛載管理.bat`
+   * **Linux / 終端機**：`python3 scripts/project-hub.py`
+3. 在瀏覽器點 **「📂 選擇資料夾」** 加入你的專案、勾選需要的 **Bundles**（`default`、`marketing`、`blender`、`photo` 等），撥動 **Link** 開關即可完成掛載（只寫入目標專案的 `.git/info/exclude`，絕不污染 `.gitignore`，也不覆蓋既有的 `AGENTS.md`）。
+
+### 2. 想建立屬於自己的 Private 知識庫（`KnowRepo`）？
+如果你想擁有跟本架構配套的「私人互動式知識庫（支援圖文、Chart.js 數據圖表、互動試算滑桿、一鍵切換公開／私人同步至 `CapaRepo/knowledge/`）」：
+
+1. 在 `CapaRepo` 目錄下啟動你的 Coding Agent（Codex / agy / Claude Code）。
+2. 直接貼上以下提示詞給 Agent：
+   > 請閱讀 `docs/rules/base.md` 與 `knowledge/30-resources/capa-system-guide/note.md`，幫我在 `CapaRepo` 同層建立一個獨立的 Private Git Repo `KnowRepo`（含互動閱讀入口 `index.html`、`shared/` 樣式與本地 Chart.js、`scripts/build-index.py`、`export-public.py`、`serve.py`、啟動檔與 `private-config/`、`private-skills/`），並幫我設定好本機的 `CapaRepo/.local.env`。
+
+---
+
+## 終端機掛載指令（選用）
+
+若習慣用 CLI 操作，也可直接呼叫 `setup_links.py`：
 
 ```bash
-# 1. 一般專案（個人／外包）：預設只掛通用規則與 default 技能（不含公司 bmad）
-./scripts/setup-links.sh link /path/to/your-project
+# 預設只掛載 default bundle
+python3 scripts/setup_links.py link /path/to/your-project
 
-# 2. 公司專案：加上 company 參數，額外掛載公司規則與 company 技能（如 bmad）
-./scripts/setup-links.sh link /path/to/company-project company
+# 多選領域 bundles（以逗號分隔，default 自動包含）
+python3 scripts/setup_links.py link /path/to/your-project default,marketing,blender
 
-# 3. 檢視掛載狀態
-./scripts/setup-links.sh status /path/to/your-project
+# 公司專案（額外掛載 company 規則與技能）
+python3 scripts/setup_links.py link /path/to/company-project company
 
-# 4. 一鍵乾淨移除掛載
-./scripts/setup-links.sh unlink /path/to/your-project
+# 檢視狀態 / 乾淨移除
+python3 scripts/setup_links.py status /path/to/your-project
+python3 scripts/setup_links.py unlink /path/to/your-project
 ```
-
-> 掛載完成後，若目標專案尚未引入規則，請在該專案的 `AGENTS.md`（或 `CLAUDE.md`）開頭加上提示讀取 `.capa/rules/base.md`（公司專案可再加一行 `.capa/rules/company.md`）。腳本絕不會覆蓋專案既有的 `AGENTS.md`。
 
 ## 跨專案任務啟動方式
 
 日常開發請直接在各專案目錄內啟動 Agent；僅在需要跨專案協作時，才從 `CapaRepo` 啟動：
 
 ```bash
-# Codex
 codex --add-dir ../project-a --add-dir ../project-b
-
-# Claude Code
 claude --add-dir ../project-a --add-dir ../project-b
 ```
-
-## 串接個人 Private Repo（選用）
-
-複製 `.local.env.example` 為 `.local.env`（已列入 `.gitignore`）並填入你的 Private Repo 路徑，即可在不公開私人資產的前提下，讓 `setup-links.sh` 與 `knowledge-author` 自動串接你的個人知識庫、私人技能與公司補充規則。

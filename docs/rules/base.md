@@ -97,6 +97,26 @@
 
 ---
 
-## 6. 一致的產出紀律
+## 6. Skill 尋找、安裝與自動歸位規範（所有 Agent 自動遵守）
+
+當使用者要求「尋找並安裝某個方面的 Skill」或「建立新 Skill」時，任何 Agent（Codex / agy / Claude Code）**必須**依以下 4 步自動歸位，避免 Skill 四散且不同步：
+
+1. **禁止散裝至單一工具全域目錄**：
+   - 除非使用者明確指定，否則**不要**直接把新 Skill 塞進 `~/.codex/skills/`、`~/.claude/skills/` 或 `~/.gemini/skills/`。
+   - 先讀取 `.capa/.local.env` 或 `CapaRepo/.local.env` 定位 `CAPA_REPO_DIR` 與 `PRIVATE_REPO_DIR`。
+2. **自動判斷落點（可見度 × Bundle）**：
+   - **公開可分享的外部／自製 Skill** → 放入 `${CAPA_REPO_DIR}/skills/<bundle>/`。
+   - **含個人私密語料、個人風格或公司機密的 Skill** → 放入 `${PRIVATE_REPO_DIR}/private-skills/<bundle>/`。
+   - **Bundle 選擇**：日常全專案通用放 `default/`；公司限定放 `company/`；特定領域放 `marketing/`、`blender/`、`photo/` 或依領域新開語意化小寫資料夾（若歸類不明確，先簡短向使用者確認一次再安裝）。
+3. **套用命名與衛生標準**：
+   - **自製 Skill**：資料夾名與 `SKILL.md` 的 `name` 一律加 `eso-` 前綴。
+   - **外部引入 Skill**：保留原名、附帶 `SOURCE.md`（記錄來源網址、安裝日期、授權與有無微調）並保留原 `LICENSE`。
+   - **清理雜檔**：嚴禁將 `node_modules/`、`.git/`、`__pycache__/` 或巢狀重複的 Skill 目錄納入倉庫。
+4. **即時同步生效**：
+   - 若當前工作目錄為已掛載 CapaRepo 的專案（存在 `.capa/linked-manifest.txt`），安裝後依該專案既有 Bundles 重跑一次 `setup_links.py`（或提示使用者於專案掛載管理面板勾選對應 Bundle），讓三家工具立即同步生效。
+
+---
+
+## 7. 一致的產出紀律
 
 - 當與使用者討論並定案新的 **知識、Skill 或 Rule** 時，任何 Agent 都必須直接依照上述結構、Public/Private 分流與格式進行產出或修改，並完成對應的索引或連結更新。
