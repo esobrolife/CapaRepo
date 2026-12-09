@@ -22,7 +22,7 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).resolve().parent
 CAPA_ROOT = SCRIPT_DIR.parent
 HTML_FILE = SCRIPT_DIR / "project-hub.html"
-SETUP_SCRIPT = SCRIPT_DIR / "setup-links.sh"
+SETUP_SCRIPT = SCRIPT_DIR / "setup_links.py"
 PORT = int(os.environ.get("CAPA_HUB_PORT", "8766"))
 
 
@@ -96,24 +96,49 @@ def enrich_projects(items: list[dict]) -> list[dict]:
 
 
 def run_setup(action: str, project_path: str, profile: str | None = None) -> str:
-    cmd = [str(SETUP_SCRIPT), action, project_path]
+    cmd = [sys.executable, str(SETUP_SCRIPT), action, project_path]
     if action == "link" and profile:
         cmd.append(profile)
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
-        raise RuntimeError((proc.stderr or proc.stdout).strip() or "setup-links.sh 執行失敗")
+        raise RuntimeError((proc.stderr or proc.stdout).strip() or "setup_links.py 執行失敗")
     return proc.stdout.strip()
 
 
-def pick_folder_macos() -> str:
-    proc = subprocess.run(
-        ["osascript", "-e", 'POSIX path of (choose folder with prompt "選擇要加入掛載清單的專案資料夾")'],
-        capture_output=True,
-        text=True,
-    )
-    if proc.returncode != 0:
+def pick_folder_cross_platform() -> str:
+    if sys.platform == "darwin":
+        proc = subprocess.run(
+            ["osascript", "-e", 'POSIX path of (choose folder with prompt "選擇要加入掛載清單的專案資料夾")'],
+            capture_output=True,
+            text=True,
+        )
+        return proc.stdout.strip().rstrip("/") if proc.returncode == 0 else ""
+
+    if sys.platform == "win32":
+        ps_cmd = (
+            "Add-Type -AssemblyName System.Windows.Forms; "
+            "$f = New-Object System.Windows.Forms.FolderBrowserDialog; "
+            "$f.Description = '選擇要加入掛載清單的專案資料夾'; "
+            "if ($f.ShowDialog() -eq 'OK') { Write-Output $f.SelectedPath }"
+        )
+        proc = subprocess.run(["powershell", "-NoProfile", "-Command", ps_cmd], capture_output=True, text=True)
+        return proc.stdout.strip() if proc.returncode == 0 else ""
+
+    # Linux fallback: zenity -> tkinter
+    proc = subprocess.run(["zenity", "--file-selection", "--directory"], capture_output=True, text=True)
+    if proc.returncode == 0:
+        return proc.stdout.strip()
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+
+        root = tk.Tk()
+        root.withdraw()
+        selected = filedialog.askdirectory(title="選擇要加入掛載清單的專案資料夾")
+        root.destroy()
+        return selected or ""
+    except Exception:
         return ""
-    return proc.stdout.strip().rstrip("/")
 
 
 class HubHandler(BaseHTTPRequestHandler):
@@ -162,7 +187,7 @@ class HubHandler(BaseHTTPRequestHandler):
 
         try:
             if self.path == "/api/pick-folder":
-                selected = pick_folder_macos()
+                selected = pick_folder_cross_platform()
                 self.send_json(200, {"ok": True, "path": selected})
                 return
 
