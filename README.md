@@ -1,5 +1,7 @@
 # CapaRepo
 
+> 📚 **線上閱讀公開知識庫**：[https://esobrolife.github.io/CapaRepo/knowledge/](https://esobrolife.github.io/CapaRepo/knowledge/)
+
 基於 **Home Repo Pattern 改進版（混合架構）** 的個人公開共用設定與 Skills 儲存庫，支援 **Codex**、**Antigravity (agy)** 與 **Claude Code**，並支援 **macOS / Windows / Linux** 跨平台運作。
 
 ## 目錄結構
