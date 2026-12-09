@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Home Repo Pattern 實務解析與改進指南</title>
+  <link rel="stylesheet" href="../../shared/reader.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="back-link" href="../../index.html">← 返回知識庫總覽</a>
+      <button id="themeToggle" class="theme-btn" type="button">🌙 深色</button>
+    </div>
+  </header>
+
+  <div class="article-layout">
+    <article class="article-main">
+      <header class="article-header">
+        <div class="tag-list">
+          <span class="badge badge-accent">參考資料 Resources</span>
+          <span class="badge">#ai-agent</span>
+          <span class="badge">#workflow</span>
+          <span class="badge">#git</span>
+          <span class="badge">#codex</span>
+          <span class="badge">#claude-code</span>
+        </div>
+        <h1>Home Repo Pattern 實務解析與改進指南</h1>
+        <p class="subtitle">多專案環境下的架構取捨，以及 Codex、Antigravity 與 Claude Code 的最佳落地配置</p>
+        <div class="meta-row">
+          <span>更新日期：2026-12-09</span>
+          <span>・</span>
+          <span>來源檔案：<code>note.md</code></span>
+        </div>
+      </header>
+
+      <h2>01. 什麼是 Home Repo Pattern？</h2>
+      <p>
+        <strong>Home Repo Pattern</strong> 是將跨專案共用的 Skills、Agent 設定檔（如 <code>AGENTS.md</code>）與開發規範集中到單一 Git 儲存庫，並在其中放置指向各獨立專案的「純文字導航指標」，讓開發者統一從 Home Repo 啟動 Coding Agent。
+      </p>
+
+      <div class="figure-card">
+        <svg viewBox="0 0 760 220" width="100%" role="img" aria-label="Home Repo 原始架構圖">
+          <rect x="20" y="20" width="270" height="180" rx="14" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" />
+          <text x="40" y="52" fill="var(--text)" font-size="16" font-weight="700">~/repos/home/（總入口）</text>
+          <text x="40" y="78" fill="var(--text-muted)" font-size="13">原始做法：Agent 統一在此啟動</text>
+          <rect x="40" y="96" width="230" height="26" rx="6" fill="var(--accent-soft)" />
+          <text x="52" y="114" fill="var(--accent-text)" font-size="13" font-weight="600">AGENTS.md（共用規則＋指標）</text>
+          <rect x="40" y="128" width="230" height="26" rx="6" fill="var(--surface-muted)" />
+          <text x="52" y="146" fill="var(--text)" font-size="13">skills/（跨專案共用技能）</text>
+          <rect x="40" y="160" width="230" height="26" rx="6" fill="var(--surface-muted)" />
+          <text x="52" y="178" fill="var(--text)" font-size="13">docs/（編碼規範、術語表）</text>
+
+          <path d="M290 110 C350 110, 360 50, 440 50" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4" />
+          <path d="M290 110 L440 110" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4" />
+          <path d="M290 110 C350 110, 360 170, 440 170" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4" />
+
+          <rect x="440" y="24" width="300" height="50" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="458" y="46" fill="var(--text)" font-size="14" font-weight="700">project-a/</text>
+          <text x="458" y="64" fill="var(--text-muted)" font-size="12">獨立 Git + 專案專屬 AGENTS.md</text>
+
+          <rect x="440" y="85" width="300" height="50" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="458" y="107" fill="var(--text)" font-size="14" font-weight="700">project-b/</text>
+          <text x="458" y="125" fill="var(--text-muted)" font-size="12">獨立 Git + 專案專屬 AGENTS.md</text>
+
+          <rect x="440" y="146" width="300" height="50" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="458" y="168" fill="var(--text)" font-size="14" font-weight="700">project-c/</text>
+          <text x="458" y="186" fill="var(--text-muted)" font-size="12">獨立 Git + 專案專屬 AGENTS.md</text>
+        </svg>
+        <div class="figure-caption">圖 1：原始 Home Repo Pattern 架構示意圖</div>
+      </div>
+
+      <h2>02. 核心用途與主要優點</h2>
+      <div class="two-col">
+        <div class="info-box">
+          <h3>核心適用場景</h3>
+          <ul>
+            <li><strong>多 Repo 跨專案協作</strong>：前後端分離、微服務等需同時修改多個 Repo 的開發情境。</li>
+            <li><strong>共用資產版本控制</strong>：取代本機 <code>~/.codex/</code>、<code>~/.claude/</code> 難以版控的目錄。</li>
+            <li><strong>輕量取代 Monorepo</strong>：公私有 Repo 混用或不願合併歷史時的統一入口。</li>
+            <li><strong>CI 與自動化</strong>：沙盒拉取 Home Repo 後即可按指標自動 Clone 其他專案。</li>
+          </ul>
+        </div>
+        <div class="info-box">
+          <h3>主要優點</h3>
+          <ul>
+            <li><strong>單一真相來源（SSOT）</strong>：修改一次即全專案生效，消除重複設定。</li>
+            <li><strong>不破壞既有架構</strong>：比 Git Submodules 更輕量，不動原專案 Git 歷史。</li>
+            <li><strong>全局視野與批次修改</strong>：適合跨專案架構重構與規劃。</li>
+            <li><strong>漸進式擴展</strong>：少量專案平鋪列出，量大時依領域拆分清單。</li>
+          </ul>
+        </div>
+      </div>
+
+      <h2>03. 轉折：實務上的缺點與踩雷點</h2>
+      <div class="callout danger">
+        <strong>核心矛盾</strong>
+        此 Pattern 假設「所有工作都從 Home Repo 啟動」，但主流 Coding Agent 的記憶與安全機制皆綁定於「啟動目錄（CWD）」，硬套會與工具底層設計直接衝突。
+      </div>
+      <ul>
+        <li><strong>Session 歷史與自動記憶混亂</strong>：所有專案從同一個目錄啟動時，A、B、C 的對話紀錄與 Auto-Memory 混在同一個記憶池中，重開 Session 時極易上下文串台。</li>
+        <li><strong>沙盒寫入權限受阻</strong>：部分工具（如 Codex）預設鎖定只能寫入啟動當下的 Git Repo，跨目錄修改 <code>../project-a</code> 會被沙盒攔截。</li>
+        <li><strong>獨立專案的額外負擔</strong>：90% 時間只需在單一專案作業，統一從 <code>home/</code> 啟動反而增加路徑跳轉與誤改風險。</li>
+      </ul>
+
+      <h2>04. 改進方案：「只取一半」的混合架構</h2>
+      <p>
+        保留 Home Repo 作為<strong>純共用設定與 Skills 倉庫</strong>的優點，但放棄「所有任務都從 Home 啟動」的做法，改為<strong>日常獨立啟動、跨專案才進 Home</strong>。
+      </p>
+
+      <div class="figure-card">
+        <svg viewBox="0 0 760 250" width="100%" role="img" aria-label="改進後的混合架構圖">
+          <rect x="140" y="14" width="480" height="72" rx="14" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2" />
+          <text x="380" y="42" text-anchor="middle" fill="var(--accent-text)" font-size="16" font-weight="700">CapaRepo（純共用設定與 Skills 倉庫）</text>
+          <text x="380" y="66" text-anchor="middle" fill="var(--text-muted)" font-size="13">集中 Git 版控：AGENTS.md、CLAUDE.md、docs/rules/、skills/</text>
+
+          <line x1="380" y1="86" x2="380" y2="118" stroke="var(--accent)" stroke-width="2" />
+          <line x1="130" y1="118" x2="630" y2="118" stroke="var(--accent)" stroke-width="2" />
+          <line x1="130" y1="118" x2="130" y2="146" stroke="var(--accent)" stroke-width="2" />
+          <line x1="380" y1="118" x2="380" y2="146" stroke="var(--accent)" stroke-width="2" />
+          <line x1="630" y1="118" x2="630" y2="146" stroke="var(--accent)" stroke-width="2" />
+          <text x="380" y="111" text-anchor="middle" fill="var(--accent-text)" font-size="12" font-weight="600">Symlink 專案層級掛載（寫入 .git/info/exclude）</text>
+
+          <rect x="20" y="146" width="220" height="86" rx="12" fill="var(--surface)" stroke="var(--success)" stroke-width="1.8" />
+          <text x="38" y="172" fill="var(--text)" font-size="14" font-weight="700">公司專案（+company）</text>
+          <text x="38" y="194" fill="var(--success)" font-size="12">✓ 獨立記憶 / Session / Sandbox</text>
+          <text x="38" y="214" fill="var(--text-muted)" font-size="12">✓ 額外掛載 company 規則與 bmad</text>
+
+          <rect x="270" y="146" width="220" height="86" rx="12" fill="var(--surface)" stroke="var(--success)" stroke-width="1.8" />
+          <text x="288" y="172" fill="var(--text)" font-size="14" font-weight="700">個人專案（default）</text>
+          <text x="288" y="194" fill="var(--success)" font-size="12">✓ 獨立記憶 / Session / Sandbox</text>
+          <text x="288" y="214" fill="var(--text-muted)" font-size="12">✓ 乾淨隔離，不含公司 bmad</text>
+
+          <rect x="520" y="146" width="220" height="86" rx="12" fill="var(--surface)" stroke="var(--success)" stroke-width="1.8" />
+          <text x="538" y="172" fill="var(--text)" font-size="14" font-weight="700">外包專案（default）</text>
+          <text x="538" y="194" fill="var(--success)" font-size="12">✓ 獨立記憶 / Session / Sandbox</text>
+          <text x="538" y="214" fill="var(--text-muted)" font-size="12">✓ 零 git diff，不污染客戶倉庫</text>
+        </svg>
+        <div class="figure-caption">圖 2：改進後的混合架構——日常獨立啟動，透過 Symlink 依 Profile 注入共用規則與技能</div>
+      </div>
+
+      <h2>05. Codex 與 Claude Code 實務配置對照</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>設計面向</th>
+              <th>OpenAI Codex</th>
+              <th>Anthropic Claude Code</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>設定檔名稱</strong></td>
+              <td><code>AGENTS.md</code></td>
+              <td><code>CLAUDE.md</code>（可用 <code>@AGENTS.md</code> 引入）</td>
+            </tr>
+            <tr>
+              <td><strong>共用規則同步</strong></td>
+              <td>全域連結 <code>~/.codex/AGENTS.md</code> 或專案內 <code>.capa/rules/</code></td>
+              <td>全域連結 <code>~/.claude/CLAUDE.md</code> 或專案內 <code>.capa/rules/</code></td>
+            </tr>
+            <tr>
+              <td><strong>共用 Skills 同步</strong></td>
+              <td><code>~/.codex/skills/</code> 或專案內 <code>.agents/skills/</code></td>
+              <td><code>~/.claude/skills/</code> 或專案內 <code>.claude/skills/</code></td>
+            </tr>
+            <tr>
+              <td><strong>日常啟動位置</strong></td>
+              <td>各專案資料夾內執行 <code>codex</code></td>
+              <td>各專案資料夾內執行 <code>claude</code></td>
+            </tr>
+            <tr>
+              <td><strong>跨專案啟動方式</strong></td>
+              <td><code>codex --add-dir ../project-a --add-dir ../project-b</code></td>
+              <td><code>claude --add-dir ../project-a --add-dir ../project-b</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout success">
+        <strong>實務落地關鍵</strong>
+        同時使用多家工具時，以 <code>AGENTS.md</code> 為主檔並在 <code>CLAUDE.md</code> 僅寫入 <code>@AGENTS.md</code>；若本機有多種不同性質專案（如公司／個人／外包），改採專案層級 Symlink 並寫入 <code>.git/info/exclude</code>，就能在不改動 <code>.gitignore</code> 的前提下達成完美隔離。
+      </div>
+    </article>
+
+    <aside class="toc-sidebar">
+      <h4>章節目錄</h4>
+      <ul id="tocList" class="toc-list"></ul>
+    </aside>
+  </div>
+
+  <script src="../../shared/reader.js"></script>
+</body>
+</html>

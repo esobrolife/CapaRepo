@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>個人知識庫總覽</title>
+  <link rel="stylesheet" href="shared/reader.css" />
+  <style>
+    .hero {
+      margin-bottom: 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .hero h1 {
+      margin: 0 0 6px;
+      font-size: 1.9rem;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0;
+      color: var(--text-muted);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sync-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .sync-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin: 18px 0 14px;
+    }
+
+    .search-input {
+      flex: 1 1 260px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+    }
+    .search-input:focus {
+      border-color: var(--accent);
+    }
+
+    .toggle-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .pill-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .pill-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+    .pill-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .stats-bar {
+      font-size: 0.86rem;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .knowledge-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 16px;
+    }
+
+    .knowledge-grid.list-view {
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .k-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      color: var(--text);
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+    .k-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+
+    .knowledge-grid.list-view .k-card {
+      flex-direction: row;
+      align-items: center;
+      padding: 14px 18px;
+      gap: 16px;
+    }
+
+    .k-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .k-card-link {
+      color: inherit;
+      text-decoration: none;
+      display: block;
+    }
+    .k-card-link:hover {
+      text-decoration: none;
+    }
+    .k-card-link:hover .k-card-title {
+      color: var(--accent);
+    }
+
+    .k-card-title {
+      font-size: 1.12rem;
+      font-weight: 700;
+      margin: 4px 0 6px;
+      color: var(--text);
+      transition: color 0.14s ease;
+    }
+
+    .k-card-summary {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      margin: 0 0 12px;
+      line-height: 1.55;
+    }
+
+    .knowledge-grid.list-view .k-card-summary {
+      margin: 2px 0 0;
+    }
+
+    .k-card-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: auto;
+    }
+
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* Visibility switch button */
+    .vis-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .vis-switch.is-public {
+      background: var(--success-soft);
+      color: var(--success);
+      border-color: color-mix(in srgb, var(--success) 40%, transparent);
+    }
+    .vis-switch.is-private {
+      background: var(--surface-muted);
+      color: var(--text-muted);
+    }
+    .vis-switch:hover {
+      transform: scale(1.03);
+    }
+    .vis-switch:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 90;
+      background: var(--text);
+      color: var(--surface);
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" id="brandTitle">📚 個人知識庫 Knowledge Hub</div>
+      <div class="topbar-actions">
+        <button id="syncNowBtn" class="sync-btn" type="button" style="display:none;">🔄 立即同步公開區</button>
+        <button id="themeToggle" class="theme-btn" type="button">🌙 深色</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <h1 id="heroTitle">知識總覽入口</h1>
+        <p id="heroSub">點擊卡片直接進入圖文互動閱讀頁・支援分類、標籤與關鍵字檢索</p>
+      </div>
+    </section>
+
+    <div class="toolbar">
+      <input
+        id="searchInput"
+        class="search-input"
+        type="search"
+        placeholder="搜尋標題、摘要或標籤（例如：home repo、估值、滑桿）..."
+      />
+      <div class="toggle-group">
+        <button id="visAllBtn" class="pill-btn active" type="button">全部</button>
+        <button id="visPublicBtn" class="pill-btn" type="button">🌐 公開</button>
+        <button id="visPrivateBtn" class="pill-btn" type="button">🔒 私人</button>
+        <button id="interactiveOnlyBtn" class="pill-btn" type="button">⚡ 互動頁</button>
+        <button id="viewToggleBtn" class="pill-btn" type="button">☰ 清單檢視</button>
+      </div>
+    </div>
+
+    <div id="categoryFilters" class="filter-row"></div>
+    <div id="tagFilters" class="filter-row"></div>
+
+    <div class="stats-bar">
+      <span id="resultCount">載入中...</span>
+      <span id="generatedAt"></span>
+    </div>
+
+    <section id="knowledgeGrid" class="knowledge-grid"></section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="manifest.js"></script>
+  <script src="shared/reader.js"></script>
+  <script>
+    (function () {
+      const data = window.KNOWLEDGE_MANIFEST || { mode: "private", categories: [], items: [], generatedAt: "" };
+      const isPublicSite = data.mode === "public";
+      let serverOnline = false;
+
+      let activeCategory = "all";
+      let activeTag = "all";
+      let activeVis = "all";
+      let interactiveOnly = false;
+      let isListView = false;
+      let query = "";
+
+      const grid = document.getElementById("knowledgeGrid");
+      const catWrap = document.getElementById("categoryFilters");
+      const tagWrap = document.getElementById("tagFilters");
+      const searchInput = document.getElementById("searchInput");
+      const interactiveBtn = document.getElementById("interactiveOnlyBtn");
+      const viewBtn = document.getElementById("viewToggleBtn");
+      const visAllBtn = document.getElementById("visAllBtn");
+      const visPublicBtn = document.getElementById("visPublicBtn");
+      const visPrivateBtn = document.getElementById("visPrivateBtn");
+      const syncNowBtn = document.getElementById("syncNowBtn");
+      const resultCount = document.getElementById("resultCount");
+      const generatedAt = document.getElementById("generatedAt");
+      const toastEl = document.getElementById("toast");
+
+      if (isPublicSite) {
+        document.getElementById("brandTitle").textContent = "📚 公開知識庫 Public Knowledge";
+        document.getElementById("heroTitle").textContent = "公開知識總覽";
+        visAllBtn.style.display = "none";
+        visPublicBtn.style.display = "none";
+        visPrivateBtn.style.display = "none";
+      }
+
+      if (data.generatedAt) {
+        generatedAt.textContent = "索引更新：" + data.generatedAt;
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 3200);
+      }
+
+      // 偵測是否透過「開啟知識庫.command」啟動的本機服務開啟
+      if (!isPublicSite && window.location.protocol.startsWith("http")) {
+        fetch("/api/health")
+          .then((r) => (r.ok ? r.json() : null))
+          .then((res) => {
+            if (res && res.ok) {
+              serverOnline = true;
+              syncNowBtn.style.display = "inline-flex";
+              document.getElementById("heroSub").textContent =
+                "點擊卡片進入閱讀頁・點卡片右上角開關即可即時切換「公開／私人」並自動同步至 CapaRepo/knowledge";
+            }
+          })
+          .catch(() => {});
+      }
+
+      syncNowBtn.addEventListener("click", async () => {
+        syncNowBtn.disabled = true;
+        try {
+          const resp = await fetch("/api/sync", { method: "POST", body: "{}" });
+          const res = await resp.json();
+          if (res.ok) {
+            data.items = res.items;
+            renderAll();
+            showToast(`✓ 同步完成（公開 ${res.publicCount} 篇已更新至 CapaRepo/knowledge）`);
+          } else {
+            showToast("同步失敗：" + (res.error || "未知錯誤"));
+          }
+        } catch (err) {
+          showToast("同步失敗：" + err.message);
+        } finally {
+          syncNowBtn.disabled = false;
+        }
+      });
+
+      function setVisFilter(val) {
+        activeVis = val;
+        visAllBtn.classList.toggle("active", val === "all");
+        visPublicBtn.classList.toggle("active", val === "public");
+        visPrivateBtn.classList.toggle("active", val === "private");
+        renderGrid();
+      }
+      visAllBtn.addEventListener("click", () => setVisFilter("all"));
+      visPublicBtn.addEventListener("click", () => setVisFilter("public"));
+      visPrivateBtn.addEventListener("click", () => setVisFilter("private"));
+
+      function renderCategories() {
+        catWrap.innerHTML = "";
+        catWrap.appendChild(
+          makePill("全部分類 (" + data.items.length + ")", activeCategory === "all", () => {
+            activeCategory = "all";
+            renderAll();
+          })
+        );
+        data.categories.forEach((c) => {
+          const count = data.items.filter((i) => i.category === c.key).length;
+          if (count === 0) return;
+          catWrap.appendChild(
+            makePill(c.label + " (" + count + ")", activeCategory === c.key, () => {
+              activeCategory = c.key;
+              renderAll();
+            })
+          );
+        });
+      }
+
+      function renderTags() {
+        tagWrap.innerHTML = "";
+        const tagCounts = {};
+        data.items.forEach((item) => {
+          (item.tags || []).forEach((t) => {
+            tagCounts[t] = (tagCounts[t] || 0) + 1;
+          });
+        });
+        const tags = Object.keys(tagCounts).sort();
+        if (!tags.length) return;
+
+        tagWrap.appendChild(
+          makePill("# 全部標籤", activeTag === "all", () => {
+            activeTag = "all";
+            renderAll();
+          })
+        );
+        tags.forEach((tag) => {
+          tagWrap.appendChild(
+            makePill("#" + tag, activeTag === tag, () => {
+              activeTag = activeTag === tag ? "all" : tag;
+              renderAll();
+            })
+          );
+        });
+      }
+
+      function makePill(text, isActive, onClick) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "pill-btn" + (isActive ? " active" : "");
+        btn.textContent = text;
+        btn.addEventListener("click", onClick);
+        return btn;
+      }
+
+      async function toggleItemVisibility(item, btnEl) {
+        if (!serverOnline) {
+          showToast("請雙擊 Knowledge 資料夾內的「開啟知識庫.command」以啟用一鍵切換與同步");
+          return;
+        }
+        const nextVis = item.visibility === "public" ? "private" : "public";
+        btnEl.disabled = true;
+        try {
+          const resp = await fetch("/api/toggle-visibility", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: item.id, visibility: nextVis }),
+          });
+          const res = await resp.json();
+          if (res.ok) {
+            data.items = res.items;
+            renderAll();
+            showToast(
+              nextVis === "public"
+                ? `🌐 已將「${item.title}」設為公開並同步至 CapaRepo/knowledge`
+                : `🔒 已將「${item.title}」設為私人並從公開區移除`
+            );
+          } else {
+            showToast("切換失敗：" + (res.error || "未知錯誤"));
+          }
+        } catch (err) {
+          showToast("切換失敗：" + err.message);
+        } finally {
+          btnEl.disabled = false;
+        }
+      }
+
+      function renderGrid() {
+        const q = query.trim().toLowerCase();
+        const filtered = data.items.filter((item) => {
+          if (activeCategory !== "all" && item.category !== activeCategory) return false;
+          if (activeTag !== "all" && !(item.tags || []).includes(activeTag)) return false;
+          if (!isPublicSite && activeVis !== "all" && item.visibility !== activeVis) return false;
+          if (interactiveOnly && !item.interactive) return false;
+          if (q) {
+            const hay = [item.title, item.summary, item.categoryLabel, ...(item.tags || [])]
+              .join(" ")
+              .toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        resultCount.textContent = `顯示 ${filtered.length} / ${data.items.length} 篇知識`;
+        grid.className = "knowledge-grid" + (isListView ? " list-view" : "");
+        grid.innerHTML = "";
+
+        if (!filtered.length) {
+          grid.innerHTML = '<div class="empty-state">找不到符合條件的知識筆記，請試著調整篩選或搜尋關鍵字。</div>';
+          return;
+        }
+
+        filtered.forEach((item) => {
+          const card = document.createElement("article");
+          card.className = "k-card";
+
+          const isPub = item.visibility === "public";
+          const tagsHtml = (item.tags || [])
+            .map((t) => `<span class="badge">#${escapeHtml(t)}</span>`)
+            .join("");
+
+          const visBtnHtml = isPublicSite
+            ? ""
+            : `<button type="button" class="vis-switch ${isPub ? "is-public" : "is-private"}" title="點擊切換公開／私人並自動同步">${isPub ? "🌐 公開" : "🔒 私人"}</button>`;
+
+          card.innerHTML = `
+            <div style="flex:1; min-width:0;">
+              <div class="k-card-top">
+                <div class="tag-list">
+                  <span class="badge badge-accent">${escapeHtml(item.categoryLabel)}</span>
+                  ${item.interactive ? '<span class="badge badge-interactive">⚡ 互動試算／圖表</span>' : ""}
+                </div>
+                ${visBtnHtml}
+              </div>
+              <a class="k-card-link" href="${escapeHtml(item.htmlPath || item.notePath)}">
+                <div class="k-card-title">${escapeHtml(item.title)}</div>
+                <p class="k-card-summary">${escapeHtml(item.summary || "點擊開啟閱讀")}</p>
+              </a>
+            </div>
+            <div class="k-card-footer">
+              <div class="tag-list">${tagsHtml}</div>
+              <span>${escapeHtml(item.updated || "")}</span>
+            </div>
+          `;
+
+          const visBtn = card.querySelector(".vis-switch");
+          if (visBtn) {
+            visBtn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              toggleItemVisibility(item, visBtn);
+            });
+          }
+
+          grid.appendChild(card);
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function renderAll() {
+        renderCategories();
+        renderTags();
+        renderGrid();
+      }
+
+      searchInput.addEventListener("input", (e) => {
+        query = e.target.value;
+        renderGrid();
+      });
+
+      interactiveBtn.addEventListener("click", () => {
+        interactiveOnly = !interactiveOnly;
+        interactiveBtn.classList.toggle("active", interactiveOnly);
+        renderGrid();
+      });
+
+      viewBtn.addEventListener("click", () => {
+        isListView = !isListView;
+        viewBtn.textContent = isListView ? "▦ 卡片檢視" : "☰ 清單檢視";
+        renderGrid();
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

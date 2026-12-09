@@ -1,0 +1,13 @@
+# macOS & OS files
+.DS_Store
+Thumbs.db
+
+# Local private configuration (never commit)
+.local.env
+AGENTS.local.md
+
+# Editor & temp files
+*.swp
+*.tmp
+.vscode/
+.idea/
