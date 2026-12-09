@@ -430,8 +430,8 @@
       <div class="guide-card">
         <h3>🎛️ Profile 參數說明</h3>
         <ul>
-          <li><strong><code>default</code>（一般：個人／外包）</strong>：只掛載通用規則（<code>base.md</code>）與通用 Skills（公開＋私人 <code>default/</code>），<strong>不含</strong>公司規則與 <code>bmad</code>。</li>
-          <li><strong><code>company</code>（公司專案）</strong>：除了通用項目，<strong>額外多掛載</strong>公司規則（<code>company.md</code>）與公司限定 Skills（如 <code>bmad</code>）。</li>
+          <li><strong><code>default</code>（一般）</strong>：只掛載通用規則（<code>base.md</code>）與 <code>default/</code> 通用 Skills，<strong>不含</strong>公司規則與 <code>company/</code> 技能。</li>
+          <li><strong><code>company</code>（公司）</strong>：除了通用項目，<strong>額外多掛載</strong>公司規則（<code>company.md</code>）與 <code>company/</code> 限定 Skills。</li>
         </ul>
       </div>
       <div class="guide-card">
@@ -585,7 +585,7 @@
         renderBucket(
           companySkillsEl,
           compList,
-          "尚無公司限定 Skill（可放於 CapaRepo/skills/company/ 如 bmad，或 KnowRepo/private-skills/company/）"
+          "尚無公司限定 Skill（可放於 CapaRepo/skills/company/ 或 KnowRepo/private-skills/company/）"
         );
       }
 
@@ -647,7 +647,7 @@
             <div>
               <select class="select row-profile" ${!p.exists ? "disabled" : ""}>
                 <option value="default" ${p.profile === "default" ? "selected" : ""}>default（一般）</option>
-                <option value="company" ${p.profile === "company" ? "selected" : ""}>company（含 bmad）</option>
+                <option value="company" ${p.profile === "company" ? "selected" : ""}>company（公司）</option>
               </select>
             </div>
             <div>
