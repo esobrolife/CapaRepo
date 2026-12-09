@@ -463,21 +463,11 @@
     <section class="add-panel">
       <button id="pickBtn" class="btn" type="button">📂 選擇資料夾</button>
       <input id="pathInput" class="input input-path" type="text" placeholder="選擇或貼上專案資料夾絕對路徑..." />
-      <select id="groupSelect" class="select">
-        <option value="個人">個人</option>
-        <option value="公司">公司</option>
-        <option value="外包">外包</option>
-        <option value="其他">其他</option>
-      </select>
-      <select id="profileSelect" class="select">
-        <option value="default">default（一般）</option>
-        <option value="company">company（含 bmad）</option>
-      </select>
       <button id="addBtn" class="btn btn-primary" type="button">＋ 加入清單</button>
     </section>
 
     <div class="filter-bar">
-      <div id="groupFilters" class="pill-group"></div>
+      <div id="statusFilters" class="pill-group"></div>
       <span id="metaInfo" style="font-size:0.84rem; color:var(--text-muted);"></span>
     </div>
 
@@ -500,17 +490,15 @@
       const THEME_KEY = "capa-project-hub-theme";
       let projects = [];
       let skills = [];
-      let activeGroup = "全部";
+      let activeFilter = "all";
 
       const listEl = document.getElementById("projectList");
-      const groupFiltersEl = document.getElementById("groupFilters");
+      const statusFiltersEl = document.getElementById("statusFilters");
       const metaInfoEl = document.getElementById("metaInfo");
       const skillCountInfoEl = document.getElementById("skillCountInfo");
       const defaultSkillsEl = document.getElementById("defaultSkillsList");
       const companySkillsEl = document.getElementById("companySkillsList");
       const pathInput = document.getElementById("pathInput");
-      const groupSelect = document.getElementById("groupSelect");
-      const profileSelect = document.getElementById("profileSelect");
       const toastEl = document.getElementById("toast");
 
       let toastTimer = null;
@@ -532,11 +520,6 @@
         const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
         localStorage.setItem(THEME_KEY, next);
         applyTheme(next);
-      });
-
-      // Group select auto-suggests profile
-      groupSelect.addEventListener("change", () => {
-        profileSelect.value = groupSelect.value === "公司" ? "company" : "default";
       });
 
       async function api(url, payload) {
@@ -607,29 +590,38 @@
       }
 
       function renderFilters() {
-        const groups = ["全部", ...Array.from(new Set(projects.map((p) => p.group || "其他")))];
-        groupFiltersEl.innerHTML = "";
-        groups.forEach((g) => {
-          const count = g === "全部" ? projects.length : projects.filter((p) => (p.group || "其他") === g).length;
+        const linkedCount = projects.filter((p) => p.linked).length;
+        const unlinkedCount = projects.length - linkedCount;
+        const tabs = [
+          { key: "all", label: `全部 (${projects.length})` },
+          { key: "linked", label: `已掛載 (${linkedCount})` },
+          { key: "unlinked", label: `未掛載 (${unlinkedCount})` },
+        ];
+        statusFiltersEl.innerHTML = "";
+        tabs.forEach((t) => {
           const btn = document.createElement("button");
           btn.type = "button";
-          btn.className = "pill" + (activeGroup === g ? " active" : "");
-          btn.textContent = `${g} (${count})`;
+          btn.className = "pill" + (activeFilter === t.key ? " active" : "");
+          btn.textContent = t.label;
           btn.addEventListener("click", () => {
-            activeGroup = g;
+            activeFilter = t.key;
             render();
           });
-          groupFiltersEl.appendChild(btn);
+          statusFiltersEl.appendChild(btn);
         });
       }
 
       function render() {
         renderFilters();
-        const filtered = activeGroup === "全部" ? projects : projects.filter((p) => (p.group || "其他") === activeGroup);
+        const filtered = projects.filter((p) => {
+          if (activeFilter === "linked") return p.linked;
+          if (activeFilter === "unlinked") return !p.linked;
+          return true;
+        });
         listEl.innerHTML = "";
 
         if (!filtered.length) {
-          listEl.innerHTML = '<div style="padding:32px; text-align:center; color:var(--text-muted);">目前清單沒有專案，請從上方加入資料夾。</div>';
+          listEl.innerHTML = '<div style="padding:32px; text-align:center; color:var(--text-muted);">目前沒有符合條件的專案。</div>';
           return;
         }
 
@@ -648,7 +640,6 @@
             <div>
               <div class="proj-name">
                 <span>${escapeHtml(p.name)}</span>
-                <span class="badge badge-group">${escapeHtml(p.group || "其他")}</span>
               </div>
               <div class="proj-path">${escapeHtml(p.path)}</div>
             </div>
@@ -734,13 +725,6 @@
           const res = await api("/api/pick-folder", {});
           if (res.path) {
             pathInput.value = res.path;
-            if (res.path.includes("/PF/")) {
-              groupSelect.value = "公司";
-              profileSelect.value = "company";
-            } else if (res.path.includes("OutSource")) {
-              groupSelect.value = "外包";
-              profileSelect.value = "default";
-            }
           }
         } catch (err) {
           showToast(err.message);
@@ -756,13 +740,12 @@
         try {
           const res = await api("/api/projects/add", {
             path: p,
-            group: groupSelect.value,
-            profile: profileSelect.value,
+            profile: "default",
           });
           projects = res.projects;
           pathInput.value = "";
           render();
-          showToast("✓ 已加入專案清單");
+          showToast("✓ 已加入專案清單（可直接在該列調整參數與掛載）");
         } catch (err) {
           showToast("加入失敗：" + err.message);
         }
