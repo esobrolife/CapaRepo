@@ -25,6 +25,7 @@ visibility: private
 
 ## HTML 頁面骨架（離線可用）
 
+- `<head>` 內一律加上內嵌 SVG Favicon：`<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>" />`
 - 共用資源相對路徑：
   - 若位於 `<category>/<slug>/index.html`（深度 2）：使用 `../../shared/reader.css`、`../../shared/reader.js`、`../../shared/vendor/chart.umd.min.js`、`../../index.html`。
   - 若位於 `<category>/<subtopic>/<slug>/index.html`（深度 3）：使用 `../../../shared/...` 與 `../../../index.html`。
