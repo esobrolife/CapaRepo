@@ -270,7 +270,8 @@
     <div class="topbar-inner">
       <div class="brand" id="brandTitle">📚 個人知識庫 Knowledge Hub</div>
       <div class="topbar-actions">
-        <button id="syncNowBtn" class="sync-btn" type="button" style="display:none;">🔄 立即同步公開區</button>
+        <button id="syncNowBtn" class="sync-btn" type="button" style="display:none;">🔄 同步公開區</button>
+        <button id="publishBtn" class="sync-btn" type="button" style="display:none; background:var(--accent); color:#fff; border-color:var(--accent);">☁️ 推送至 GitHub</button>
         <button id="themeToggle" class="theme-btn" type="button">🌙 深色</button>
       </div>
     </div>
@@ -338,6 +339,7 @@
       const visPublicBtn = document.getElementById("visPublicBtn");
       const visPrivateBtn = document.getElementById("visPrivateBtn");
       const syncNowBtn = document.getElementById("syncNowBtn");
+      const publishBtn = document.getElementById("publishBtn");
       const resultCount = document.getElementById("resultCount");
       const generatedAt = document.getElementById("generatedAt");
       const toastEl = document.getElementById("toast");
@@ -370,8 +372,9 @@
             if (res && res.ok) {
               serverOnline = true;
               syncNowBtn.style.display = "inline-flex";
+              publishBtn.style.display = "inline-flex";
               document.getElementById("heroSub").textContent =
-                "點擊卡片進入閱讀頁・點卡片右上角開關即可即時切換「公開／私人」並自動同步至 CapaRepo/knowledge";
+                "點擊卡片進入閱讀頁・點右上角開關切換「公開／私人」同步本機，確認後點「推送至 GitHub」正式發布";
             }
           })
           .catch(() => {});
@@ -393,6 +396,41 @@
           showToast("同步失敗：" + err.message);
         } finally {
           syncNowBtn.disabled = false;
+        }
+      });
+
+      publishBtn.addEventListener("click", async () => {
+        const pubCount = data.items.filter((i) => i.visibility === "public").length;
+        const ok = window.confirm(
+          `即將把 KnowRepo（Private）與 CapaRepo/knowledge（目前共 ${pubCount} 篇公開知識）Commit 並推送至 GitHub，確定要發布嗎？`
+        );
+        if (!ok) return;
+
+        publishBtn.disabled = true;
+        const oldText = publishBtn.textContent;
+        publishBtn.textContent = "⏳ 推送中...";
+        try {
+          const resp = await fetch("/api/publish", { method: "POST", body: "{}" });
+          const res = await resp.json();
+          if (res.ok) {
+            data.items = res.items;
+            renderAll();
+            const pushed = [];
+            if (res.knowPushed) pushed.push("KnowRepo");
+            if (res.capaPushed) pushed.push("CapaRepo/knowledge");
+            if (pushed.length) {
+              showToast(`☁️ 已成功推送至 GitHub：${pushed.join(" & ")}`);
+            } else {
+              showToast("✓ 目前已是最新狀態，沒有新的變更需要推送");
+            }
+          } else {
+            showToast("推送失敗：" + (res.error || "未知錯誤"));
+          }
+        } catch (err) {
+          showToast("推送失敗：" + err.message);
+        } finally {
+          publishBtn.disabled = false;
+          publishBtn.textContent = oldText;
         }
       });
 
