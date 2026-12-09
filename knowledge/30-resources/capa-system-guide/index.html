@@ -120,21 +120,64 @@
         </table>
       </div>
 
-      <h2>3. 給朋友：3 分鐘複製這套系統</h2>
+      <h2>3. 多人／團隊共用版（Common Repo）改造重點</h2>
+      <p>
+        本架構原本就具備跨平台、<code>.local.env</code> 隔離與 Bundles 模組化特性；若未來要轉為<strong>團隊多人共同發 PR 維護的 Common Repo</strong>，只需調整以下 3 項：
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>調整項目</th>
+              <th>個人版（目前預設）</th>
+              <th>團隊共用版（Common Repo）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>公開知識維護權</strong></td>
+              <td>統一在個人 <code>KnowRepo</code> 寫作，由 <code>export-public.py</code> 單向覆寫至 <code>CapaRepo/knowledge/</code></td>
+              <td>拿掉個人單向覆寫；團隊直接在 Common Repo 的 <code>knowledge/</code> 發 PR 維護，內建 <code>build-index.py</code> 並由 CI 驗證索引同步</td>
+            </tr>
+            <tr>
+              <td><strong>自製 Skill 前綴</strong></td>
+              <td>個人前綴 <code>eso-</code></td>
+              <td>改為團隊統一前綴（如 <code>&lt;team&gt;-</code>），同步更新 <code>base.md</code> 與 <code>validate_repo.py</code></td>
+            </tr>
+            <tr>
+              <td><strong>協作防線</strong></td>
+              <td><code>base.md</code> ＋ <code>.github/workflows/validate.yml</code></td>
+              <td>新增 <code>CONTRIBUTING.md</code>，並於 CI 額外驗證 <code>knowledge/</code> 索引是否與 <code>note.md</code> 同步</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>4. 一鍵建置 Prompt（依需求直接複製給 Coding Agent）</h2>
       <div class="two-col">
         <div class="info-box">
-          <h3>方式 A：直接使用公開版</h3>
-          <p>只要 <code>git clone https://github.com/esobrolife/CapaRepo.git</code>，不需設定任何知識庫，直接雙擊 <code>開啟專案掛載管理</code> 即可為你的專案多選掛載規則與 Skills。</p>
+          <h3>情境 A：個人使用（雙倉版）</h3>
+          <p>Clone <code>CapaRepo</code> 後直接雙擊 <code>開啟專案掛載管理</code> 即可開箱使用；若想同步建立自己的私人互動知識庫（<code>KnowRepo</code>），請使用下方 <strong>Prompt A</strong>。</p>
         </div>
         <div class="info-box">
-          <h3>方式 B：一併建立自己的 Private KnowRepo</h3>
-          <p>在 <code>CapaRepo</code> 資料夾啟動你的 Coding Agent，直接貼上下方提示詞，Agent 就會照本規格自動幫你建好整套私人知識庫與 <code>.local.env</code>。</p>
+          <h3>情境 B：團隊共用（Common Repo 版）</h3>
+          <p>若一開始就打算建置多人共維系統（或將現有架構轉成團隊版），直接貼上 <strong>Prompt B</strong>，Agent 會一次建好並自動跑完驗證。</p>
         </div>
       </div>
 
       <div class="callout success">
-        <strong>給 Coding Agent 的一鍵建置提示詞</strong>
-        <pre><code>請閱讀 docs/rules/base.md 與 knowledge/30-resources/capa-system-guide/note.md，幫我在 CapaRepo 同層建立一個獨立的 Private Git Repo「KnowRepo」（含互動閱讀入口 index.html、shared/ 樣式與本地 Chart.js、scripts/build-index.py、export-public.py、serve.py、macOS/Windows 啟動檔與 private-config/、private-skills/），並幫我設定好本機的 CapaRepo/.local.env。</code></pre>
+        <strong>Prompt A：個人雙倉版（建立自己的 Private KnowRepo）</strong>
+        <pre><code>請閱讀 docs/rules/base.md 與 knowledge/30-resources/capa-system-guide/note.md，幫我在 CapaRepo 同層建立一個獨立的 Private Git Repo「KnowRepo」（含互動閱讀入口 index.html、shared/ 樣式與本地 Chart.js、scripts/build-index.py、export-public.py、serve.py、macOS/Windows 啟動檔與 private-config/、private-skills/），設定好本機的 CapaRepo/.local.env，完成後自動執行索引建置驗證。</code></pre>
+      </div>
+
+      <div class="callout">
+        <strong>Prompt B：團隊共用版（一開始就建立或轉換為多人 Common Repo）</strong>
+        <pre><code>請閱讀 docs/rules/base.md 與 knowledge/30-resources/capa-system-guide/note.md 第 6 節，先向我確認團隊倉庫名稱與自製 Skill 前綴（例如 &lt;team&gt;-），接著幫我建立（或將目前倉庫轉換為）支援多人共同維護的團隊 Common Repo：
+1. 保留跨平台 Bundles 多選掛載面板（scripts/project-hub.py、setup_links.py 與 .command/.bat）及成員各自的 .local.env 私有擴充機制。
+2. 將自製 Skill 命名規範改為指定的團隊前綴，並同步更新 docs/rules/base.md 與 scripts/validate_repo.py。
+3. 讓 knowledge/ 支援多人直接發 PR 維護：內建 knowledge/scripts/build-index.py 與 shared/ 離線閱讀系統（含本地 Chart.js），不依賴單一人的私有倉庫覆寫。
+4. 新增 CONTRIBUTING.md 並在 .github/workflows/validate.yml 啟用完整 CI 檢查（含 Skill 格式、SOURCE.md、禁推雜檔、本機路徑外洩與 knowledge/ 索引同步檢查）。
+5. 建置完成後，請自動執行索引建置與 python3 scripts/validate_repo.py 確認全數通過。</code></pre>
       </div>
     </article>
 

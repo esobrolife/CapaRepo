@@ -77,3 +77,30 @@ KnowRepo/（獨立 Private Git Repo，與 CapaRepo 同層）
 ```
 
 最後複製 `CapaRepo/.local.env.example` 為 `CapaRepo/.local.env` 並填入本機的 `CAPA_REPO_DIR`、`PRIVATE_REPO_DIR` 與 `KNOWLEDGE_DIR` 即可完成串接。
+
+## 6. 多人／團隊共用版（Common Repo）演進與改造規範
+
+若未來要將本系統作為**多人共同發 PR 維護的團隊 Common Repo**（而非單一作者主導），僅需調整以下 3 項：
+
+| 面向 | 個人版（本系統現況） | 團隊共用版（Common Repo） |
+| :--- | :--- | :--- |
+| **公開知識維護權** | 統一在個人 `KnowRepo` 寫作，由 `export-public.py` 單向覆寫同步至 `CapaRepo/knowledge/` | 拿掉個人單向覆寫；團隊直接在 Common Repo 的 `knowledge/` 發 PR 維護，內建 `scripts/build-index.py` 並由 CI 檢查索引同步 |
+| **自製 Skill 前綴** | 個人前綴 `eso-` | 改為團隊或倉庫統一前綴（例如 `<team>-`），並同步更新 `docs/rules/base.md` 與 `scripts/validate_repo.py` |
+| **團隊協作防線** | `docs/rules/base.md` ＋ `.github/workflows/validate.yml` | 新增 `CONTRIBUTING.md`（PR 規範、Bundle 分類、`SOURCE.md`／授權檢查），並於 CI 額外驗證 `knowledge/` 索引是否最新 |
+
+> 即使轉為團隊 Common Repo，每位成員仍可透過本機未版控的 `.local.env` 掛載各自的私人知識庫或私人 Skills，互不干擾。
+
+## 7. 一鍵建置 Prompt（雙情境直接複製給 Coding Agent）
+
+### Prompt A：個人雙倉版（建立自己的 Private `KnowRepo`）
+
+> 請閱讀 `docs/rules/base.md` 與 `knowledge/30-resources/capa-system-guide/note.md`，幫我在 `CapaRepo` 同層建立一個獨立的 Private Git Repo「KnowRepo」（含互動閱讀入口 `index.html`、`shared/` 樣式與本地 Chart.js、`scripts/build-index.py`、`export-public.py`、`serve.py`、macOS/Windows 啟動檔與 `private-config/`、`private-skills/`），設定好本機的 `CapaRepo/.local.env`，完成後自動執行索引建置驗證。
+
+### Prompt B：團隊共用版（一開始就建立或轉換為多人 Common Repo）
+
+> 請閱讀 `docs/rules/base.md` 與 `knowledge/30-resources/capa-system-guide/note.md` 第 6 節，先向我確認團隊倉庫名稱與自製 Skill 前綴（例如 `<team>-`），接著幫我建立（或將目前倉庫轉換為）支援多人共同維護的團隊 Common Repo：
+> 1. 保留跨平台 Bundles 多選掛載面板（`scripts/project-hub.py`、`setup_links.py` 與 `.command`/`.bat`）及成員各自的 `.local.env` 私有擴充機制。
+> 2. 將自製 Skill 命名規範改為指定的團隊前綴，並同步更新 `docs/rules/base.md` 與 `scripts/validate_repo.py`。
+> 3. 讓 `knowledge/` 支援多人直接發 PR 維護：內建 `knowledge/scripts/build-index.py` 與 `shared/` 離線閱讀系統（含本地 Chart.js），不依賴單一人的私有倉庫覆寫。
+> 4. 新增 `CONTRIBUTING.md` 並在 `.github/workflows/validate.yml` 啟用完整 CI 檢查（含 Skill 格式、`SOURCE.md`、禁推雜檔、本機路徑外洩與 `knowledge/` 索引同步檢查）。
+> 5. 建置完成後，請自動執行索引建置與 `python3 scripts/validate_repo.py` 確認全數通過。
