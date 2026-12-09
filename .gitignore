@@ -4,7 +4,9 @@ Thumbs.db
 
 # Local private configuration (never commit)
 .local.env
+.local-projects.json
 AGENTS.local.md
+__pycache__/
 
 # Editor & temp files
 *.swp
