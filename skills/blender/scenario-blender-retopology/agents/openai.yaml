@@ -1,0 +1,3 @@
+interface:
+  display_name: "scenario-blender-retopology"
+  short_description: "依美術目標自主完成精修操作、參考對照與驗收，適用時自動載入"

@@ -16,11 +16,12 @@
 - `KNOWLEDGE_DIR` 指向個人知識庫根目錄；需要查詢或產出知識時，請先讀取 `${KNOWLEDGE_DIR}/_index.md`，不要一次掃描全庫。
 - 若本機未設定 `.local.env`，所有公開規則與公開 Skills 仍須能獨立降級運作。
 
-## 技能分層（2×2 結構）
+## 技能分層（Bundles 架構）
 
 - `skills/default/`：公開通用技能（所有專案預設掛載）。
-- `skills/company/`：公開但僅於公司流程啟用的技能（例如 `bmad`，僅掛載 `company` profile 時載入）。
-- 私人技能位於 `${PRIVATE_REPO_DIR}/private-skills/default/` 與 `${PRIVATE_REPO_DIR}/private-skills/company/`。
+- `skills/<bundle>/`：依領域／情境按需多選掛載的公開技能包（例如 `company/`、`marketing/`、`blender/`、`photo/`）。
+- 私人技能位於 `${PRIVATE_REPO_DIR}/private-skills/<bundle>/`（自動對稱掛載，不需預建空資料夾）。
+- 自製技能統一加上 `eso-` 前綴；外部引入技能保留原名並附帶 `SOURCE.md`。
 
 ## 啟動原則
 

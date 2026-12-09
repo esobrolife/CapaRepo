@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-CapaRepo 專案掛載管理面板本機服務（零外部依賴）：
+CapaRepo 專案掛載管理面板本機服務（零外部依賴，支援 macOS / Windows / Linux）：
 - 預設啟動於 http://127.0.0.1:8766/（與 KnowRepo 8765 錯開，可同時開啟）
+- 自動掃描 CapaRepo/skills/* 與 KnowRepo/private-skills/* 的所有 Bundles 與 Skills
 - 專案清單自動存於 ${PRIVATE_REPO_DIR}/private-config/managed-projects.json
   （若無 .local.env，則降級存於 CapaRepo/.local-projects.json，絕不進 Public Repo）
 """
@@ -25,6 +26,8 @@ HTML_FILE = SCRIPT_DIR / "project-hub.html"
 SETUP_SCRIPT = SCRIPT_DIR / "setup_links.py"
 PORT = int(os.environ.get("CAPA_HUB_PORT", "8766"))
 
+BUNDLE_ORDER = ["default", "company", "marketing", "blender", "photo"]
+
 
 def load_local_env() -> dict[str, str]:
     env_file = CAPA_ROOT / ".local.env"
@@ -40,14 +43,36 @@ def load_local_env() -> dict[str, str]:
     return data
 
 
-def get_config_path() -> Path:
+def get_private_dir() -> Path | None:
     env = load_local_env()
     priv = env.get("PRIVATE_REPO_DIR")
     if priv and Path(priv).is_dir():
-        cfg = Path(priv) / "private-config" / "managed-projects.json"
+        return Path(priv)
+    return None
+
+
+def get_config_path() -> Path:
+    priv = get_private_dir()
+    if priv:
+        cfg = priv / "private-config" / "managed-projects.json"
         cfg.parent.mkdir(parents=True, exist_ok=True)
         return cfg
     return CAPA_ROOT / ".local-projects.json"
+
+
+def normalize_bundles(raw) -> list[str]:
+    bundles = ["default"]
+    if isinstance(raw, str):
+        parts = raw.split(",")
+    elif isinstance(raw, list):
+        parts = raw
+    else:
+        parts = []
+    for p in parts:
+        name = str(p).strip()
+        if name and name not in bundles:
+            bundles.append(name)
+    return bundles
 
 
 def read_projects() -> list[dict]:
@@ -56,7 +81,15 @@ def read_projects() -> list[dict]:
         return []
     try:
         data = json.loads(cfg.read_text(encoding="utf-8"))
-        return data.get("projects", [])
+        items = data.get("projects", [])
+        # 向下相容舊版 profile 欄位
+        for item in items:
+            if "bundles" not in item:
+                old_prof = item.get("profile") or "default"
+                item["bundles"] = normalize_bundles(old_prof)
+            else:
+                item["bundles"] = normalize_bundles(item["bundles"])
+        return items
     except Exception:
         return []
 
@@ -75,55 +108,81 @@ def parse_skill_meta(skill_md: Path) -> tuple[str, str]:
     name = skill_md.parent.name
     desc = ""
     if m:
-        for raw in m.group(1).splitlines():
+        lines = m.group(1).splitlines()
+        i = 0
+        while i < len(lines):
+            raw = lines[i]
             line = raw.strip()
-            if ":" not in line or line.startswith("#"):
+            if not line or line.startswith("#") or ":" not in line:
+                i += 1
                 continue
             k, v = line.split(":", 1)
             k = k.strip().lower()
-            v = v.strip().strip("'\"")
+            v = v.strip()
             if k == "name" and v:
-                name = v
-            elif k == "description" and v:
-                desc = v
+                name = v.strip("'\"")
+            elif k == "description":
+                if v in ("|", ">", ">-", "|-"):
+                    buf = []
+                    i += 1
+                    while i < len(lines) and (lines[i].startswith(" ") or lines[i].startswith("\t") or not lines[i].strip()):
+                        if lines[i].strip():
+                            buf.append(lines[i].strip())
+                        i += 1
+                    desc = " ".join(buf)
+                    continue
+                else:
+                    desc = v.strip("'\"")
+            i += 1
     return name, desc
 
 
-def collect_skills() -> list[dict]:
-    env = load_local_env()
-    priv = Path(env["PRIVATE_REPO_DIR"]) if env.get("PRIVATE_REPO_DIR") else None
+def collect_bundles_and_skills() -> tuple[list[str], list[dict]]:
+    priv = get_private_dir()
+    bundle_set: set[str] = set()
 
-    sources: list[tuple[Path, str, str]] = [
-        (CAPA_ROOT / "skills" / "default", "public", "default"),
-        (CAPA_ROOT / "skills" / "company", "public", "company"),
-    ]
-    if priv and priv.is_dir():
-        sources.extend(
-            [
-                (priv / "private-skills" / "default", "private", "default"),
-                (priv / "private-skills" / "company", "private", "company"),
-            ]
-        )
+    pub_root = CAPA_ROOT / "skills"
+    if pub_root.is_dir():
+        for d in pub_root.iterdir():
+            if d.is_dir() and not d.name.startswith("."):
+                bundle_set.add(d.name)
+
+    if priv and (priv / "private-skills").is_dir():
+        for d in (priv / "private-skills").iterdir():
+            if d.is_dir() and not d.name.startswith("."):
+                bundle_set.add(d.name)
+
+    ordered_bundles = [b for b in BUNDLE_ORDER if b in bundle_set] + sorted(
+        b for b in bundle_set if b not in BUNDLE_ORDER
+    )
 
     skills: list[dict] = []
-    for src_dir, visibility, scope in sources:
-        if not src_dir.is_dir():
-            continue
-        for item in sorted(src_dir.iterdir()):
-            skill_md = item / "SKILL.md"
-            if item.is_dir() and skill_md.is_file():
-                name, desc = parse_skill_meta(skill_md)
-                skills.append(
-                    {
-                        "id": item.name,
-                        "name": name,
-                        "description": desc,
-                        "visibility": visibility,
-                        "scope": scope,
-                        "path": str(item),
-                    }
-                )
-    return skills
+    for bundle in ordered_bundles:
+        sources: list[tuple[Path, str]] = [(pub_root / bundle, "public")]
+        if priv:
+            sources.append((priv / "private-skills" / bundle, "private"))
+
+        for src_dir, visibility in sources:
+            if not src_dir.is_dir():
+                continue
+            for item in sorted(src_dir.iterdir()):
+                skill_md = item / "SKILL.md"
+                if item.is_dir() and skill_md.is_file():
+                    name, desc = parse_skill_meta(skill_md)
+                    has_source = (item / "SOURCE.md").is_file()
+                    origin = "custom" if (name.startswith("eso-") and not has_source) else "external"
+                    skills.append(
+                        {
+                            "id": item.name,
+                            "name": name,
+                            "description": desc,
+                            "visibility": visibility,
+                            "origin": origin,
+                            "bundle": bundle,
+                            "path": str(item),
+                        }
+                    )
+    return ordered_bundles, skills
 
 
 def enrich_projects(items: list[dict]) -> list[dict]:
@@ -133,29 +192,33 @@ def enrich_projects(items: list[dict]) -> list[dict]:
         exists = p.is_dir()
         manifest = p / ".capa" / "linked-manifest.txt"
         linked = exists and manifest.is_file()
-        linked_profile = ""
+        linked_bundles: list[str] = []
         if linked:
-            m = re.search(r"(?m)^profile=(\w+)", manifest.read_text(encoding="utf-8"))
+            content = manifest.read_text(encoding="utf-8")
+            m = re.search(r"(?m)^bundles=(.+)$", content)
             if m:
-                linked_profile = m.group(1)
+                linked_bundles = normalize_bundles(m.group(1))
+            else:
+                m2 = re.search(r"(?m)^profile=(\w+)$", content)
+                if m2:
+                    linked_bundles = normalize_bundles(m2.group(1))
         enriched.append(
             {
                 "name": item.get("name") or p.name,
-                "group": item.get("group") or "其他",
                 "path": str(p),
-                "profile": item.get("profile") or "default",
+                "bundles": normalize_bundles(item.get("bundles")),
                 "exists": exists,
                 "linked": linked,
-                "linkedProfile": linked_profile,
+                "linkedBundles": linked_bundles,
             }
         )
     return enriched
 
 
-def run_setup(action: str, project_path: str, profile: str | None = None) -> str:
+def run_setup(action: str, project_path: str, bundles: list[str] | None = None) -> str:
     cmd = [sys.executable, str(SETUP_SCRIPT), action, project_path]
-    if action == "link" and profile:
-        cmd.append(profile)
+    if action == "link" and bundles:
+        cmd.append(",".join(normalize_bundles(bundles)))
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
         raise RuntimeError((proc.stderr or proc.stdout).strip() or "setup_links.py 執行失敗")
@@ -181,7 +244,6 @@ def pick_folder_cross_platform() -> str:
         proc = subprocess.run(["powershell", "-NoProfile", "-Command", ps_cmd], capture_output=True, text=True)
         return proc.stdout.strip() if proc.returncode == 0 else ""
 
-    # Linux fallback: zenity -> tkinter
     proc = subprocess.run(["zenity", "--file-selection", "--directory"], capture_output=True, text=True)
     if proc.returncode == 0:
         return proc.stdout.strip()
@@ -208,6 +270,17 @@ class HubHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def build_state(self) -> dict:
+        items = read_projects()
+        bundles, skills = collect_bundles_and_skills()
+        return {
+            "ok": True,
+            "configPath": str(get_config_path()),
+            "bundles": bundles,
+            "skills": skills,
+            "projects": enrich_projects(items),
+        }
+
     def do_GET(self):
         if self.path in ("/", "/index.html"):
             raw = HTML_FILE.read_bytes()
@@ -220,16 +293,7 @@ class HubHandler(BaseHTTPRequestHandler):
             return
 
         if self.path == "/api/projects":
-            items = read_projects()
-            self.send_json(
-                200,
-                {
-                    "ok": True,
-                    "configPath": str(get_config_path()),
-                    "projects": enrich_projects(items),
-                    "skills": collect_skills(),
-                },
-            )
+            self.send_json(200, self.build_state())
             return
 
         self.send_json(404, {"ok": False, "error": "Not found"})
@@ -256,10 +320,7 @@ class HubHandler(BaseHTTPRequestHandler):
                 p = Path(raw_path).expanduser().resolve()
                 if not p.is_dir():
                     raise ValueError(f"找不到資料夾：{p}")
-                group = str(data.get("group") or "個人")
-                profile = str(data.get("profile") or "default")
-                if profile not in ("default", "company"):
-                    profile = "default"
+                bundles = normalize_bundles(data.get("bundles"))
 
                 items = read_projects()
                 if any(Path(x["path"]).resolve() == p for x in items):
@@ -267,55 +328,56 @@ class HubHandler(BaseHTTPRequestHandler):
                 items.append(
                     {
                         "name": p.name,
-                        "group": group,
                         "path": str(p),
-                        "profile": profile,
+                        "bundles": bundles,
                     }
                 )
                 save_projects(items)
-                self.send_json(200, {"ok": True, "projects": enrich_projects(items)})
+                self.send_json(200, self.build_state())
                 return
 
             if self.path == "/api/projects/remove":
                 target = str(data.get("path") or "").strip()
                 items = [x for x in read_projects() if x["path"] != target]
                 save_projects(items)
-                self.send_json(200, {"ok": True, "projects": enrich_projects(items)})
+                self.send_json(200, self.build_state())
                 return
 
-            if self.path == "/api/projects/profile":
+            if self.path == "/api/projects/bundles":
                 target = str(data.get("path") or "").strip()
-                profile = str(data.get("profile") or "default")
-                if profile not in ("default", "company"):
-                    raise ValueError("不支援的 profile")
+                bundles = normalize_bundles(data.get("bundles"))
                 items = read_projects()
                 for x in items:
                     if x["path"] == target:
-                        x["profile"] = profile
+                        x["bundles"] = bundles
+                        x.pop("profile", None)
                 save_projects(items)
-                # 若該專案目前已掛載，立即以新 profile 重新掛載
                 if (Path(target) / ".capa" / "linked-manifest.txt").is_file():
-                    run_setup("link", target, profile)
-                self.send_json(200, {"ok": True, "projects": enrich_projects(items)})
+                    run_setup("link", target, bundles)
+                self.send_json(200, self.build_state())
                 return
 
             if self.path == "/api/projects/link":
                 target = str(data.get("path") or "").strip()
-                profile = str(data.get("profile") or "default")
+                bundles = normalize_bundles(data.get("bundles"))
                 items = read_projects()
                 for x in items:
                     if x["path"] == target:
-                        x["profile"] = profile
+                        x["bundles"] = bundles
+                        x.pop("profile", None)
                 save_projects(items)
-                output = run_setup("link", target, profile)
-                self.send_json(200, {"ok": True, "output": output, "projects": enrich_projects(items)})
+                output = run_setup("link", target, bundles)
+                res = self.build_state()
+                res["output"] = output
+                self.send_json(200, res)
                 return
 
             if self.path == "/api/projects/unlink":
                 target = str(data.get("path") or "").strip()
                 output = run_setup("unlink", target)
-                items = read_projects()
-                self.send_json(200, {"ok": True, "output": output, "projects": enrich_projects(items)})
+                res = self.build_state()
+                res["output"] = output
+                self.send_json(200, res)
                 return
 
             self.send_json(404, {"ok": False, "error": "Unknown endpoint"})

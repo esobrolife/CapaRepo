@@ -65,7 +65,7 @@
       border-bottom: 1px solid var(--border);
     }
     .topbar-inner {
-      max-width: 1280px;
+      max-width: 1320px;
       margin: 0 auto;
       padding: 12px 20px;
       display: flex;
@@ -73,10 +73,8 @@
       align-items: center;
       gap: 12px;
     }
-    .brand {
-      font-weight: 800;
-      font-size: 1.02rem;
-    }
+    .brand { font-weight: 800; font-size: 1.02rem; }
+
     .btn {
       border: 1px solid var(--border);
       background: var(--surface-muted);
@@ -97,7 +95,7 @@
     .btn-primary:hover { opacity: 0.92; }
 
     .container {
-      max-width: 1280px;
+      max-width: 1320px;
       margin: 0 auto;
       padding: 20px 20px 56px;
     }
@@ -110,21 +108,12 @@
       gap: 8px;
       margin-bottom: 16px;
     }
-
-    h1 {
-      margin: 0;
-      font-size: 1.55rem;
-      letter-spacing: -0.02em;
-    }
-    .subtitle {
-      margin: 0;
-      color: var(--text-muted);
-      font-size: 0.9rem;
-    }
+    h1 { margin: 0; font-size: 1.55rem; letter-spacing: -0.02em; }
+    .subtitle { margin: 0; color: var(--text-muted); font-size: 0.9rem; }
 
     .workspace-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 340px;
+      grid-template-columns: minmax(0, 1fr) 360px;
       gap: 20px;
       align-items: start;
     }
@@ -135,62 +124,15 @@
       display: flex;
       flex-direction: column;
       gap: 14px;
+      max-height: calc(100vh - 92px);
+      overflow-y: auto;
     }
 
-    @media (max-width: 980px) {
-      .workspace-grid {
-        grid-template-columns: minmax(0, 1fr);
-      }
-      .side-column {
-        position: static;
-      }
+    @media (max-width: 1020px) {
+      .workspace-grid { grid-template-columns: minmax(0, 1fr); }
+      .side-column { position: static; max-height: none; }
     }
 
-    /* Guide collapsible card */
-    .guide-details {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px 16px;
-      box-shadow: var(--shadow);
-    }
-    .guide-details summary {
-      cursor: pointer;
-      font-weight: 700;
-      font-size: 0.94rem;
-      list-style: none;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .guide-details summary::-webkit-details-marker { display: none; }
-    .guide-details summary::after {
-      content: "▾";
-      color: var(--text-muted);
-      transition: transform 0.15s ease;
-    }
-    .guide-details[open] summary::after {
-      transform: rotate(180deg);
-    }
-    .guide-body {
-      margin-top: 12px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
-      font-size: 0.85rem;
-      color: var(--text-muted);
-    }
-    .guide-body h4 {
-      margin: 0 0 6px;
-      font-size: 0.84rem;
-      color: var(--text);
-    }
-    .guide-body ul {
-      margin: 0 0 12px;
-      padding-left: 16px;
-    }
-    .guide-body ul:last-child { margin-bottom: 0; }
-    .guide-body li { margin-bottom: 4px; }
-    .guide-body strong { color: var(--text); }
     code {
       font-family: var(--font-mono);
       font-size: 0.84em;
@@ -204,15 +146,15 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 16px 18px;
+      padding: 14px 16px;
       box-shadow: var(--shadow);
-      margin-bottom: 20px;
+      margin-bottom: 16px;
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
       align-items: center;
     }
-    .input, .select {
+    .input {
       padding: 8px 12px;
       border-radius: 9px;
       border: 1px solid var(--border);
@@ -221,8 +163,8 @@
       font-size: 0.9rem;
       outline: none;
     }
-    .input:focus, .select:focus { border-color: var(--accent); }
-    .input-path { flex: 1 1 320px; font-family: var(--font-mono); font-size: 0.84rem; }
+    .input:focus { border-color: var(--accent); }
+    .input-path { flex: 1 1 300px; font-family: var(--font-mono); font-size: 0.84rem; }
 
     /* Filters */
     .filter-bar {
@@ -260,10 +202,10 @@
     }
     .project-row {
       display: grid;
-      grid-template-columns: minmax(220px, 1.4fr) 140px 180px 120px 36px;
+      grid-template-columns: minmax(190px, 1.15fr) 115px minmax(220px, 1.1fr) 112px 32px;
       gap: 12px;
       align-items: center;
-      padding: 14px 18px;
+      padding: 13px 16px;
       border-bottom: 1px solid var(--border);
     }
     .project-row:last-child { border-bottom: none; }
@@ -272,129 +214,78 @@
       font-size: 0.82rem;
       font-weight: 700;
       color: var(--text-muted);
-      padding: 10px 18px;
+      padding: 10px 16px;
     }
 
     @media (max-width: 820px) {
       .project-row.header { display: none; }
-      .project-row {
-        grid-template-columns: 1fr;
-        gap: 10px;
-      }
+      .project-row { grid-template-columns: 1fr; gap: 10px; }
     }
 
-    .proj-name {
-      font-weight: 700;
-      font-size: 0.98rem;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .proj-name { font-weight: 700; font-size: 0.96rem; }
     .proj-path {
       font-family: var(--font-mono);
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       color: var(--text-muted);
       word-break: break-all;
       margin-top: 2px;
+    }
+
+    /* Bundle checkboxes */
+    .bundle-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .bundle-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.14s ease;
+    }
+    .bundle-chip input { display: none; }
+    .bundle-chip.checked {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+      color: var(--accent-text);
+    }
+    .bundle-chip.locked {
+      opacity: 0.8;
+      cursor: default;
     }
 
     .badge {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding: 2px 9px;
+      padding: 2px 8px;
       border-radius: 999px;
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       font-weight: 700;
     }
-    .badge-group { background: var(--surface-muted); color: var(--text-muted); }
     .badge-linked { background: var(--success-soft); color: var(--success); }
     .badge-unlinked { background: var(--surface-muted); color: var(--text-muted); }
     .badge-missing { background: var(--danger-soft); color: var(--danger); }
     .badge-public { background: var(--accent-soft); color: var(--accent-text); }
     .badge-private { background: var(--warning-soft); color: var(--warning); }
-
-    /* Skills inventory */
-    .skills-panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px 16px;
-      box-shadow: var(--shadow);
-    }
-    .skills-panel-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 10px;
-    }
-    .skills-panel-head h3 {
-      margin: 0;
-      font-size: 0.94rem;
-    }
-    .skills-cols {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .skill-bucket {
-      background: var(--surface-muted);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-    }
-    .skill-bucket-title {
-      font-size: 0.84rem;
-      font-weight: 700;
-      color: var(--text-muted);
-      margin-bottom: 8px;
-    }
-    .skill-chip-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .skill-item {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 9px 12px;
-    }
-    .skill-item-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-weight: 700;
-      font-size: 0.9rem;
-    }
-    .skill-item-desc {
-      margin-top: 4px;
-      font-size: 0.82rem;
-      color: var(--text-muted);
-      line-height: 1.45;
-    }
-    .skill-empty {
-      font-size: 0.83rem;
-      color: var(--text-muted);
-      padding: 4px 0;
-    }
+    .badge-custom { background: var(--success-soft); color: var(--success); }
+    .badge-external { background: var(--surface-muted); color: var(--text-muted); }
 
     /* Toggle Switch */
-    .switch-wrap {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      cursor: pointer;
-      user-select: none;
-    }
+    .switch-wrap { display: inline-flex; align-items: center; gap: 7px; }
     .switch {
       position: relative;
-      width: 46px;
-      height: 26px;
+      width: 44px;
+      height: 24px;
       background: var(--border);
       border-radius: 999px;
       transition: background 0.18s ease;
@@ -407,8 +298,8 @@
       position: absolute;
       top: 3px;
       left: 3px;
-      width: 20px;
-      height: 20px;
+      width: 18px;
+      height: 18px;
       border-radius: 50%;
       background: #fff;
       transition: transform 0.18s ease;
@@ -418,11 +309,7 @@
     .switch.on::after { transform: translateX(20px); }
     .switch:disabled { opacity: 0.5; cursor: wait; }
 
-    .switch-label {
-      font-size: 0.84rem;
-      font-weight: 700;
-      color: var(--text-muted);
-    }
+    .switch-label { font-size: 0.82rem; font-weight: 700; color: var(--text-muted); }
     .switch.on + .switch-label { color: var(--success); }
 
     .del-btn {
@@ -430,14 +317,103 @@
       border: none;
       color: var(--text-muted);
       cursor: pointer;
-      font-size: 1rem;
+      font-size: 0.95rem;
       border-radius: 6px;
       padding: 4px;
     }
-    .del-btn:hover {
-      background: var(--danger-soft);
-      color: var(--danger);
+    .del-btn:hover { background: var(--danger-soft); color: var(--danger); }
+
+    /* Side panel */
+    .side-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
     }
+    .side-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .side-head h3 { margin: 0; font-size: 0.95rem; }
+
+    .bundle-details {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 11px;
+      margin-bottom: 8px;
+    }
+    .bundle-details:last-child { margin-bottom: 0; }
+    .bundle-details summary {
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      list-style: none;
+    }
+    .bundle-details summary::-webkit-details-marker { display: none; }
+
+    .skill-list {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .skill-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .skill-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-weight: 700;
+      font-size: 0.85rem;
+    }
+    .skill-badges { display: inline-flex; gap: 4px; }
+    .skill-item-desc {
+      margin-top: 3px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .guide-details summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.94rem;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .guide-details summary::-webkit-details-marker { display: none; }
+    .guide-details summary::after { content: "▾"; color: var(--text-muted); }
+    .guide-details[open] summary::after { transform: rotate(180deg); }
+    .guide-body {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+    .guide-body h4 { margin: 0 0 5px; font-size: 0.84rem; color: var(--text); }
+    .guide-body ul { margin: 0 0 10px; padding-left: 16px; }
+    .guide-body li { margin-bottom: 4px; }
+    .guide-body strong { color: var(--text); }
 
     .toast {
       position: fixed;
@@ -465,7 +441,7 @@
     <div class="topbar-inner">
       <div class="brand">🔗 CapaRepo 專案掛載管理</div>
       <div style="display:flex; gap:8px;">
-        <button id="refreshBtn" class="btn" type="button">🔄 重新整理狀態</button>
+        <button id="refreshBtn" class="btn" type="button">🔄 重新整理</button>
         <button id="themeBtn" class="btn" type="button">🌙 深色</button>
       </div>
     </div>
@@ -474,7 +450,7 @@
   <main class="container">
     <div class="page-head">
       <h1>專案掛載清單</h1>
-      <p class="subtitle">選擇 Profile 參數並撥動開關，即可一鍵 Link / Unlink</p>
+      <p class="subtitle">勾選專案需要的 Skill Bundles，撥動右側開關即可一鍵 Link / Unlink</p>
     </div>
 
     <div class="workspace-grid">
@@ -487,14 +463,14 @@
 
         <div class="filter-bar">
           <div id="statusFilters" class="pill-group"></div>
-          <span id="metaInfo" style="font-size:0.82rem; color:var(--text-muted);"></span>
+          <span id="metaInfo" style="font-size:0.8rem; color:var(--text-muted);"></span>
         </div>
 
         <section class="list-card">
           <div class="project-row header">
             <div>專案名稱與路徑</div>
             <div>目前狀態</div>
-            <div>Profile 參數</div>
+            <div>掛載 Bundles（多選）</div>
             <div>Link / Unlink</div>
             <div></div>
           </div>
@@ -503,34 +479,26 @@
       </div>
 
       <aside class="side-column">
-        <section class="skills-panel">
-          <div class="skills-panel-head">
-            <h3>🧩 可用 Skills</h3>
+        <section class="side-card">
+          <div class="side-head">
+            <h3>🧩 可用 Skills（依 Bundle）</h3>
             <span id="skillCountInfo" style="font-size:0.8rem; color:var(--text-muted);"></span>
           </div>
-          <div class="skills-cols">
-            <div class="skill-bucket">
-              <div class="skill-bucket-title">全專案通用（<code>default</code>）</div>
-              <div id="defaultSkillsList" class="skill-chip-list"></div>
-            </div>
-            <div class="skill-bucket">
-              <div class="skill-bucket-title">公司限定（<code>company</code>）</div>
-              <div id="companySkillsList" class="skill-chip-list"></div>
-            </div>
-          </div>
+          <div id="skillsAccordion"></div>
         </section>
 
-        <details class="guide-details">
-          <summary>📖 參數與 Link / Unlink 說明</summary>
+        <details class="side-card guide-details">
+          <summary>📖 Bundles 與 Link / Unlink 說明</summary>
           <div class="guide-body">
-            <h4>Profile 參數</h4>
+            <h4>Bundles 參數說明</h4>
             <ul>
-              <li><strong><code>default</code>（一般）</strong>：掛載 <code>base.md</code> 與 <code>default/</code> 通用 Skills，不含公司規則與 <code>company/</code> 技能。</li>
-              <li><strong><code>company</code>（公司）</strong>：額外多掛載 <code>company.md</code> 與 <code>company/</code> 限定 Skills。</li>
+              <li><strong><code>default</code>（預設必含）</strong>：通用規則 <code>base.md</code>、<code>.local.env</code> 與日常通用 Skills。</li>
+              <li><strong><code>company</code></strong>：額外掛載公司規則 <code>company.md</code> 與公司限定 Skills。</li>
+              <li><strong><code>marketing</code> / <code>blender</code> / <code>photo</code></strong>：依專案領域按需勾選，避免寫程式時載入無關領域 Skill。</li>
             </ul>
             <h4>Link / Unlink 動作</h4>
             <ul>
-              <li><strong>Link</strong>：在專案建立 <code>.capa/rules/</code> 與三家工具 Skills 軟連結（<code>.agents/</code>、<code>.claude/</code>、<code>.gemini/</code>），並寫入 <code>.git/info/exclude</code>（不動 <code>.gitignore</code>，不覆蓋既有 <code>AGENTS.md</code>）。</li>
+              <li><strong>Link</strong>：建立 <code>.capa/rules/</code> 與三家工具 Skills 軟連結（<code>.agents/</code>、<code>.claude/</code>、<code>.gemini/</code>），並寫入 <code>.git/info/exclude</code>（不動 <code>.gitignore</code>，不覆蓋既有 <code>AGENTS.md</code>）。</li>
               <li><strong>Unlink</strong>：乾淨移除所有軟連結、<code>.capa/</code> 與 exclude 紀錄。</li>
             </ul>
           </div>
@@ -544,7 +512,16 @@
   <script>
     (function () {
       const THEME_KEY = "capa-project-hub-theme";
+      const BUNDLE_LABELS = {
+        default: "default（通用）",
+        company: "company（公司）",
+        marketing: "marketing（行銷）",
+        blender: "blender（3D美術）",
+        photo: "photo（攝影修圖）",
+      };
+
       let projects = [];
+      let bundles = [];
       let skills = [];
       let activeFilter = "all";
 
@@ -552,8 +529,7 @@
       const statusFiltersEl = document.getElementById("statusFilters");
       const metaInfoEl = document.getElementById("metaInfo");
       const skillCountInfoEl = document.getElementById("skillCountInfo");
-      const defaultSkillsEl = document.getElementById("defaultSkillsList");
-      const companySkillsEl = document.getElementById("companySkillsList");
+      const skillsAccordionEl = document.getElementById("skillsAccordion");
       const pathInput = document.getElementById("pathInput");
       const toastEl = document.getElementById("toast");
 
@@ -562,10 +538,9 @@
         toastEl.textContent = msg;
         toastEl.classList.add("show");
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 3600);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 3400);
       }
 
-      // Theme
       function applyTheme(t) {
         document.documentElement.setAttribute("data-theme", t);
         document.getElementById("themeBtn").textContent = t === "dark" ? "☀️ 淺色" : "🌙 深色";
@@ -591,67 +566,76 @@
         return data;
       }
 
-      async function loadProjects() {
+      function applyState(res) {
+        projects = res.projects || [];
+        bundles = res.bundles || ["default"];
+        skills = res.skills || [];
+        metaInfoEl.textContent = `清單：${res.configPath}`;
+        renderSkills();
+        render();
+      }
+
+      async function loadState() {
         try {
           const res = await api("/api/projects");
-          projects = res.projects || [];
-          skills = res.skills || [];
-          metaInfoEl.textContent = `清單儲存於：${res.configPath}`;
-          renderSkills();
-          render();
+          applyState(res);
         } catch (err) {
           showToast("載入失敗：" + err.message);
         }
       }
 
       function renderSkills() {
-        const defList = skills.filter((s) => s.scope === "default");
-        const compList = skills.filter((s) => s.scope === "company");
-        skillCountInfoEl.textContent = `共 ${skills.length} 個 Skills（通用 ${defList.length}、公司限定 ${compList.length}）`;
+        skillCountInfoEl.textContent = `共 ${skills.length} 個`;
+        skillsAccordionEl.innerHTML = "";
 
-        const renderBucket = (el, items, emptyHint) => {
-          if (!items.length) {
-            el.innerHTML = `<div class="skill-empty">${emptyHint}</div>`;
-            return;
-          }
-          el.innerHTML = items
-            .map((s) => {
-              const visBadge =
-                s.visibility === "public"
-                  ? '<span class="badge badge-public">🌐 公開</span>'
-                  : '<span class="badge badge-private">🔒 私人</span>';
-              return `
-                <div class="skill-item">
-                  <div class="skill-item-top">
-                    <span>${escapeHtml(s.name)}</span>
-                    ${visBadge}
-                  </div>
-                  ${s.description ? `<div class="skill-item-desc">${escapeHtml(s.description)}</div>` : ""}
-                </div>
-              `;
-            })
-            .join("");
-        };
+        bundles.forEach((b, idx) => {
+          const items = skills.filter((s) => s.bundle === b);
+          const details = document.createElement("details");
+          details.className = "bundle-details";
+          if (idx === 0) details.open = true;
 
-        renderBucket(
-          defaultSkillsEl,
-          defList,
-          "尚無通用 Skill（可放於 CapaRepo/skills/default/ 或 KnowRepo/private-skills/default/）"
-        );
-        renderBucket(
-          companySkillsEl,
-          compList,
-          "尚無公司限定 Skill（可放於 CapaRepo/skills/company/ 或 KnowRepo/private-skills/company/）"
-        );
+          const label = BUNDLE_LABELS[b] || b;
+          const bodyHtml = items.length
+            ? `<div class="skill-list">${items
+                .map((s) => {
+                  const visBadge =
+                    s.visibility === "public"
+                      ? '<span class="badge badge-public">🌐 公開</span>'
+                      : '<span class="badge badge-private">🔒 私人</span>';
+                  const origBadge =
+                    s.origin === "custom"
+                      ? '<span class="badge badge-custom">🛠️ 自製</span>'
+                      : '<span class="badge badge-external">📦 外部</span>';
+                  return `
+                    <div class="skill-item">
+                      <div class="skill-item-top">
+                        <span>${escapeHtml(s.name)}</span>
+                        <span class="skill-badges">${origBadge}${visBadge}</span>
+                      </div>
+                      ${s.description ? `<div class="skill-item-desc" title="${escapeHtml(s.description)}">${escapeHtml(s.description)}</div>` : ""}
+                    </div>
+                  `;
+                })
+                .join("")}</div>`
+            : `<div style="margin-top:6px; font-size:0.8rem; color:var(--text-muted);">目前尚無 Skill</div>`;
+
+          details.innerHTML = `
+            <summary>
+              <span>${escapeHtml(label)}</span>
+              <span style="color:var(--text-muted); font-size:0.78rem;">${items.length} 個 ▾</span>
+            </summary>
+            ${bodyHtml}
+          `;
+          skillsAccordionEl.appendChild(details);
+        });
       }
 
       function renderFilters() {
         const linkedCount = projects.filter((p) => p.linked).length;
-        const unlinkedCount = projects.length - linkedCount;
         const tabs = [
           { key: "all", label: `全部 (${projects.length})` },
           { key: "linked", label: `已掛載 (${linkedCount})` },
-          { key: "unlinked", label: `未掛載 (${unlinkedCount})` },
+          { key: "unlinked", label: `未掛載 (${projects.length - linkedCount})` },
         ];
         statusFiltersEl.innerHTML = "";
         tabs.forEach((t) => {
@@ -687,25 +671,31 @@
 
           let statusHtml = '<span class="badge badge-unlinked">○ 未掛載</span>';
           if (!p.exists) {
-            statusHtml = '<span class="badge badge-missing">✕ 找不到路徑</span>';
+            statusHtml = '<span class="badge badge-missing">✕ 找不到</span>';
           } else if (p.linked) {
-            statusHtml = `<span class="badge badge-linked">● 已掛載 (${escapeHtml(p.linkedProfile || p.profile)})</span>`;
+            statusHtml = `<span class="badge badge-linked">● 已掛載</span>`;
           }
+
+          const chipsHtml = bundles
+            .map((b) => {
+              const checked = (p.bundles || ["default"]).includes(b);
+              const isDef = b === "default";
+              return `
+                <label class="bundle-chip ${checked ? "checked" : ""} ${isDef ? "locked" : ""}">
+                  <input type="checkbox" value="${escapeHtml(b)}" ${checked ? "checked" : ""} ${isDef || !p.exists ? "disabled" : ""} />
+                  <span>${isDef ? "✓ " : checked ? "✓ " : "+ "}${escapeHtml(b)}</span>
+                </label>
+              `;
+            })
+            .join("");
 
           row.innerHTML = `
             <div>
-              <div class="proj-name">
-                <span>${escapeHtml(p.name)}</span>
-              </div>
+              <div class="proj-name">${escapeHtml(p.name)}</div>
               <div class="proj-path">${escapeHtml(p.path)}</div>
             </div>
             <div>${statusHtml}</div>
-            <div>
-              <select class="select row-profile" ${!p.exists ? "disabled" : ""}>
-                <option value="default" ${p.profile === "default" ? "selected" : ""}>default（一般）</option>
-                <option value="company" ${p.profile === "company" ? "selected" : ""}>company（公司）</option>
-              </select>
-            </div>
+            <div class="bundle-chips">${chipsHtml}</div>
             <div>
               <div class="switch-wrap">
                 <button type="button" class="switch ${p.linked ? "on" : ""}" ${!p.exists ? "disabled" : ""} aria-label="切換掛載"></button>
@@ -717,55 +707,53 @@
             </div>
           `;
 
-          const profSel = row.querySelector(".row-profile");
-          const swBtn = row.querySelector(".switch");
-          const delBtn = row.querySelector(".del-btn");
+          const checkboxes = Array.from(row.querySelectorAll('.bundle-chips input[type="checkbox"]'));
+          const getSelectedBundles = () => checkboxes.filter((cb) => cb.checked).map((cb) => cb.value);
 
-          profSel.addEventListener("change", async () => {
-            const newProfile = profSel.value;
-            profSel.disabled = true;
-            swBtn.disabled = true;
-            try {
-              const res = await api("/api/projects/profile", { path: p.path, profile: newProfile });
-              projects = res.projects;
-              render();
-              showToast(
-                p.linked
-                  ? `✓ 已將「${p.name}」切換為 ${newProfile} 並重新掛載`
-                  : `✓ 已更新「${p.name}」預設參數為 ${newProfile}`
-              );
-            } catch (err) {
-              showToast("更新失敗：" + err.message);
-              loadProjects();
-            }
+          checkboxes.forEach((cb) => {
+            if (cb.value === "default") return;
+            cb.addEventListener("change", async () => {
+              const nextBundles = getSelectedBundles();
+              try {
+                const res = await api("/api/projects/bundles", { path: p.path, bundles: nextBundles });
+                applyState(res);
+                showToast(
+                  p.linked
+                    ? `✓ 已更新「${p.name}」並重新掛載（${nextBundles.join(", ")}）`
+                    : `✓ 已儲存「${p.name}」的 Bundles（${nextBundles.join(", ")}）`
+                );
+              } catch (err) {
+                showToast("更新失敗：" + err.message);
+                loadState();
+              }
+            });
           });
 
+          const swBtn = row.querySelector(".switch");
           swBtn.addEventListener("click", async () => {
             const willLink = !p.linked;
             swBtn.disabled = true;
-            profSel.disabled = true;
             try {
               const endpoint = willLink ? "/api/projects/link" : "/api/projects/unlink";
-              const res = await api(endpoint, { path: p.path, profile: profSel.value });
-              projects = res.projects;
-              render();
+              const selected = getSelectedBundles();
+              const res = await api(endpoint, { path: p.path, bundles: selected });
+              applyState(res);
               showToast(
                 willLink
-                  ? `🔗 已掛載「${p.name}」（profile: ${profSel.value}）`
+                  ? `🔗 已掛載「${p.name}」（${selected.join(", ")}）`
                   : `🧹 已取消掛載「${p.name}」`
               );
             } catch (err) {
               showToast("操作失敗：" + err.message);
-              loadProjects();
+              loadState();
             }
           });
 
-          delBtn.addEventListener("click", async () => {
+          row.querySelector(".del-btn").addEventListener("click", async () => {
             if (!window.confirm(`確定要將「${p.name}」從清單移除嗎？（不會刪除專案資料夾）`)) return;
             try {
               const res = await api("/api/projects/remove", { path: p.path });
-              projects = res.projects;
-              render();
+              applyState(res);
               showToast(`已從清單移除「${p.name}」`);
             } catch (err) {
               showToast("移除失敗：" + err.message);
@@ -779,9 +767,7 @@
       document.getElementById("pickBtn").addEventListener("click", async () => {
         try {
           const res = await api("/api/pick-folder", {});
-          if (res.path) {
-            pathInput.value = res.path;
-          }
+          if (res.path) pathInput.value = res.path;
         } catch (err) {
           showToast(err.message);
         }
@@ -794,22 +780,18 @@
           return;
         }
         try {
-          const res = await api("/api/projects/add", {
-            path: p,
-            profile: "default",
-          });
-          projects = res.projects;
+          const res = await api("/api/projects/add", { path: p, bundles: ["default"] });
+          applyState(res);
           pathInput.value = "";
-          render();
-          showToast("✓ 已加入專案清單（可直接在該列調整參數與掛載）");
+          showToast("✓ 已加入清單（可直接在該列勾選 Bundles 並開啟 Link）");
         } catch (err) {
           showToast("加入失敗：" + err.message);
         }
       });
 
       document.getElementById("refreshBtn").addEventListener("click", () => {
-        loadProjects();
-        showToast("已重新檢查各專案掛載狀態");
+        loadState();
+        showToast("已重新掃描 Skills 與各專案掛載狀態");
       });
 
       function escapeHtml(str) {
@@ -820,7 +802,7 @@
           .replace(/"/g, "&quot;");
       }
 
-      loadProjects();
+      loadState();
     })();
   </script>
 </body>

@@ -22,23 +22,23 @@
 ## 3. 專案層級掛載與 Git 清潔原則（方案 B）
 
 - 不將專案相關規則寫入全域設定檔，避免不同性質的專案互相干擾。
-- 使用 `scripts/setup-links.sh` 依 Profile 將規則與 Skills 軟連結進目標專案：
-  - **預設 Profile（不加參數，適用於個人／外包專案）**：掛載通用規則 `base.md`、公開通用技能 `skills/default/` 與私人通用技能 `private-skills/default/`（**不含**公司規則與 `bmad` 等公司限定技能）。
-  - **`company` Profile（加上 `company`，適用於公司專案）**：除上述項目外，額外掛載公司規則 `company.md`、公開公司流程技能 `skills/company/`（如 `bmad`）與私人公司技能 `private-skills/company/`。
+- 使用 `scripts/setup_links.py`（或雙擊 `開啟專案掛載管理.command` / `.bat`）依 **Bundles（多選套件）** 將規則與 Skills 軟連結進目標專案：
+  - **`default`（預設必含）**：掛載通用規則 `base.md`、`.capa/.local.env` 與 `default/` 通用 Skills（公開＋私人）。
+  - **領域／情境 Bundles（按需多選）**：例如 `company`（額外掛載 `company.md` 與 `company/` 技能）、`marketing`、`blender`、`photo` 等；只為有需求的專案勾選，避免載入無關領域 Skill 浪費 Token 或誤觸發。
+  - Private Repo 採自動對稱支援：若 `KnowRepo/private-skills/<bundle>/` 存在同名資料夾則一併掛載，無須預建空目錄。
 - 所有掛載至專案的軟連結路徑一律寫入該專案的 **`.git/info/exclude`**，**禁止修改目標專案原本的 `.gitignore`**，確保專案 `git status` 乾淨。
 - 若目標專案已存在 `AGENTS.md` 或 `CLAUDE.md`，**絕不覆蓋原檔**。
 
 ---
 
-## 4. Public / Private 分流與鬆耦合原則
+## 4. Public / Private 分流、Skill 命名與鬆耦合原則
 
-可見度與掛載範圍為兩個獨立維度：
-
-| 可見度（所在 Repo） | `default/`（所有專案掛載） | `company/`（僅 `company` profile 掛載） |
-| :--- | :--- | :--- |
-| **`CapaRepo`（Public）** | 公開通用技能（例：`knowledge-author`） | 公開但僅特定公司流程用的技能（例：`bmad`） |
-| **Private Repo（`KnowRepo`）** | 私人通用技能（例：個人風格寫作） | 公司內部機密技能（選用） |
-
+- **自製 vs 外部引入 Skill 規範（不增加資料夾層級，直接依檔名與檔案標記）**：
+  - **自製 Skill**：統一加上 **`eso-` 前綴**（例如 `eso-knowledge-author`、`eso-writing`），避免與第三方撞名並方便搜尋。
+  - **外部引入 Skill**：保留原名，並在資料夾內附帶 **`SOURCE.md`**（記錄來源網址、引入日期、授權與有無微調）與原 `LICENSE`。
+- **可見度分流**：
+  - `CapaRepo/skills/<bundle>/`（Public）：可公開分享的自製與外部技能。
+  - `KnowRepo/private-skills/<bundle>/`（Private）：個人私有技能（例如 `eso-writing`）或公司內部機密技能。
 - **`CapaRepo` 嚴禁包含**：個人機密、本機絕對路徑、私人專案名稱與清單、公司內部規則、私人語料或私人 Skills。
 - 本機路徑（`PRIVATE_REPO_DIR`、`KNOWLEDGE_DIR`）統一放進未進 Git 的 `.local.env`。
 - Public Skill 若支援串接知識庫：
