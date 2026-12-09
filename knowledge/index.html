@@ -465,7 +465,7 @@
 
       async function toggleItemVisibility(item, btnEl) {
         if (!serverOnline) {
-          showToast("請雙擊 Knowledge 資料夾內的「開啟知識庫.command」以啟用一鍵切換與同步");
+          showToast("請雙擊 KnowRepo 資料夾內的「開啟知識庫.command」以啟用一鍵切換與同步");
           return;
         }
         const nextVis = item.visibility === "public" ? "private" : "public";

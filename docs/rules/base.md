@@ -37,7 +37,7 @@
 | 可見度（所在 Repo） | `default/`（所有專案掛載） | `company/`（僅 `company` profile 掛載） |
 | :--- | :--- | :--- |
 | **`CapaRepo`（Public）** | 公開通用技能（例：`knowledge-author`） | 公開但僅特定公司流程用的技能（例：`bmad`） |
-| **Private Repo（`Knowledge`）** | 私人通用技能（例：個人風格寫作） | 公司內部機密技能（選用） |
+| **Private Repo（`KnowRepo`）** | 私人通用技能（例：個人風格寫作） | 公司內部機密技能（選用） |
 
 - **`CapaRepo` 嚴禁包含**：個人機密、本機絕對路徑、私人專案名稱與清單、公司內部規則、私人語料或私人 Skills。
 - 本機路徑（`PRIVATE_REPO_DIR`、`KNOWLEDGE_DIR`）統一放進未進 Git 的 `.local.env`。
