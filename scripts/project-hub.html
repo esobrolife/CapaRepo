@@ -65,7 +65,7 @@
       border-bottom: 1px solid var(--border);
     }
     .topbar-inner {
-      max-width: 1120px;
+      max-width: 1280px;
       margin: 0 auto;
       padding: 12px 20px;
       display: flex;
@@ -97,50 +97,100 @@
     .btn-primary:hover { opacity: 0.92; }
 
     .container {
-      max-width: 1120px;
+      max-width: 1280px;
       margin: 0 auto;
-      padding: 24px 20px 64px;
+      padding: 20px 20px 56px;
+    }
+
+    .page-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
     }
 
     h1 {
-      margin: 0 0 6px;
-      font-size: 1.75rem;
+      margin: 0;
+      font-size: 1.55rem;
       letter-spacing: -0.02em;
     }
     .subtitle {
-      margin: 0 0 20px;
+      margin: 0;
       color: var(--text-muted);
+      font-size: 0.9rem;
     }
 
-    /* Info cards */
-    .guide-grid {
+    .workspace-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 14px;
-      margin-bottom: 22px;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 20px;
+      align-items: start;
     }
-    .guide-card {
+
+    .side-column {
+      position: sticky;
+      top: 72px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    @media (max-width: 980px) {
+      .workspace-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .side-column {
+        position: static;
+      }
+    }
+
+    /* Guide collapsible card */
+    .guide-details {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 16px 18px;
+      padding: 14px 16px;
       box-shadow: var(--shadow);
     }
-    .guide-card h3 {
-      margin: 0 0 8px;
-      font-size: 0.96rem;
+    .guide-details summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.94rem;
+      list-style: none;
       display: flex;
+      justify-content: space-between;
       align-items: center;
-      gap: 6px;
     }
-    .guide-card ul {
-      margin: 0;
-      padding-left: 18px;
-      font-size: 0.88rem;
+    .guide-details summary::-webkit-details-marker { display: none; }
+    .guide-details summary::after {
+      content: "▾";
+      color: var(--text-muted);
+      transition: transform 0.15s ease;
+    }
+    .guide-details[open] summary::after {
+      transform: rotate(180deg);
+    }
+    .guide-body {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 0.85rem;
       color: var(--text-muted);
     }
-    .guide-card li { margin-bottom: 4px; }
-    .guide-card strong { color: var(--text); }
+    .guide-body h4 {
+      margin: 0 0 6px;
+      font-size: 0.84rem;
+      color: var(--text);
+    }
+    .guide-body ul {
+      margin: 0 0 12px;
+      padding-left: 16px;
+    }
+    .guide-body ul:last-child { margin-bottom: 0; }
+    .guide-body li { margin-bottom: 4px; }
+    .guide-body strong { color: var(--text); }
     code {
       font-family: var(--font-mono);
       font-size: 0.84em;
@@ -270,26 +320,25 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 16px 18px;
+      padding: 14px 16px;
       box-shadow: var(--shadow);
-      margin-bottom: 20px;
     }
     .skills-panel-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 12px;
+      gap: 6px;
+      margin-bottom: 10px;
     }
     .skills-panel-head h3 {
       margin: 0;
-      font-size: 0.98rem;
+      font-size: 0.94rem;
     }
     .skills-cols {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
     .skill-bucket {
       background: var(--surface-muted);
@@ -423,64 +472,71 @@
   </header>
 
   <main class="container">
-    <h1>專案掛載清單</h1>
-    <p class="subtitle">選擇專案的 Profile 參數，點擊右側開關即可一鍵完成 Link / Unlink，免打指令。</p>
-
-    <section class="guide-grid">
-      <div class="guide-card">
-        <h3>🎛️ Profile 參數說明</h3>
-        <ul>
-          <li><strong><code>default</code>（一般）</strong>：只掛載通用規則（<code>base.md</code>）與 <code>default/</code> 通用 Skills，<strong>不含</strong>公司規則與 <code>company/</code> 技能。</li>
-          <li><strong><code>company</code>（公司）</strong>：除了通用項目，<strong>額外多掛載</strong>公司規則（<code>company.md</code>）與 <code>company/</code> 限定 Skills。</li>
-        </ul>
-      </div>
-      <div class="guide-card">
-        <h3>⚙️ Link / Unlink 實際做了什麼？</h3>
-        <ul>
-          <li><strong>開啟 Link</strong>：在目標專案建立 <code>.capa/rules/</code> 規則軟連結，並同步連結 Skills 至 <code>.agents/</code>、<code>.claude/</code>、<code>.gemini/skills/</code>（支援 Codex / Claude Code / agy），同時寫入 <code>.git/info/exclude</code>（不動 <code>.gitignore</code>，不覆蓋既有 <code>AGENTS.md</code>）。</li>
-          <li><strong>關閉 Unlink</strong>：乾淨移除所有 CapaRepo 建立的軟連結、<code>.capa/</code> 與 <code>.git/info/exclude</code> 紀錄。</li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="skills-panel">
-      <div class="skills-panel-head">
-        <h3>🧩 目前可用 Skills 一覽</h3>
-        <span id="skillCountInfo" style="font-size:0.83rem; color:var(--text-muted);"></span>
-      </div>
-      <div class="skills-cols">
-        <div class="skill-bucket">
-          <div class="skill-bucket-title">全專案通用（<code>default</code>）— 所有專案皆會掛載</div>
-          <div id="defaultSkillsList" class="skill-chip-list"></div>
-        </div>
-        <div class="skill-bucket">
-          <div class="skill-bucket-title">公司限定（<code>company</code>）— 僅選 <code>company</code> 時額外掛載</div>
-          <div id="companySkillsList" class="skill-chip-list"></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="add-panel">
-      <button id="pickBtn" class="btn" type="button">📂 選擇資料夾</button>
-      <input id="pathInput" class="input input-path" type="text" placeholder="選擇或貼上專案資料夾絕對路徑..." />
-      <button id="addBtn" class="btn btn-primary" type="button">＋ 加入清單</button>
-    </section>
-
-    <div class="filter-bar">
-      <div id="statusFilters" class="pill-group"></div>
-      <span id="metaInfo" style="font-size:0.84rem; color:var(--text-muted);"></span>
+    <div class="page-head">
+      <h1>專案掛載清單</h1>
+      <p class="subtitle">選擇 Profile 參數並撥動開關，即可一鍵 Link / Unlink</p>
     </div>
 
-    <section class="list-card">
-      <div class="project-row header">
-        <div>專案名稱與路徑</div>
-        <div>目前狀態</div>
-        <div>Profile 參數</div>
-        <div>Link / Unlink</div>
-        <div></div>
+    <div class="workspace-grid">
+      <div class="main-column">
+        <section class="add-panel">
+          <button id="pickBtn" class="btn" type="button">📂 選擇資料夾</button>
+          <input id="pathInput" class="input input-path" type="text" placeholder="選擇或貼上專案資料夾絕對路徑..." />
+          <button id="addBtn" class="btn btn-primary" type="button">＋ 加入清單</button>
+        </section>
+
+        <div class="filter-bar">
+          <div id="statusFilters" class="pill-group"></div>
+          <span id="metaInfo" style="font-size:0.82rem; color:var(--text-muted);"></span>
+        </div>
+
+        <section class="list-card">
+          <div class="project-row header">
+            <div>專案名稱與路徑</div>
+            <div>目前狀態</div>
+            <div>Profile 參數</div>
+            <div>Link / Unlink</div>
+            <div></div>
+          </div>
+          <div id="projectList"></div>
+        </section>
       </div>
-      <div id="projectList"></div>
-    </section>
+
+      <aside class="side-column">
+        <section class="skills-panel">
+          <div class="skills-panel-head">
+            <h3>🧩 可用 Skills</h3>
+            <span id="skillCountInfo" style="font-size:0.8rem; color:var(--text-muted);"></span>
+          </div>
+          <div class="skills-cols">
+            <div class="skill-bucket">
+              <div class="skill-bucket-title">全專案通用（<code>default</code>）</div>
+              <div id="defaultSkillsList" class="skill-chip-list"></div>
+            </div>
+            <div class="skill-bucket">
+              <div class="skill-bucket-title">公司限定（<code>company</code>）</div>
+              <div id="companySkillsList" class="skill-chip-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <details class="guide-details">
+          <summary>📖 參數與 Link / Unlink 說明</summary>
+          <div class="guide-body">
+            <h4>Profile 參數</h4>
+            <ul>
+              <li><strong><code>default</code>（一般）</strong>：掛載 <code>base.md</code> 與 <code>default/</code> 通用 Skills，不含公司規則與 <code>company/</code> 技能。</li>
+              <li><strong><code>company</code>（公司）</strong>：額外多掛載 <code>company.md</code> 與 <code>company/</code> 限定 Skills。</li>
+            </ul>
+            <h4>Link / Unlink 動作</h4>
+            <ul>
+              <li><strong>Link</strong>：在專案建立 <code>.capa/rules/</code> 與三家工具 Skills 軟連結（<code>.agents/</code>、<code>.claude/</code>、<code>.gemini/</code>），並寫入 <code>.git/info/exclude</code>（不動 <code>.gitignore</code>，不覆蓋既有 <code>AGENTS.md</code>）。</li>
+              <li><strong>Unlink</strong>：乾淨移除所有軟連結、<code>.capa/</code> 與 exclude 紀錄。</li>
+            </ul>
+          </div>
+        </details>
+      </aside>
+    </div>
   </main>
 
   <div id="toast" class="toast"></div>
