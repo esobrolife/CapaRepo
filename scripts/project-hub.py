@@ -69,6 +69,63 @@ def save_projects(items: list[dict]) -> None:
     )
 
 
+def parse_skill_meta(skill_md: Path) -> tuple[str, str]:
+    text = skill_md.read_text(encoding="utf-8")
+    m = re.match(r"^---\s*\n(.*?)\n---\s*(?:\n|$)", text, re.DOTALL)
+    name = skill_md.parent.name
+    desc = ""
+    if m:
+        for raw in m.group(1).splitlines():
+            line = raw.strip()
+            if ":" not in line or line.startswith("#"):
+                continue
+            k, v = line.split(":", 1)
+            k = k.strip().lower()
+            v = v.strip().strip("'\"")
+            if k == "name" and v:
+                name = v
+            elif k == "description" and v:
+                desc = v
+    return name, desc
+
+
+def collect_skills() -> list[dict]:
+    env = load_local_env()
+    priv = Path(env["PRIVATE_REPO_DIR"]) if env.get("PRIVATE_REPO_DIR") else None
+
+    sources: list[tuple[Path, str, str]] = [
+        (CAPA_ROOT / "skills" / "default", "public", "default"),
+        (CAPA_ROOT / "skills" / "company", "public", "company"),
+    ]
+    if priv and priv.is_dir():
+        sources.extend(
+            [
+                (priv / "private-skills" / "default", "private", "default"),
+                (priv / "private-skills" / "company", "private", "company"),
+            ]
+        )
+
+    skills: list[dict] = []
+    for src_dir, visibility, scope in sources:
+        if not src_dir.is_dir():
+            continue
+        for item in sorted(src_dir.iterdir()):
+            skill_md = item / "SKILL.md"
+            if item.is_dir() and skill_md.is_file():
+                name, desc = parse_skill_meta(skill_md)
+                skills.append(
+                    {
+                        "id": item.name,
+                        "name": name,
+                        "description": desc,
+                        "visibility": visibility,
+                        "scope": scope,
+                        "path": str(item),
+                    }
+                )
+    return skills
+
+
 def enrich_projects(items: list[dict]) -> list[dict]:
     enriched = []
     for item in items:
@@ -170,6 +227,7 @@ class HubHandler(BaseHTTPRequestHandler):
                     "ok": True,
                     "configPath": str(get_config_path()),
                     "projects": enrich_projects(items),
+                    "skills": collect_skills(),
                 },
             )
             return

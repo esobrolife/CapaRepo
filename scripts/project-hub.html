@@ -262,6 +262,77 @@
     .badge-linked { background: var(--success-soft); color: var(--success); }
     .badge-unlinked { background: var(--surface-muted); color: var(--text-muted); }
     .badge-missing { background: var(--danger-soft); color: var(--danger); }
+    .badge-public { background: var(--accent-soft); color: var(--accent-text); }
+    .badge-private { background: var(--warning-soft); color: var(--warning); }
+
+    /* Skills inventory */
+    .skills-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+    .skills-panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .skills-panel-head h3 {
+      margin: 0;
+      font-size: 0.98rem;
+    }
+    .skills-cols {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+    .skill-bucket {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .skill-bucket-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    .skill-chip-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .skill-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 12px;
+    }
+    .skill-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+    .skill-item-desc {
+      margin-top: 4px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+    .skill-empty {
+      font-size: 0.83rem;
+      color: var(--text-muted);
+      padding: 4px 0;
+    }
 
     /* Toggle Switch */
     .switch-wrap {
@@ -372,6 +443,23 @@
       </div>
     </section>
 
+    <section class="skills-panel">
+      <div class="skills-panel-head">
+        <h3>🧩 目前可用 Skills 一覽</h3>
+        <span id="skillCountInfo" style="font-size:0.83rem; color:var(--text-muted);"></span>
+      </div>
+      <div class="skills-cols">
+        <div class="skill-bucket">
+          <div class="skill-bucket-title">全專案通用（<code>default</code>）— 所有專案皆會掛載</div>
+          <div id="defaultSkillsList" class="skill-chip-list"></div>
+        </div>
+        <div class="skill-bucket">
+          <div class="skill-bucket-title">公司限定（<code>company</code>）— 僅選 <code>company</code> 時額外掛載</div>
+          <div id="companySkillsList" class="skill-chip-list"></div>
+        </div>
+      </div>
+    </section>
+
     <section class="add-panel">
       <button id="pickBtn" class="btn" type="button">📂 選擇資料夾</button>
       <input id="pathInput" class="input input-path" type="text" placeholder="選擇或貼上專案資料夾絕對路徑..." />
@@ -411,11 +499,15 @@
     (function () {
       const THEME_KEY = "capa-project-hub-theme";
       let projects = [];
+      let skills = [];
       let activeGroup = "全部";
 
       const listEl = document.getElementById("projectList");
       const groupFiltersEl = document.getElementById("groupFilters");
       const metaInfoEl = document.getElementById("metaInfo");
+      const skillCountInfoEl = document.getElementById("skillCountInfo");
+      const defaultSkillsEl = document.getElementById("defaultSkillsList");
+      const companySkillsEl = document.getElementById("companySkillsList");
       const pathInput = document.getElementById("pathInput");
       const groupSelect = document.getElementById("groupSelect");
       const profileSelect = document.getElementById("profileSelect");
@@ -464,11 +556,54 @@
         try {
           const res = await api("/api/projects");
           projects = res.projects || [];
+          skills = res.skills || [];
           metaInfoEl.textContent = `清單儲存於：${res.configPath}`;
+          renderSkills();
           render();
         } catch (err) {
           showToast("載入失敗：" + err.message);
         }
+      }
+
+      function renderSkills() {
+        const defList = skills.filter((s) => s.scope === "default");
+        const compList = skills.filter((s) => s.scope === "company");
+        skillCountInfoEl.textContent = `共 ${skills.length} 個 Skills（通用 ${defList.length}、公司限定 ${compList.length}）`;
+
+        const renderBucket = (el, items, emptyHint) => {
+          if (!items.length) {
+            el.innerHTML = `<div class="skill-empty">${emptyHint}</div>`;
+            return;
+          }
+          el.innerHTML = items
+            .map((s) => {
+              const visBadge =
+                s.visibility === "public"
+                  ? '<span class="badge badge-public">🌐 公開</span>'
+                  : '<span class="badge badge-private">🔒 私人</span>';
+              return `
+                <div class="skill-item">
+                  <div class="skill-item-top">
+                    <span>${escapeHtml(s.name)}</span>
+                    ${visBadge}
+                  </div>
+                  ${s.description ? `<div class="skill-item-desc">${escapeHtml(s.description)}</div>` : ""}
+                </div>
+              `;
+            })
+            .join("");
+        };
+
+        renderBucket(
+          defaultSkillsEl,
+          defList,
+          "尚無通用 Skill（可放於 CapaRepo/skills/default/ 或 KnowRepo/private-skills/default/）"
+        );
+        renderBucket(
+          companySkillsEl,
+          compList,
+          "尚無公司限定 Skill（可放於 CapaRepo/skills/company/ 如 bmad，或 KnowRepo/private-skills/company/）"
+        );
       }
 
       function renderFilters() {
