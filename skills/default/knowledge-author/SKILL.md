@@ -9,7 +9,7 @@ description: 將討論結果、研究筆記、技術指南或數據分析整理�
 
 ## 1. 定位知識庫路徑（鬆耦合降級設計）
 
-1. 先檢查 `CapaRepo/.local.env` 或環境變數中的 `KNOWLEDGE_DIR`。
+1. 先依序檢查當前專案的 `.capa/.local.env`、`CapaRepo/.local.env` 或環境變數中的 `KNOWLEDGE_DIR`。
 2. **若已設定 `KNOWLEDGE_DIR` 且目錄存在**：
    - 先讀取 `${KNOWLEDGE_DIR}/_index.md`，確認是否已有相關主題避免重複。
    - 依 PARA 分類（`00-inbox`、`10-areas`、`20-projects`、`30-resources`、`40-archive`）決定存放位置。

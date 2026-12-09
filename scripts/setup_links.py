@@ -147,9 +147,11 @@ def cmd_link(project_dir: Path, profile: str = "default") -> None:
     rules_dir.mkdir(parents=True, exist_ok=True)
     exclude_entries = [".capa/"]
 
-    # 1. 連結通用規則
+    # 1. 連結通用規則與本機私有路徑設定（.capa/ 已寫入 .git/info/exclude，不進目標專案版控）
     create_symlink(CAPA_ROOT / "docs" / "rules" / "base.md", rules_dir / "base.md")
     create_symlink(CAPA_ROOT / "docs" / "coding-standards.md", rules_dir / "coding-standards.md")
+    if LOCAL_ENV.is_file():
+        create_symlink(LOCAL_ENV, project_dir / ".capa" / ".local.env")
 
     # 2. 若為 company profile，連結公司補充規則
     company_rule = (
