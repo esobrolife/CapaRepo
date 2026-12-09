@@ -16,6 +16,8 @@ import socket
 import subprocess
 import sys
 import threading
+import time
+import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -380,6 +382,11 @@ class HubHandler(BaseHTTPRequestHandler):
                 self.send_json(200, res)
                 return
 
+            if self.path == "/api/shutdown":
+                self.send_json(200, {"ok": True})
+                threading.Thread(target=self.server.shutdown, daemon=True).start()
+                return
+
             self.send_json(404, {"ok": False, "error": "Unknown endpoint"})
         except Exception as exc:
             self.send_json(500, {"ok": False, "error": str(exc)})
@@ -394,15 +401,31 @@ def is_port_open(port: int) -> bool:
         return s.connect_ex(("127.0.0.1", port)) == 0
 
 
+def stop_existing_server(port: int) -> None:
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/shutdown", data=b"{}", method="POST")
+        with urllib.request.urlopen(req, timeout=1):
+            pass
+    except Exception:
+        return
+    for _ in range(20):
+        if not is_port_open(port):
+            return
+        time.sleep(0.1)
+
+
 def main() -> None:
     open_browser = "--no-browser" not in sys.argv
     url = f"http://127.0.0.1:{PORT}/"
 
     if is_port_open(PORT):
-        print(f"✓ 專案掛載管理面板已在執行中：{url}")
-        if open_browser:
-            webbrowser.open(url)
-        return
+        print(f"↻ 偵測到舊服務正在執行（port {PORT}），自動重新啟動最新版...")
+        stop_existing_server(PORT)
+        if is_port_open(PORT):
+            print(f"✓ 專案掛載管理面板已在執行中：{url}")
+            if open_browser:
+                webbrowser.open(url)
+            return
 
     server = ThreadingHTTPServer(("127.0.0.1", PORT), HubHandler)
     print(f"🔗 CapaRepo 專案掛載管理已啟動：{url}")
