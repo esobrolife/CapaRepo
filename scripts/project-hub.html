@@ -77,6 +77,9 @@
     .brand { font-weight: 800; font-size: 1.02rem; }
 
     .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
       border: 1px solid var(--border);
       background: var(--surface-muted);
       color: var(--text);
@@ -84,6 +87,7 @@
       padding: 7px 13px;
       font-size: 0.86rem;
       font-weight: 600;
+      text-decoration: none;
       cursor: pointer;
       transition: all 0.15s ease;
     }
@@ -441,7 +445,8 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">🔗 CapaRepo 專案掛載管理</div>
-      <div style="display:flex; gap:8px;">
+      <div style="display:flex; gap:8px; align-items:center;">
+        <a id="knowledgeLink" class="btn" href="/knowledge/" target="_blank" rel="noopener noreferrer">📚 公開知識庫</a>
         <button id="refreshBtn" class="btn" type="button">🔄 重新整理</button>
         <button id="themeBtn" class="btn" type="button">🌙 深色</button>
       </div>
@@ -529,6 +534,7 @@
       const listEl = document.getElementById("projectList");
       const statusFiltersEl = document.getElementById("statusFilters");
       const metaInfoEl = document.getElementById("metaInfo");
+      const knowledgeLinkEl = document.getElementById("knowledgeLink");
       const skillCountInfoEl = document.getElementById("skillCountInfo");
       const skillsAccordionEl = document.getElementById("skillsAccordion");
       const pathInput = document.getElementById("pathInput");
@@ -572,6 +578,9 @@
         bundles = res.bundles || ["default"];
         skills = res.skills || [];
         metaInfoEl.textContent = `清單：${res.configPath}`;
+        if (knowledgeLinkEl) {
+          knowledgeLinkEl.style.display = res.hasPublicKnowledge === false ? "none" : "inline-flex";
+        }
         if (res.migrationNotice) {
           showToast(res.migrationNotice);
         }

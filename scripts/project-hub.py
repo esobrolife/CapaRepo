@@ -11,6 +11,7 @@ CapaRepo 專案掛載管理面板本機服務（零外部依賴，支援 macOS /
 from __future__ import annotations
 
 import json
+import mimetypes
 import os
 import re
 import socket
@@ -18,6 +19,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -26,6 +28,7 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).resolve().parent
 CAPA_ROOT = SCRIPT_DIR.parent
 HTML_FILE = SCRIPT_DIR / "project-hub.html"
+PUBLIC_KNOWLEDGE_DIR = CAPA_ROOT / "knowledge"
 SETUP_SCRIPT = SCRIPT_DIR / "setup_links.py"
 PORT = int(os.environ.get("CAPA_HUB_PORT", "8766"))
 
@@ -370,6 +373,7 @@ class HubHandler(BaseHTTPRequestHandler):
         state = {
             "ok": True,
             "configPath": str(get_config_path()),
+            "hasPublicKnowledge": (PUBLIC_KNOWLEDGE_DIR / "index.html").is_file(),
             "bundles": bundles,
             "skills": skills,
             "projects": enrich_projects(items),
@@ -379,8 +383,55 @@ class HubHandler(BaseHTTPRequestHandler):
             state["migrationNotice"] = notice
         return state
 
+    def serve_public_knowledge(self, url_path: str) -> None:
+        if url_path == "/knowledge":
+            self.send_response(302)
+            self.send_header("Location", "/knowledge/")
+            self.end_headers()
+            return
+
+        root = PUBLIC_KNOWLEDGE_DIR.resolve()
+        rel_str = urllib.parse.unquote(url_path[len("/knowledge/"):]).lstrip("/")
+        target = (root / rel_str).resolve()
+        if not target.is_relative_to(root):
+            self.send_error(403, "Forbidden")
+            return
+
+        if target.is_dir():
+            if not url_path.endswith("/"):
+                self.send_response(302)
+                self.send_header("Location", url_path + "/")
+                self.end_headers()
+                return
+            target = target / "index.html"
+
+        if not target.is_file():
+            self.send_error(404, "Not found")
+            return
+
+        raw = target.read_bytes()
+        ctype, _ = mimetypes.guess_type(str(target))
+        if not ctype:
+            ctype = "application/octet-stream"
+        if ctype.startswith("text/") or ctype in (
+            "application/javascript",
+            "text/javascript",
+            "application/json",
+            "image/svg+xml",
+        ):
+            ctype = f"{ctype}; charset=utf-8"
+
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
     def do_GET(self):
-        if self.path in ("/", "/index.html"):
+        url_path = urllib.parse.urlsplit(self.path).path
+
+        if url_path in ("/", "/index.html"):
             raw = HTML_FILE.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -390,8 +441,12 @@ class HubHandler(BaseHTTPRequestHandler):
             self.wfile.write(raw)
             return
 
-        if self.path == "/api/projects":
+        if url_path == "/api/projects":
             self.send_json(200, self.build_state())
+            return
+
+        if url_path == "/knowledge" or url_path.startswith("/knowledge/"):
+            self.serve_public_knowledge(url_path)
             return
 
         self.send_json(404, {"ok": False, "error": "Not found"})
