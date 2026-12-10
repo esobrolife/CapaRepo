@@ -572,6 +572,9 @@
         bundles = res.bundles || ["default"];
         skills = res.skills || [];
         metaInfoEl.textContent = `清單：${res.configPath}`;
+        if (res.migrationNotice) {
+          showToast(res.migrationNotice);
+        }
         renderSkills();
         render();
       }

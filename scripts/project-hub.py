@@ -4,7 +4,8 @@ CapaRepo 專案掛載管理面板本機服務（零外部依賴，支援 macOS /
 - 預設啟動於 http://127.0.0.1:8766/（與 KnowRepo 8765 錯開，可同時開啟）
 - 自動掃描 CapaRepo/skills/* 與 KnowRepo/private-skills/* 的所有 Bundles 與 Skills
 - 專案清單自動存於 ${PRIVATE_REPO_DIR}/private-config/managed-projects.json
-  （若無 .local.env，則降級存於 CapaRepo/.local-projects.json，絕不進 Public Repo）
+  （若無 .local.env，則降級存於 CapaRepo/.local-projects.json，絕不進 Public Repo；
+   日後若補建 KnowRepo 並設定 .local.env，會自動將 .local-projects.json 合併繼承過去）
 """
 
 from __future__ import annotations
@@ -29,6 +30,10 @@ SETUP_SCRIPT = SCRIPT_DIR / "setup_links.py"
 PORT = int(os.environ.get("CAPA_HUB_PORT", "8766"))
 
 BUNDLE_ORDER = ["default", "company", "marketing", "blender", "photo"]
+LOCAL_PROJECTS_FILE = CAPA_ROOT / ".local-projects.json"
+LOCAL_PROJECTS_BACKUP = CAPA_ROOT / ".local-projects.json.migrated"
+MIGRATION_LOCK = threading.Lock()
+_pending_migration_notice: str | None = None
 
 
 def load_local_env() -> dict[str, str]:
@@ -59,7 +64,7 @@ def get_config_path() -> Path:
         cfg = priv / "private-config" / "managed-projects.json"
         cfg.parent.mkdir(parents=True, exist_ok=True)
         return cfg
-    return CAPA_ROOT / ".local-projects.json"
+    return LOCAL_PROJECTS_FILE
 
 
 def normalize_bundles(raw) -> list[str]:
@@ -77,31 +82,118 @@ def normalize_bundles(raw) -> list[str]:
     return bundles
 
 
+def _normalize_project_items(raw_items) -> list[dict]:
+    items: list[dict] = []
+    if not isinstance(raw_items, list):
+        return items
+    for raw in raw_items:
+        if not isinstance(raw, dict):
+            continue
+        path_str = str(raw.get("path") or "").strip()
+        if not path_str:
+            continue
+        item = dict(raw)
+        item["path"] = path_str
+        if "bundles" not in item:
+            old_prof = item.get("profile") or "default"
+            item["bundles"] = normalize_bundles(old_prof)
+            item.pop("profile", None)
+        else:
+            item["bundles"] = normalize_bundles(item["bundles"])
+        items.append(item)
+    return items
+
+
+def _project_path_key(raw_path: str) -> str:
+    try:
+        return str(Path(raw_path).expanduser().resolve())
+    except Exception:
+        return os.path.normpath(raw_path)
+
+
+def _write_projects_file(cfg: Path, items: list[dict]) -> None:
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text(
+        json.dumps({"projects": items}, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+
+def migrate_local_projects_if_needed() -> str | None:
+    """若已設定 PRIVATE_REPO_DIR 且本機留有 .local-projects.json，自動合併繼承至 KnowRepo。"""
+    global _pending_migration_notice
+    with MIGRATION_LOCK:
+        priv = get_private_dir()
+        if not priv or not LOCAL_PROJECTS_FILE.is_file():
+            return None
+
+        try:
+            local_data = json.loads(LOCAL_PROJECTS_FILE.read_text(encoding="utf-8"))
+            if not isinstance(local_data, dict):
+                raise ValueError("JSON 根節點不是物件")
+        except Exception as exc:
+            print(f"警告：無法解析 {LOCAL_PROJECTS_FILE}，略過自動遷移：{exc}", file=sys.stderr)
+            return None
+        local_items = _normalize_project_items(local_data.get("projects", []))
+
+        private_cfg = priv / "private-config" / "managed-projects.json"
+        private_items: list[dict] = []
+        if private_cfg.is_file():
+            try:
+                private_data = json.loads(private_cfg.read_text(encoding="utf-8"))
+                if not isinstance(private_data, dict):
+                    raise ValueError("JSON 根節點不是物件")
+            except Exception as exc:
+                print(f"警告：無法解析 {private_cfg}，略過自動遷移：{exc}", file=sys.stderr)
+                return None
+            private_items = _normalize_project_items(private_data.get("projects", []))
+
+        existing_keys = {_project_path_key(item["path"]) for item in private_items}
+        added: list[dict] = []
+        for item in local_items:
+            key = _project_path_key(item["path"])
+            if key not in existing_keys:
+                existing_keys.add(key)
+                private_items.append(item)
+                added.append(item)
+
+        if added:
+            _write_projects_file(private_cfg, private_items)
+
+        # 將舊本機檔改名留存備份，避免之後刪除專案又被重新合併回來
+        LOCAL_PROJECTS_FILE.replace(LOCAL_PROJECTS_BACKUP)
+
+        if added:
+            notice = f"已自動從 .local-projects.json 繼承 {len(added)} 個專案至 {private_cfg}"
+            _pending_migration_notice = notice
+            print(f"✓ {notice}")
+            return notice
+        return None
+
+
+def consume_migration_notice() -> str | None:
+    global _pending_migration_notice
+    with MIGRATION_LOCK:
+        notice = _pending_migration_notice
+        _pending_migration_notice = None
+        return notice
+
+
 def read_projects() -> list[dict]:
+    migrate_local_projects_if_needed()
     cfg = get_config_path()
     if not cfg.is_file():
         return []
     try:
         data = json.loads(cfg.read_text(encoding="utf-8"))
-        items = data.get("projects", [])
-        # 向下相容舊版 profile 欄位
-        for item in items:
-            if "bundles" not in item:
-                old_prof = item.get("profile") or "default"
-                item["bundles"] = normalize_bundles(old_prof)
-            else:
-                item["bundles"] = normalize_bundles(item["bundles"])
-        return items
+        return _normalize_project_items(data.get("projects", []))
     except Exception:
         return []
 
 
 def save_projects(items: list[dict]) -> None:
-    cfg = get_config_path()
-    cfg.write_text(
-        json.dumps({"projects": items}, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
+    migrate_local_projects_if_needed()
+    _write_projects_file(get_config_path(), items)
 
 
 def parse_skill_meta(skill_md: Path) -> tuple[str, str]:
@@ -275,13 +367,17 @@ class HubHandler(BaseHTTPRequestHandler):
     def build_state(self) -> dict:
         items = read_projects()
         bundles, skills = collect_bundles_and_skills()
-        return {
+        state = {
             "ok": True,
             "configPath": str(get_config_path()),
             "bundles": bundles,
             "skills": skills,
             "projects": enrich_projects(items),
         }
+        notice = consume_migration_notice()
+        if notice:
+            state["migrationNotice"] = notice
+        return state
 
     def do_GET(self):
         if self.path in ("/", "/index.html"):
@@ -427,6 +523,7 @@ def main() -> None:
                 webbrowser.open(url)
             return
 
+    migrate_local_projects_if_needed()
     server = ThreadingHTTPServer(("127.0.0.1", PORT), HubHandler)
     print(f"🔗 CapaRepo 專案掛載管理已啟動：{url}")
     print("   （按 Ctrl+C 停止服務）")

@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 FORBIDDEN_PATH_PARTS = {"node_modules", "__pycache__"}
-FORBIDDEN_FILENAMES = {".local.env", ".local-projects.json", ".DS_Store"}
+FORBIDDEN_FILENAMES = {".local.env", ".local-projects.json", ".local-projects.json.migrated", ".DS_Store"}
 LOCAL_PATH_PATTERNS = [
     re.compile(r"/Volumes/(?!<)[^\s\"'`]+"),
     re.compile(r"/Users/(?!<|username|your[-_]?user)[^\s\"'`]+", re.IGNORECASE),
