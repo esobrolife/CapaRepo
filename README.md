@@ -12,9 +12,17 @@
 ![CapaRepo 專案掛載管理面板](docs/screenshots/project-hub.png)
 
 ### 2. 公開知識庫總覽頁（[線上預覽](https://esobrolife.github.io/CapaRepo/knowledge/) / 離線開啟 `knowledge/index.html`）
-人機雙棲互動式知識庫入口，支援關鍵字搜尋、分類／標籤篩選、圖文架構圖、本地離線 Chart.js 圖表與互動滑桿試算（搭配私人 `KnowRepo` 還支援一鍵切換公開／私人與推送 GitHub）：
+供對外分享與離線閱讀的純靜態知識庫入口，支援關鍵字搜尋、分類／標籤篩選與深淺色主題：
 
 ![公開知識庫總覽頁](docs/screenshots/knowledge-hub.png)
+
+### 3. 私人知識庫（`KnowRepo`，選用搭配，雙擊 `開啟知識庫.command` / `.bat`）
+若希望擁有自己的私有知識庫與私人 Skills（不進公開 `CapaRepo`），可依下方「3 分鐘快速上手」建立獨立的 Private Git Repo `KnowRepo`，透過本機 `.local.env` 鬆耦合串接：
+* **人機雙棲**：每篇知識同時保存 `note.md`（給 AI 依 `_index.md` 快速檢索）與好閱讀的 `index.html`（內容形式完全自由，可搭配圖片、表格、圖表或互動試算）。
+* **安全預設與一鍵公開**：所有筆記預設 `visibility: private`；在總覽頁點卡片右上角 **「🌐 公開 / 🔒 私人」** 即時同步公開篇目至本機 `CapaRepo/knowledge/`，確認後點右上角 **「☁️ 推送至 GitHub」**（會先顯示驗證帳號與目標倉庫防呆確認）一鍵發布。
+* **私有資產獨立版控**：同步收納你的私人專案清單（`private-config/`）與不公開的私人 Skills（`private-skills/`），掛載時與 `CapaRepo` 自動對稱整合。
+
+![私人知識庫總覽頁](docs/screenshots/private-knowledge-hub.png)
 
 ## 目錄結構
 
