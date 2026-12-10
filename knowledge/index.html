@@ -402,9 +402,24 @@
 
       publishBtn.addEventListener("click", async () => {
         const pubCount = data.items.filter((i) => i.visibility === "public").length;
-        const ok = window.confirm(
-          `即將把 KnowRepo（Private）與 CapaRepo/knowledge（目前共 ${pubCount} 篇公開知識）Commit 並推送至 GitHub，確定要發布嗎？`
-        );
+        let infoLines = [
+          `即將推送至 GitHub（目前共 ${pubCount} 篇公開知識）：`,
+        ];
+        try {
+          const infoResp = await fetch("/api/publish-info");
+          const info = await infoResp.json();
+          if (info.ok) {
+            infoLines = [
+              "確認推送至 GitHub？",
+              "",
+              `帳號：${info.ghAccount}`,
+              `• ${info.knowRepo.remote}`,
+              `• ${info.capaRepo.remote}`,
+            ];
+          }
+        } catch (_) {}
+
+        const ok = window.confirm(infoLines.join("\n"));
         if (!ok) return;
 
         publishBtn.disabled = true;
