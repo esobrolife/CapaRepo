@@ -4,6 +4,18 @@
 
 基於 **Home Repo Pattern 改進版（混合架構）** 的個人公開共用設定與 Skills 儲存庫，支援 **Codex**、**Antigravity (agy)** 與 **Claude Code**，並支援 **macOS / Windows / Linux** 跨平台運作。
 
+## 介面預覽
+
+### 1. 專案掛載管理面板（雙擊 `開啟專案掛載管理.command` / `.bat`）
+免打指令，直接在瀏覽器選擇專案資料夾、按領域多選 **Skill Bundles**，撥動開關即自動軟連結至三家 Coding Agent（只寫入 `.git/info/exclude`，不污染 `.gitignore`）：
+
+![CapaRepo 專案掛載管理面板](docs/screenshots/project-hub.png)
+
+### 2. 公開知識庫總覽頁（[線上預覽](https://esobrolife.github.io/CapaRepo/knowledge/) / 離線開啟 `knowledge/index.html`）
+人機雙棲互動式知識庫入口，支援關鍵字搜尋、分類／標籤篩選、圖文架構圖、本地離線 Chart.js 圖表與互動滑桿試算（搭配私人 `KnowRepo` 還支援一鍵切換公開／私人與推送 GitHub）：
+
+![公開知識庫總覽頁](docs/screenshots/knowledge-hub.png)
+
 ## 目錄結構
 
 ```text
