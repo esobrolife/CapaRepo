@@ -2,10 +2,15 @@
 .DS_Store
 Thumbs.db
 
-# Local private configuration (never commit)
+# Local private configuration & external skill cache (never commit)
 .local.env
 .local-projects.json
 .local-projects.json.migrated
+.local-bundles.json
+.local-bundles.json.migrated
+.local-external-skills.json
+.local-external-skills.json.migrated
+.local-skills/
 AGENTS.local.md
 __pycache__/
 

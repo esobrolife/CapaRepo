@@ -2,18 +2,20 @@
 """
 CapaRepo 自動化規範檢查腳本（供本機與 GitHub Actions CI 共用）。
 驗證項目：
-  1. Git 追蹤清單中不含禁推雜檔（node_modules、.local.env、.local-projects.json、.DS_Store、__pycache__）
+  1. Git 追蹤清單中不含禁推雜檔（node_modules、.local.env、.local-skills、.local-*.json*、.DS_Store、__pycache__）
   2. 公開文字檔不含本機絕對路徑（/Volumes/、/Users/、C:\\Users\\）
-  3. skills/<bundle>/<skill>/ 符合命名與來源規範：
+  3. skills/<skill>/ 平放結構符合命名與來源規範：
      - 必含 SKILL.md，且 YAML Frontmatter 含 name 與 description
      - 自製 Skill（eso- 前綴）：Frontmatter name 與資料夾名一致
      - 外部 Skill（非 eso- 前綴）：必含 SOURCE.md
      - 禁止目錄內出現巢狀重複的 SKILL.md
-  4. scripts/*.py 語法編譯通過
+  4. bundles.json 結構合法，且所有參照的 Skill 皆存在於 skills/<skill>/
+  5. scripts/*.py 語法編譯通過
 """
 
 from __future__ import annotations
 
+import json
 import py_compile
 import re
 import subprocess
@@ -22,8 +24,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-FORBIDDEN_PATH_PARTS = {"node_modules", "__pycache__"}
-FORBIDDEN_FILENAMES = {".local.env", ".local-projects.json", ".local-projects.json.migrated", ".DS_Store"}
+FORBIDDEN_PATH_PARTS = {"node_modules", "__pycache__", ".local-skills"}
+FORBIDDEN_FILENAMES = {
+    ".local.env",
+    ".local-projects.json",
+    ".local-projects.json.migrated",
+    ".local-bundles.json",
+    ".local-bundles.json.migrated",
+    ".local-external-skills.json",
+    ".local-external-skills.json.migrated",
+    ".DS_Store",
+}
 LOCAL_PATH_PATTERNS = [
     re.compile(r"/Volumes/(?!<)[^\s\"'`]+"),
     re.compile(r"/Users/(?!<|username|your[-_]?user)[^\s\"'`]+", re.IGNORECASE),
@@ -104,79 +115,108 @@ def check_local_paths(tracked: list[Path], errors: list[str]) -> None:
                 break
 
 
-def check_skills(errors: list[str]) -> int:
+def check_skills(errors: list[str]) -> set[str]:
     skills_root = ROOT / "skills"
+    found: set[str] = set()
     if not skills_root.is_dir():
+        return found
+
+    for skill_dir in sorted(skills_root.iterdir()):
+        if not skill_dir.is_dir() or skill_dir.name.startswith("."):
+            continue
+        rel = skill_dir.relative_to(ROOT).as_posix()
+        skill_md = skill_dir / "SKILL.md"
+        if not skill_md.is_file():
+            errors.append(f"[缺少 SKILL.md] {rel}（skills/ 採平放結構，每個子目錄須為單一 Skill）")
+            continue
+
+        found.add(skill_dir.name)
+        fm = parse_frontmatter(skill_md.read_text(encoding="utf-8"))
+        name = fm.get("name", "").strip()
+        desc = fm.get("description", "").strip()
+        if not name:
+            errors.append(f"[SKILL.md 缺少 name] {rel}/SKILL.md")
+        if not desc:
+            errors.append(f"[SKILL.md 缺少 description] {rel}/SKILL.md")
+
+        if skill_dir.name.startswith("eso-"):
+            if name and name != skill_dir.name:
+                errors.append(f"[自製 Skill 命名不一致] {rel} 目錄為 '{skill_dir.name}' 但 frontmatter name 為 '{name}'")
+        else:
+            if not (skill_dir / "SOURCE.md").is_file():
+                errors.append(f"[外部 Skill 缺少 SOURCE.md] {rel}")
+
+        nested = [p for p in skill_dir.rglob("SKILL.md") if p != skill_md]
+        for np in nested:
+            errors.append(f"[巢狀重複 SKILL.md] {np.relative_to(ROOT).as_posix()}")
+
+    return found
+
+
+def check_bundles_json(public_skills: set[str], errors: list[str]) -> int:
+    bundles_file = ROOT / "bundles.json"
+    if not bundles_file.is_file():
+        errors.append("[缺少 bundles.json] 根目錄必須提供公版預設 bundles.json")
+        return 0
+    try:
+        data = json.loads(bundles_file.read_text(encoding="utf-8"))
+    except Exception as exc:
+        errors.append(f"[bundles.json 解析失敗] {exc}")
         return 0
 
-    count = 0
-    for bundle_dir in sorted(skills_root.iterdir()):
-        if not bundle_dir.is_dir() or bundle_dir.name.startswith("."):
+    bundles = data.get("bundles") if isinstance(data, dict) else None
+    if not isinstance(bundles, dict):
+        errors.append("[bundles.json 格式錯誤] 頂層必須包含 bundles 物件")
+        return 0
+    if "default" not in bundles:
+        errors.append("[bundles.json 缺少 default] 必須定義 default bundle")
+
+    for bid, cfg in bundles.items():
+        if not isinstance(cfg, dict):
+            errors.append(f"[bundles.json 格式錯誤] bundle '{bid}' 須為物件")
             continue
-        for skill_dir in sorted(bundle_dir.iterdir()):
-            if not skill_dir.is_dir() or skill_dir.name.startswith("."):
-                continue
-            count += 1
-            rel = skill_dir.relative_to(ROOT).as_posix()
-            skill_md = skill_dir / "SKILL.md"
-            if not skill_md.is_file():
-                errors.append(f"[缺少 SKILL.md] {rel}")
-                continue
-
-            fm = parse_frontmatter(skill_md.read_text(encoding="utf-8"))
-            name = fm.get("name", "").strip()
-            desc = fm.get("description", "").strip()
-            if not name:
-                errors.append(f"[SKILL.md 缺少 name] {rel}/SKILL.md")
-            if not desc:
-                errors.append(f"[SKILL.md 缺少 description] {rel}/SKILL.md")
-
-            if skill_dir.name.startswith("eso-"):
-                if name and name != skill_dir.name:
-                    errors.append(f"[自製 Skill 命名不一致] {rel} 目錄為 '{skill_dir.name}' 但 frontmatter name 為 '{name}'")
-            else:
-                if not (skill_dir / "SOURCE.md").is_file():
-                    errors.append(f"[外部 Skill 缺少 SOURCE.md] {rel}")
-
-            # 檢查巢狀重複 SKILL.md
-            nested = [p for p in skill_dir.rglob("SKILL.md") if p != skill_md]
-            for np in nested:
-                errors.append(f"[巢狀重複 SKILL.md] {np.relative_to(ROOT).as_posix()}")
-
-    return count
+        skills = cfg.get("skills")
+        if not isinstance(skills, list):
+            errors.append(f"[bundles.json 格式錯誤] bundle '{bid}' 的 skills 須為陣列")
+            continue
+        for sid in skills:
+            if sid not in public_skills:
+                errors.append(f"[bundles.json 參照不存在] bundle '{bid}' 參照的 '{sid}' 不在 skills/ 中")
+    return len(bundles)
 
 
 def check_python_syntax(errors: list[str]) -> int:
     scripts_dir = ROOT / "scripts"
-    checked = 0
+    count = 0
     if not scripts_dir.is_dir():
         return 0
-    for py_file in sorted(scripts_dir.glob("*.py")):
-        checked += 1
+    for py in sorted(scripts_dir.glob("*.py")):
+        count += 1
         try:
-            py_compile.compile(str(py_file), doraise=True)
+            py_compile.compile(str(py), doraise=True)
         except py_compile.PyCompileError as exc:
-            errors.append(f"[Python 語法錯誤] {py_file.relative_to(ROOT).as_posix()}: {exc}")
-    return checked
+            errors.append(f"[Python 語法錯誤] {py.relative_to(ROOT).as_posix()}: {exc.msg}")
+    return count
 
 
 def main() -> None:
     errors: list[str] = []
     tracked = get_tracked_files()
-
     check_tracked_hygiene(tracked, errors)
     check_local_paths(tracked, errors)
-    skill_count = check_skills(errors)
+    public_skills = check_skills(errors)
+    bundle_count = check_bundles_json(public_skills, errors)
     py_count = check_python_syntax(errors)
 
     if errors:
-        print(f"✗ CapaRepo 規範檢查未通過（共 {len(errors)} 項錯誤）：", file=sys.stderr)
+        print(f"✗ 檢查失敗，共發現 {len(errors)} 項違規：\n", file=sys.stderr)
         for err in errors:
             print(f"  - {err}", file=sys.stderr)
         sys.exit(1)
 
     print(
-        f"✓ CapaRepo 規範檢查全部通過！（已檢查 {len(tracked)} 個追蹤檔、{skill_count} 個 Skills、{py_count} 支 Python 腳本）"
+        f"✓ CapaRepo 規範檢查全部通過！"
+        f"（已檢查 {len(tracked)} 個追蹤檔、{len(public_skills)} 個 Skills、{bundle_count} 個預設 Bundles、{py_count} 支 Python 腳本）"
     )
 
 

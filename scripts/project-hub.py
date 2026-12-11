@@ -1,285 +1,67 @@
 #!/usr/bin/env python3
 """
-CapaRepo 專案掛載管理面板本機服務（零外部依賴，支援 macOS / Windows / Linux）：
+CapaRepo 專案掛載與 Skills／Bundles 管理面板本機服務（零外部依賴，支援 macOS / Windows / Linux）：
 - 預設啟動於 http://127.0.0.1:8766/（與 KnowRepo 8765 錯開，可同時開啟）
-- 自動掃描 CapaRepo/skills/* 與 KnowRepo/private-skills/* 的所有 Bundles 與 Skills
-- 專案清單自動存於 ${PRIVATE_REPO_DIR}/private-config/managed-projects.json
-  （若無 .local.env，則降級存於 CapaRepo/.local-projects.json，絕不進 Public Repo；
-   日後若補建 KnowRepo 並設定 .local.env，會自動將 .local-projects.json 合併繼承過去）
+- 提供 /knowledge/ 直接瀏覽本機公開知識庫（離線可用）
+- 支援平放三層 Skill 總庫（KnowRepo/private-skills、CapaRepo/skills、CapaRepo/.local-skills）
+- 支援 bundles.json 視覺化拖拉分組、GitHub 連結展開挑選外部 Skill、升格收錄至 Repo 與刪除同步清理 symlink
 """
 
 from __future__ import annotations
 
+import atexit
 import json
 import mimetypes
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
 import urllib.request
+import uuid
 import webbrowser
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-CAPA_ROOT = SCRIPT_DIR.parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+import capa_core as core
+
 HTML_FILE = SCRIPT_DIR / "project-hub.html"
-PUBLIC_KNOWLEDGE_DIR = CAPA_ROOT / "knowledge"
 SETUP_SCRIPT = SCRIPT_DIR / "setup_links.py"
 PORT = int(os.environ.get("CAPA_HUB_PORT", "8766"))
 
-BUNDLE_ORDER = ["default", "company", "marketing", "blender", "photo"]
-LOCAL_PROJECTS_FILE = CAPA_ROOT / ".local-projects.json"
-LOCAL_PROJECTS_BACKUP = CAPA_ROOT / ".local-projects.json.migrated"
-MIGRATION_LOCK = threading.Lock()
-_pending_migration_notice: str | None = None
+SKILL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
+COPY_IGNORE = shutil.ignore_patterns(".git", "node_modules", "__pycache__", ".DS_Store", "*.pyc")
+
+INSPECT_LOCK = threading.Lock()
+INSPECT_SESSIONS: dict[str, dict] = {}
+INSPECT_TTL_SECONDS = 900
 
 
-def load_local_env() -> dict[str, str]:
-    env_file = CAPA_ROOT / ".local.env"
-    data: dict[str, str] = {}
-    if not env_file.is_file():
-        return data
-    for raw in env_file.read_text(encoding="utf-8").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        k, v = line.split("=", 1)
-        data[k.strip()] = v.strip().strip("'\"")
-    return data
+def cleanup_inspect_sessions(force_all: bool = False) -> None:
+    now = time.time()
+    with INSPECT_LOCK:
+        expired = [
+            sid
+            for sid, info in INSPECT_SESSIONS.items()
+            if force_all or (now - info["createdAt"] > INSPECT_TTL_SECONDS)
+        ]
+        for sid in expired:
+            info = INSPECT_SESSIONS.pop(sid, None)
+            if info:
+                shutil.rmtree(info["tmpDir"], ignore_errors=True)
 
 
-def get_private_dir() -> Path | None:
-    env = load_local_env()
-    priv = env.get("PRIVATE_REPO_DIR")
-    if priv and Path(priv).is_dir():
-        return Path(priv)
-    return None
-
-
-def get_config_path() -> Path:
-    priv = get_private_dir()
-    if priv:
-        cfg = priv / "private-config" / "managed-projects.json"
-        cfg.parent.mkdir(parents=True, exist_ok=True)
-        return cfg
-    return LOCAL_PROJECTS_FILE
-
-
-def normalize_bundles(raw) -> list[str]:
-    bundles = ["default"]
-    if isinstance(raw, str):
-        parts = raw.split(",")
-    elif isinstance(raw, list):
-        parts = raw
-    else:
-        parts = []
-    for p in parts:
-        name = str(p).strip()
-        if name and name not in bundles:
-            bundles.append(name)
-    return bundles
-
-
-def _normalize_project_items(raw_items) -> list[dict]:
-    items: list[dict] = []
-    if not isinstance(raw_items, list):
-        return items
-    for raw in raw_items:
-        if not isinstance(raw, dict):
-            continue
-        path_str = str(raw.get("path") or "").strip()
-        if not path_str:
-            continue
-        item = dict(raw)
-        item["path"] = path_str
-        if "bundles" not in item:
-            old_prof = item.get("profile") or "default"
-            item["bundles"] = normalize_bundles(old_prof)
-            item.pop("profile", None)
-        else:
-            item["bundles"] = normalize_bundles(item["bundles"])
-        items.append(item)
-    return items
-
-
-def _project_path_key(raw_path: str) -> str:
-    try:
-        return str(Path(raw_path).expanduser().resolve())
-    except Exception:
-        return os.path.normpath(raw_path)
-
-
-def _write_projects_file(cfg: Path, items: list[dict]) -> None:
-    cfg.parent.mkdir(parents=True, exist_ok=True)
-    cfg.write_text(
-        json.dumps({"projects": items}, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
-
-
-def migrate_local_projects_if_needed() -> str | None:
-    """若已設定 PRIVATE_REPO_DIR 且本機留有 .local-projects.json，自動合併繼承至 KnowRepo。"""
-    global _pending_migration_notice
-    with MIGRATION_LOCK:
-        priv = get_private_dir()
-        if not priv or not LOCAL_PROJECTS_FILE.is_file():
-            return None
-
-        try:
-            local_data = json.loads(LOCAL_PROJECTS_FILE.read_text(encoding="utf-8"))
-            if not isinstance(local_data, dict):
-                raise ValueError("JSON 根節點不是物件")
-        except Exception as exc:
-            print(f"警告：無法解析 {LOCAL_PROJECTS_FILE}，略過自動遷移：{exc}", file=sys.stderr)
-            return None
-        local_items = _normalize_project_items(local_data.get("projects", []))
-
-        private_cfg = priv / "private-config" / "managed-projects.json"
-        private_items: list[dict] = []
-        if private_cfg.is_file():
-            try:
-                private_data = json.loads(private_cfg.read_text(encoding="utf-8"))
-                if not isinstance(private_data, dict):
-                    raise ValueError("JSON 根節點不是物件")
-            except Exception as exc:
-                print(f"警告：無法解析 {private_cfg}，略過自動遷移：{exc}", file=sys.stderr)
-                return None
-            private_items = _normalize_project_items(private_data.get("projects", []))
-
-        existing_keys = {_project_path_key(item["path"]) for item in private_items}
-        added: list[dict] = []
-        for item in local_items:
-            key = _project_path_key(item["path"])
-            if key not in existing_keys:
-                existing_keys.add(key)
-                private_items.append(item)
-                added.append(item)
-
-        if added:
-            _write_projects_file(private_cfg, private_items)
-
-        # 將舊本機檔改名留存備份，避免之後刪除專案又被重新合併回來
-        LOCAL_PROJECTS_FILE.replace(LOCAL_PROJECTS_BACKUP)
-
-        if added:
-            notice = f"已自動從 .local-projects.json 繼承 {len(added)} 個專案至 {private_cfg}"
-            _pending_migration_notice = notice
-            print(f"✓ {notice}")
-            return notice
-        return None
-
-
-def consume_migration_notice() -> str | None:
-    global _pending_migration_notice
-    with MIGRATION_LOCK:
-        notice = _pending_migration_notice
-        _pending_migration_notice = None
-        return notice
-
-
-def read_projects() -> list[dict]:
-    migrate_local_projects_if_needed()
-    cfg = get_config_path()
-    if not cfg.is_file():
-        return []
-    try:
-        data = json.loads(cfg.read_text(encoding="utf-8"))
-        return _normalize_project_items(data.get("projects", []))
-    except Exception:
-        return []
-
-
-def save_projects(items: list[dict]) -> None:
-    migrate_local_projects_if_needed()
-    _write_projects_file(get_config_path(), items)
-
-
-def parse_skill_meta(skill_md: Path) -> tuple[str, str]:
-    text = skill_md.read_text(encoding="utf-8")
-    m = re.match(r"^---\s*\n(.*?)\n---\s*(?:\n|$)", text, re.DOTALL)
-    name = skill_md.parent.name
-    desc = ""
-    if m:
-        lines = m.group(1).splitlines()
-        i = 0
-        while i < len(lines):
-            raw = lines[i]
-            line = raw.strip()
-            if not line or line.startswith("#") or ":" not in line:
-                i += 1
-                continue
-            k, v = line.split(":", 1)
-            k = k.strip().lower()
-            v = v.strip()
-            if k == "name" and v:
-                name = v.strip("'\"")
-            elif k == "description":
-                if v in ("|", ">", ">-", "|-"):
-                    buf = []
-                    i += 1
-                    while i < len(lines) and (lines[i].startswith(" ") or lines[i].startswith("\t") or not lines[i].strip()):
-                        if lines[i].strip():
-                            buf.append(lines[i].strip())
-                        i += 1
-                    desc = " ".join(buf)
-                    continue
-                else:
-                    desc = v.strip("'\"")
-            i += 1
-    return name, desc
-
-
-def collect_bundles_and_skills() -> tuple[list[str], list[dict]]:
-    priv = get_private_dir()
-    bundle_set: set[str] = set()
-
-    pub_root = CAPA_ROOT / "skills"
-    if pub_root.is_dir():
-        for d in pub_root.iterdir():
-            if d.is_dir() and not d.name.startswith("."):
-                bundle_set.add(d.name)
-
-    if priv and (priv / "private-skills").is_dir():
-        for d in (priv / "private-skills").iterdir():
-            if d.is_dir() and not d.name.startswith("."):
-                bundle_set.add(d.name)
-
-    ordered_bundles = [b for b in BUNDLE_ORDER if b in bundle_set] + sorted(
-        b for b in bundle_set if b not in BUNDLE_ORDER
-    )
-
-    skills: list[dict] = []
-    for bundle in ordered_bundles:
-        sources: list[tuple[Path, str]] = [(pub_root / bundle, "public")]
-        if priv:
-            sources.append((priv / "private-skills" / bundle, "private"))
-
-        for src_dir, visibility in sources:
-            if not src_dir.is_dir():
-                continue
-            for item in sorted(src_dir.iterdir()):
-                skill_md = item / "SKILL.md"
-                if item.is_dir() and skill_md.is_file():
-                    name, desc = parse_skill_meta(skill_md)
-                    has_source = (item / "SOURCE.md").is_file()
-                    origin = "custom" if (name.startswith("eso-") and not has_source) else "external"
-                    skills.append(
-                        {
-                            "id": item.name,
-                            "name": name,
-                            "description": desc,
-                            "visibility": visibility,
-                            "origin": origin,
-                            "bundle": bundle,
-                            "path": str(item),
-                        }
-                    )
-    return ordered_bundles, skills
+atexit.register(cleanup_inspect_sessions, True)
 
 
 def enrich_projects(items: list[dict]) -> list[dict]:
@@ -294,16 +76,16 @@ def enrich_projects(items: list[dict]) -> list[dict]:
             content = manifest.read_text(encoding="utf-8")
             m = re.search(r"(?m)^bundles=(.+)$", content)
             if m:
-                linked_bundles = normalize_bundles(m.group(1))
+                linked_bundles = core.normalize_bundles(m.group(1))
             else:
                 m2 = re.search(r"(?m)^profile=(\w+)$", content)
                 if m2:
-                    linked_bundles = normalize_bundles(m2.group(1))
+                    linked_bundles = core.normalize_bundles(m2.group(1))
         enriched.append(
             {
                 "name": item.get("name") or p.name,
                 "path": str(p),
-                "bundles": normalize_bundles(item.get("bundles")),
+                "bundles": core.normalize_bundles(item.get("bundles")),
                 "exists": exists,
                 "linked": linked,
                 "linkedBundles": linked_bundles,
@@ -315,11 +97,472 @@ def enrich_projects(items: list[dict]) -> list[dict]:
 def run_setup(action: str, project_path: str, bundles: list[str] | None = None) -> str:
     cmd = [sys.executable, str(SETUP_SCRIPT), action, project_path]
     if action == "link" and bundles:
-        cmd.append(",".join(normalize_bundles(bundles)))
+        cmd.append(",".join(core.normalize_bundles(bundles)))
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
         raise RuntimeError((proc.stderr or proc.stdout).strip() or "setup_links.py 執行失敗")
     return proc.stdout.strip()
+
+
+def resync_linked_projects(affected_bundles: set[str] | None = None) -> list[str]:
+    """重新同步所有（或受指定 bundles 影響的）已掛載專案，避免殘留壞掉的 symlink。"""
+    synced: list[str] = []
+    for item in core.read_projects():
+        p = Path(item["path"])
+        manifest = p / ".capa" / "linked-manifest.txt"
+        if not (p.is_dir() and manifest.is_file()):
+            continue
+        ordered_bundles = core.normalize_bundles(item.get("bundles"))
+        if affected_bundles is None or (set(ordered_bundles) & affected_bundles):
+            try:
+                run_setup("link", str(p), ordered_bundles)
+                synced.append(item.get("name") or p.name)
+            except Exception as exc:
+                print(f"警告：重新同步專案 {p} 失敗：{exc}", file=sys.stderr)
+    return synced
+
+
+def parse_git_source_url(raw_url: str) -> tuple[str, str, str | None, str]:
+    """
+    解析使用者貼上的 GitHub / Git 網址或 owner/repo 簡寫。
+    回傳 (clone_url, display_url, branch, subpath)。
+    """
+    s = raw_url.strip()
+    if not s:
+        raise ValueError("請輸入 GitHub 連結或 owner/repo")
+    if s.startswith("-"):
+        raise ValueError("不合法的連結格式")
+
+    # 簡寫：owner/repo 或 owner/repo/subpath
+    if re.match(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/.*)?$", s) and "://" not in s:
+        parts = s.strip("/").split("/")
+        owner, repo = parts[0], parts[1].removesuffix(".git")
+        subpath = "/".join(parts[2:])
+        if subpath.endswith("/SKILL.md") or subpath == "SKILL.md":
+            subpath = str(Path(subpath).parent).replace("\\", "/")
+            if subpath == ".":
+                subpath = ""
+        display = f"https://github.com/{owner}/{repo}"
+        return f"{display}.git", display, None, subpath
+
+    parsed = urllib.parse.urlsplit(s)
+    if parsed.scheme not in ("https", "http") or not parsed.netloc:
+        raise ValueError("僅支援 http:// 或 https:// 連結（或 owner/repo 簡寫）")
+
+    host = parsed.netloc.lower()
+    path_parts = [p for p in parsed.path.strip("/").split("/") if p]
+
+    if host in ("github.com", "www.github.com"):
+        if len(path_parts) < 2:
+            raise ValueError("GitHub 連結格式不完整，範例：https://github.com/owner/repo")
+        owner = path_parts[0]
+        repo = path_parts[1].removesuffix(".git")
+        display = f"https://github.com/{owner}/{repo}"
+        clone_url = f"{display}.git"
+        branch: str | None = None
+        subpath = ""
+        if len(path_parts) >= 4 and path_parts[2] in ("tree", "blob"):
+            branch = urllib.parse.unquote(path_parts[3])
+            rest = [urllib.parse.unquote(x) for x in path_parts[4:]]
+            if path_parts[2] == "blob" and rest and rest[-1] == "SKILL.md":
+                rest = rest[:-1]
+            subpath = "/".join(rest)
+        return clone_url, display, branch, subpath
+
+    # 其他 HTTPS Git Repo（例如 GitLab 等）
+    clean = urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, parsed.path.rstrip("/"), "", ""))
+    clone_url = clean if clean.endswith(".git") else clean + ".git"
+    display = clean.removesuffix(".git")
+    return clone_url, display, None, ""
+
+
+def clone_shallow(clone_url: str, dest: Path, branch: str | None = None) -> tuple[str, str]:
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    cmd = ["git", "clone", "--depth", "1", "--single-branch"]
+    if branch:
+        cmd.extend(["--branch", branch])
+    cmd.extend(["--", clone_url, str(dest)])
+    proc = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=60)
+    if proc.returncode != 0 and branch:
+        # 若 branch 名稱含斜線導致解析偏差，退回預設分支再找子路徑
+        shutil.rmtree(dest, ignore_errors=True)
+        cmd2 = ["git", "clone", "--depth", "1", "--single-branch", "--", clone_url, str(dest)]
+        proc = subprocess.run(cmd2, capture_output=True, text=True, env=env, timeout=60)
+    if proc.returncode != 0:
+        err = (proc.stderr or proc.stdout).strip()
+        raise RuntimeError(f"無法抓取儲存庫：{err or 'git clone 失敗'}")
+
+    commit_proc = subprocess.run(
+        ["git", "-C", str(dest), "rev-parse", "--short", "HEAD"],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    branch_proc = subprocess.run(
+        ["git", "-C", str(dest), "rev-parse", "--abbrev-ref", "HEAD"],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    commit = commit_proc.stdout.strip() if commit_proc.returncode == 0 else ""
+    actual_branch = branch_proc.stdout.strip() if branch_proc.returncode == 0 else (branch or "")
+    return actual_branch, commit
+
+
+def scan_repo_skills(repo_dir: Path, subpath: str, default_repo_name: str) -> list[dict]:
+    repo_resolved = repo_dir.resolve()
+    scan_root = (repo_resolved / subpath).resolve() if subpath else repo_resolved
+    if not scan_root.is_relative_to(repo_resolved):
+        raise ValueError("連結子路徑不合法")
+    if not scan_root.is_dir():
+        # 若先前因為含斜線 branch 退回預設分支，試著掃整個 repo
+        scan_root = repo_resolved
+
+    _, existing_map = core.collect_skills()
+    existing_sources: dict[str, str] = {}
+    for s in core.collect_skills()[0]:
+        existing_sources[s["id"]] = s["source"]
+
+    skip_dirs = {".git", "node_modules", "__pycache__", ".venv", "venv"}
+    found_dirs: list[Path] = []
+    for cur_root, dirnames, filenames in os.walk(scan_root):
+        dirnames[:] = sorted(d for d in dirnames if d not in skip_dirs and not d.startswith(".git"))
+        if "SKILL.md" in filenames:
+            found_dirs.append(Path(cur_root))
+
+    # 若父目錄本身是 Skill 且子目錄也誤放範例 SKILL.md，保留所有候選並標註 subpath，由使用者自行勾選
+    candidates: list[dict] = []
+    used_ids: set[str] = set()
+    for skill_dir in sorted(found_dirs, key=lambda p: p.as_posix().lower()):
+        rel = skill_dir.relative_to(repo_resolved).as_posix()
+        raw_id = default_repo_name if rel == "." else skill_dir.name
+        sid = re.sub(r"[^A-Za-z0-9._-]+", "-", raw_id).strip("-.") or "imported-skill"
+        if sid in used_ids:
+            parent_slug = re.sub(r"[^A-Za-z0-9._-]+", "-", skill_dir.parent.name).strip("-.")
+            sid = f"{parent_slug}-{sid}" if parent_slug else f"{sid}-{len(used_ids) + 1}"
+        used_ids.add(sid)
+
+        skill_md = skill_dir / "SKILL.md"
+        name, desc = core.parse_skill_meta(skill_md)
+        preview = skill_md.read_text(encoding="utf-8", errors="replace")[:12000]
+        candidates.append(
+            {
+                "id": sid,
+                "name": name,
+                "description": desc,
+                "subpath": rel,
+                "hasScripts": core.detect_has_scripts(skill_dir),
+                "alreadyInstalled": existing_sources.get(sid),
+                "preview": preview,
+            }
+        )
+    return candidates
+
+
+def inspect_external_url(raw_url: str) -> dict:
+    cleanup_inspect_sessions()
+    clone_url, display_url, branch, subpath = parse_git_source_url(raw_url)
+    repo_name = display_url.rstrip("/").split("/")[-1].removesuffix(".git") or "skill"
+
+    tmp_dir = Path(tempfile.mkdtemp(prefix="capa_inspect_"))
+    repo_dir = tmp_dir / "repo"
+    try:
+        actual_branch, commit = clone_shallow(clone_url, repo_dir, branch)
+        candidates = scan_repo_skills(repo_dir, subpath, repo_name)
+    except Exception:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+        raise
+
+    session_id = uuid.uuid4().hex
+    with INSPECT_LOCK:
+        INSPECT_SESSIONS[session_id] = {
+            "tmpDir": str(tmp_dir),
+            "repoDir": str(repo_dir),
+            "cloneUrl": clone_url,
+            "repoUrl": display_url,
+            "branch": actual_branch,
+            "commit": commit,
+            "candidates": {c["subpath"]: c for c in candidates},
+            "createdAt": time.time(),
+        }
+
+    return {
+        "ok": True,
+        "sessionId": session_id,
+        "repoUrl": display_url,
+        "branch": actual_branch,
+        "commit": commit,
+        "skills": candidates,
+    }
+
+
+def install_from_session(
+    session_id: str,
+    selected_subpaths: list[str],
+    target_bundles: list[str],
+    overwrite: bool = False,
+) -> dict:
+    cleanup_inspect_sessions()
+    with INSPECT_LOCK:
+        session = INSPECT_SESSIONS.get(session_id)
+    if not session:
+        raise ValueError("預覽工作階段已過期，請重新展開連結")
+    if not selected_subpaths:
+        raise ValueError("請至少勾選一個要安裝的 Skill")
+
+    repo_dir = Path(session["repoDir"]).resolve()
+    ext_root = core.get_external_skills_dir()
+    ext_root.mkdir(parents=True, exist_ok=True)
+    ext_manifest = core.load_external_manifest()
+    all_skills, _ = core.collect_skills()
+    existing_sources = {s["id"]: s["source"] for s in all_skills}
+
+    installed: list[str] = []
+    skipped: list[str] = []
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    for sp in selected_subpaths:
+        cand = session["candidates"].get(sp)
+        if not cand:
+            continue
+        sid = cand["id"]
+        if not SKILL_ID_RE.match(sid):
+            skipped.append(f"{sid}（名稱格式不合法）")
+            continue
+
+        existing_src = existing_sources.get(sid)
+        if existing_src in ("public", "private"):
+            skipped.append(f"{sid}（已存在於 {existing_src} Repo）")
+            continue
+        dest = ext_root / sid
+        if dest.exists():
+            if not overwrite:
+                skipped.append(f"{sid}（外部區已安裝）")
+                continue
+            shutil.rmtree(dest)
+
+        src_dir = (repo_dir / sp).resolve() if sp != "." else repo_dir
+        if not src_dir.is_relative_to(repo_dir) or not src_dir.is_dir():
+            skipped.append(f"{sid}（找不到來源目錄）")
+            continue
+
+        shutil.copytree(src_dir, dest, ignore=COPY_IGNORE)
+        ext_manifest[sid] = {
+            "repoUrl": session["repoUrl"],
+            "cloneUrl": session["cloneUrl"],
+            "branch": session["branch"],
+            "subpath": sp,
+            "commit": session["commit"],
+            "installedAt": now_str,
+        }
+        installed.append(sid)
+
+    if installed:
+        core.save_external_manifest(ext_manifest)
+
+    affected_bundles: set[str] = set()
+    clean_targets = [b.strip() for b in target_bundles if str(b).strip()]
+    if installed and clean_targets:
+        bundles_cfg = core.load_bundles()
+        changed = False
+        for bid in clean_targets:
+            if bid in bundles_cfg:
+                for sid in installed:
+                    if sid not in bundles_cfg[bid]["skills"]:
+                        bundles_cfg[bid]["skills"].append(sid)
+                        changed = True
+                        affected_bundles.add(bid)
+        if changed:
+            core.save_bundles(bundles_cfg)
+
+    synced = resync_linked_projects(affected_bundles) if affected_bundles else []
+    return {"installed": installed, "skipped": skipped, "syncedProjects": synced}
+
+
+def restore_missing_external_skills() -> dict:
+    ext_manifest = core.load_external_manifest()
+    _, existing_map = core.collect_skills()
+    ext_root = core.get_external_skills_dir()
+    ext_root.mkdir(parents=True, exist_ok=True)
+
+    missing_by_repo: dict[tuple[str, str], list[tuple[str, dict]]] = {}
+    for sid, meta in ext_manifest.items():
+        if sid in existing_map:
+            continue
+        if not isinstance(meta, dict) or not meta.get("repoUrl"):
+            continue
+        clone_url = meta.get("cloneUrl") or (meta["repoUrl"].rstrip("/") + ".git")
+        branch = str(meta.get("branch") or "")
+        missing_by_repo.setdefault((clone_url, branch), []).append((sid, meta))
+
+    if not missing_by_repo:
+        return {"restored": [], "failed": [], "syncedProjects": []}
+
+    restored: list[str] = []
+    failed: list[str] = []
+
+    for (clone_url, branch), entries in missing_by_repo.items():
+        tmp_dir = Path(tempfile.mkdtemp(prefix="capa_restore_"))
+        repo_dir = tmp_dir / "repo"
+        try:
+            clone_shallow(clone_url, repo_dir, branch or None)
+            repo_resolved = repo_dir.resolve()
+            for sid, meta in entries:
+                if not SKILL_ID_RE.match(sid):
+                    failed.append(f"{sid}（名稱不合法）")
+                    continue
+                sp = str(meta.get("subpath") or ".")
+                src_dir = (repo_resolved / sp).resolve() if sp != "." else repo_resolved
+                if not src_dir.is_relative_to(repo_resolved) or not (src_dir / "SKILL.md").is_file():
+                    failed.append(f"{sid}（來源路徑 {sp} 不存在）")
+                    continue
+                dest = ext_root / sid
+                if dest.exists():
+                    shutil.rmtree(dest)
+                shutil.copytree(src_dir, dest, ignore=COPY_IGNORE)
+                restored.append(sid)
+        except Exception as exc:
+            for sid, _ in entries:
+                failed.append(f"{sid}（{exc}）")
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    synced = resync_linked_projects() if restored else []
+    return {"restored": restored, "failed": failed, "syncedProjects": synced}
+
+
+def promote_external_skill(skill_id: str, target_repo: str) -> dict:
+    if not SKILL_ID_RE.match(skill_id):
+        raise ValueError("不合法的 Skill 名稱")
+    ext_root = core.get_external_skills_dir().resolve()
+    src_dir = (ext_root / skill_id).resolve()
+    if not src_dir.is_relative_to(ext_root) or not (src_dir / "SKILL.md").is_file():
+        raise ValueError(f"找不到外部安裝區中的 Skill：{skill_id}")
+
+    if target_repo == "public":
+        dest_root = core.get_public_skills_dir()
+    elif target_repo == "private":
+        priv_skills = core.get_private_skills_dir()
+        if not priv_skills:
+            raise ValueError("尚未設定 PRIVATE_REPO_DIR（KnowRepo），無法收錄至私人 Repo")
+        dest_root = priv_skills
+    else:
+        raise ValueError("目標 Repo 必須為 public 或 private")
+
+    dest_root.mkdir(parents=True, exist_ok=True)
+    dest_dir = (dest_root / skill_id).resolve()
+    if not dest_dir.is_relative_to(dest_root.resolve()):
+        raise ValueError("目標路徑不合法")
+    if dest_dir.exists():
+        raise ValueError(f"目標 Repo 已存在同名 Skill：{skill_id}")
+
+    ext_manifest = core.load_external_manifest()
+    meta = ext_manifest.get(skill_id) or {}
+
+    shutil.copytree(src_dir, dest_dir, ignore=COPY_IGNORE)
+
+    # 非 eso- 自製技能自動產生 SOURCE.md，確保通過 CI 規範檢查
+    if not skill_id.startswith("eso-") and not (dest_dir / "SOURCE.md").is_file():
+        today = datetime.now().strftime("%Y-%m-%d")
+        lines = [
+            f"# {skill_id} Source",
+            "",
+            f"- **Repository**: {meta.get('repoUrl') or 'External import'}",
+            f"- **Path**: `{meta.get('subpath') or '.'}`",
+        ]
+        if meta.get("branch"):
+            lines.append(f"- **Branch**: `{meta['branch']}`")
+        if meta.get("commit"):
+            lines.append(f"- **Commit**: `{meta['commit']}`")
+        lines.append(f"- **Imported**: {today}")
+        (dest_dir / "SOURCE.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    # 清除外部快取與清單紀錄
+    shutil.rmtree(src_dir)
+    if skill_id in ext_manifest:
+        ext_manifest.pop(skill_id, None)
+        core.save_external_manifest(ext_manifest)
+
+    # 若升格為 public，順手將個人 bundles 中同名的公開預設 bundle 同步回公版 bundles.json
+    if target_repo == "public":
+        personal_bundles = core.load_bundles()
+        public_bundles = core.load_public_bundles()
+        pub_changed = False
+        for bid, cfg in personal_bundles.items():
+            if skill_id in cfg.get("skills", []) and bid in public_bundles:
+                if skill_id not in public_bundles[bid]["skills"]:
+                    public_bundles[bid]["skills"].append(skill_id)
+                    pub_changed = True
+        if pub_changed:
+            core._write_json(core.get_public_bundles_file(), {"bundles": public_bundles})
+
+    synced = resync_linked_projects()
+    return {"targetPath": str(dest_dir), "syncedProjects": synced}
+
+
+def delete_skill_everywhere(skill_id: str) -> dict:
+    if not SKILL_ID_RE.match(skill_id):
+        raise ValueError("不合法的 Skill 名稱")
+
+    skills, _ = core.collect_skills()
+    target_skill = next((s for s in skills if s["id"] == skill_id), None)
+    if not target_skill:
+        raise ValueError(f"找不到 Skill：{skill_id}")
+
+    source = target_skill["source"]
+    skill_path = Path(target_skill["path"]).resolve()
+
+    allowed_roots: list[Path] = [
+        core.get_public_skills_dir().resolve(),
+        core.get_external_skills_dir().resolve(),
+    ]
+    priv_skills = core.get_private_skills_dir()
+    if priv_skills:
+        allowed_roots.append(priv_skills.resolve())
+
+    if not any(skill_path.parent == root for root in allowed_roots):
+        raise ValueError("安全檢查失敗：目標路徑不在合法的 Skill 總庫內")
+
+    # 1. 刪除實體資料夾
+    shutil.rmtree(skill_path)
+
+    # 2. 若為外部 Skill，移出 external-skills.json
+    if source == "external":
+        ext_manifest = core.load_external_manifest()
+        if skill_id in ext_manifest:
+            ext_manifest.pop(skill_id, None)
+            core.save_external_manifest(ext_manifest)
+
+    # 3. 從個人 bundles.json（若為 public，亦同步從公版 bundles.json）移除參照
+    affected_bundles: set[str] = set()
+    bundles_cfg = core.load_bundles()
+    bundles_changed = False
+    for bid, cfg in bundles_cfg.items():
+        if skill_id in cfg.get("skills", []):
+            cfg["skills"] = [s for s in cfg["skills"] if s != skill_id]
+            affected_bundles.add(bid)
+            bundles_changed = True
+    if bundles_changed:
+        core.save_bundles(bundles_cfg)
+
+    if source == "public":
+        pub_bundles = core.load_public_bundles()
+        pub_changed = False
+        for bid, cfg in pub_bundles.items():
+            if skill_id in cfg.get("skills", []):
+                cfg["skills"] = [s for s in cfg["skills"] if s != skill_id]
+                pub_changed = True
+        if pub_changed:
+            core._write_json(core.get_public_bundles_file(), {"bundles": pub_bundles})
+
+    # 4. 自動重刷所有已掛載專案，確保不留任何指向已刪 Skill 的壞 symlink
+    synced = resync_linked_projects(None)
+    return {
+        "deletedId": skill_id,
+        "source": source,
+        "removedFromBundles": sorted(affected_bundles),
+        "syncedProjects": synced,
+    }
 
 
 def pick_folder_cross_platform() -> str:
@@ -368,19 +611,43 @@ class HubHandler(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def build_state(self) -> dict:
-        items = read_projects()
-        bundles, skills = collect_bundles_and_skills()
+        items = core.read_projects()
+        bundles_cfg = core.load_bundles()
+        skills, skill_map = core.collect_skills()
+        ext_manifest = core.load_external_manifest()
+
+        # 為每個 Skill 附帶其目前歸屬的 Bundles 清單
+        skill_to_bundles: dict[str, list[str]] = {}
+        for bid, cfg in bundles_cfg.items():
+            for sid in cfg.get("skills", []):
+                skill_to_bundles.setdefault(sid, []).append(bid)
+        for s in skills:
+            s["bundles"] = skill_to_bundles.get(s["id"], [])
+
+        missing_external = [
+            sid for sid in ext_manifest if sid not in skill_map
+        ]
+
+        # 保留 default 排第一位
+        ordered_bundle_ids = ["default"] + [b for b in bundles_cfg if b != "default"]
+
         state = {
             "ok": True,
-            "configPath": str(get_config_path()),
-            "hasPublicKnowledge": (PUBLIC_KNOWLEDGE_DIR / "index.html").is_file(),
-            "bundles": bundles,
+            "configPath": str(core.get_projects_config_path()),
+            "bundlesPath": str(core.get_active_bundles_path()),
+            "externalManifestPath": str(core.get_external_manifest_path()),
+            "hasPrivateRepo": core.get_private_dir() is not None,
+            "hasPublicKnowledge": (core.CAPA_ROOT / "knowledge" / "index.html").is_file(),
+            "bundles": ordered_bundle_ids,
+            "bundlesDetail": bundles_cfg,
             "skills": skills,
+            "missingExternalCount": len(missing_external),
+            "missingExternalIds": sorted(missing_external),
             "projects": enrich_projects(items),
         }
-        notice = consume_migration_notice()
-        if notice:
-            state["migrationNotice"] = notice
+        notices = core.consume_migration_notices()
+        if notices:
+            state["migrationNotice"] = "；".join(notices)
         return state
 
     def serve_public_knowledge(self, url_path: str) -> None:
@@ -390,7 +657,7 @@ class HubHandler(BaseHTTPRequestHandler):
             self.end_headers()
             return
 
-        root = PUBLIC_KNOWLEDGE_DIR.resolve()
+        root = (core.CAPA_ROOT / "knowledge").resolve()
         rel_str = urllib.parse.unquote(url_path[len("/knowledge/"):]).lstrip("/")
         target = (root / rel_str).resolve()
         if not target.is_relative_to(root):
@@ -429,7 +696,8 @@ class HubHandler(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def do_GET(self):
-        url_path = urllib.parse.urlsplit(self.path).path
+        parsed = urllib.parse.urlsplit(self.path)
+        url_path = parsed.path
 
         if url_path in ("/", "/index.html"):
             raw = HTML_FILE.read_bytes()
@@ -443,6 +711,18 @@ class HubHandler(BaseHTTPRequestHandler):
 
         if url_path == "/api/projects":
             self.send_json(200, self.build_state())
+            return
+
+        if url_path == "/api/skills/readme":
+            qs = urllib.parse.parse_qs(parsed.query)
+            sid = (qs.get("id") or [""])[0].strip()
+            _, skill_map = core.collect_skills()
+            skill_dir = skill_map.get(sid)
+            if not skill_dir or not (skill_dir / "SKILL.md").is_file():
+                self.send_json(404, {"ok": False, "error": f"找不到 Skill：{sid}"})
+                return
+            content = (skill_dir / "SKILL.md").read_text(encoding="utf-8", errors="replace")
+            self.send_json(200, {"ok": True, "id": sid, "content": content})
             return
 
         if url_path == "/knowledge" or url_path.startswith("/knowledge/"):
@@ -460,72 +740,69 @@ class HubHandler(BaseHTTPRequestHandler):
             self.send_json(400, {"ok": False, "error": "Invalid JSON"})
             return
 
+        url_path = urllib.parse.urlsplit(self.path).path
+
         try:
-            if self.path == "/api/pick-folder":
+            # --- 專案掛載管理 ---
+            if url_path == "/api/pick-folder":
                 selected = pick_folder_cross_platform()
                 self.send_json(200, {"ok": True, "path": selected})
                 return
 
-            if self.path == "/api/projects/add":
+            if url_path == "/api/projects/add":
                 raw_path = str(data.get("path") or "").strip().rstrip("/")
                 if not raw_path:
                     raise ValueError("請提供專案路徑")
                 p = Path(raw_path).expanduser().resolve()
                 if not p.is_dir():
                     raise ValueError(f"找不到資料夾：{p}")
-                bundles = normalize_bundles(data.get("bundles"))
+                bundles = core.normalize_bundles(data.get("bundles"))
 
-                items = read_projects()
+                items = core.read_projects()
                 if any(Path(x["path"]).resolve() == p for x in items):
                     raise ValueError("此專案已在清單中")
-                items.append(
-                    {
-                        "name": p.name,
-                        "path": str(p),
-                        "bundles": bundles,
-                    }
-                )
-                save_projects(items)
+                items.append({"name": p.name, "path": str(p), "bundles": bundles})
+                core.save_projects(items)
                 self.send_json(200, self.build_state())
                 return
 
-            if self.path == "/api/projects/remove":
+            if url_path == "/api/projects/remove":
                 target = str(data.get("path") or "").strip()
-                items = [x for x in read_projects() if x["path"] != target]
-                save_projects(items)
+                items = [x for x in core.read_projects() if x["path"] != target]
+                core.save_projects(items)
                 self.send_json(200, self.build_state())
                 return
 
-            if self.path == "/api/projects/bundles":
+            if url_path == "/api/projects/bundles":
                 target = str(data.get("path") or "").strip()
-                bundles = normalize_bundles(data.get("bundles"))
-                items = read_projects()
+                bundles = core.normalize_bundles(data.get("bundles"))
+                items = core.read_projects()
                 for x in items:
                     if x["path"] == target:
                         x["bundles"] = bundles
                         x.pop("profile", None)
-                save_projects(items)
+                core.save_projects(items)
                 if (Path(target) / ".capa" / "linked-manifest.txt").is_file():
                     run_setup("link", target, bundles)
                 self.send_json(200, self.build_state())
                 return
 
-            if self.path == "/api/projects/link":
+            if url_path == "/api/projects/link":
                 target = str(data.get("path") or "").strip()
-                bundles = normalize_bundles(data.get("bundles"))
-                items = read_projects()
+                bundles = core.normalize_bundles(data.get("bundles"))
+                items = core.read_projects()
                 for x in items:
                     if x["path"] == target:
                         x["bundles"] = bundles
                         x.pop("profile", None)
-                save_projects(items)
+                core.save_projects(items)
                 output = run_setup("link", target, bundles)
                 res = self.build_state()
                 res["output"] = output
                 self.send_json(200, res)
                 return
 
-            if self.path == "/api/projects/unlink":
+            if url_path == "/api/projects/unlink":
                 target = str(data.get("path") or "").strip()
                 output = run_setup("unlink", target)
                 res = self.build_state()
@@ -533,14 +810,168 @@ class HubHandler(BaseHTTPRequestHandler):
                 self.send_json(200, res)
                 return
 
-            if self.path == "/api/shutdown":
+            # --- Bundles 管理與拖拉異動 ---
+            if url_path == "/api/bundles/create":
+                bid = str(data.get("id") or "").strip().lower()
+                if not core.BUNDLE_ID_RE.match(bid):
+                    raise ValueError("Bundle ID 須為小寫英文／數字開頭，僅限 a-z、0-9、-、_（最多 40 字）")
+                label = str(data.get("label") or bid).strip() or bid
+                desc = str(data.get("description") or "").strip()
+                bundles_cfg = core.load_bundles()
+                if bid in bundles_cfg:
+                    raise ValueError(f"Bundle '{bid}' 已存在")
+                raw_skills = data.get("skills") if isinstance(data.get("skills"), list) else []
+                bundles_cfg[bid] = {"label": label, "description": desc, "skills": [str(s).strip() for s in raw_skills if str(s).strip()]}
+                core.save_bundles(bundles_cfg)
+                self.send_json(200, self.build_state())
+                return
+
+            if url_path == "/api/bundles/update":
+                bid = str(data.get("id") or "").strip()
+                bundles_cfg = core.load_bundles()
+                if bid not in bundles_cfg:
+                    raise ValueError(f"找不到 Bundle：{bid}")
+                if "label" in data:
+                    bundles_cfg[bid]["label"] = str(data["label"]).strip() or bid
+                if "description" in data:
+                    bundles_cfg[bid]["description"] = str(data["description"]).strip()
+                core.save_bundles(bundles_cfg)
+                self.send_json(200, self.build_state())
+                return
+
+            if url_path == "/api/bundles/delete":
+                bid = str(data.get("id") or "").strip()
+                if bid == "default":
+                    raise ValueError("預設 Bundle 'default' 不可刪除")
+                bundles_cfg = core.load_bundles()
+                if bid not in bundles_cfg:
+                    raise ValueError(f"找不到 Bundle：{bid}")
+                bundles_cfg.pop(bid)
+                core.save_bundles(bundles_cfg)
+
+                # 從專案清單移除此 bundle 並重刷受影響的已掛載專案
+                projects = core.read_projects()
+                proj_changed = False
+                for p in projects:
+                    if bid in p.get("bundles", []):
+                        p["bundles"] = [b for b in p["bundles"] if b != bid]
+                        proj_changed = True
+                if proj_changed:
+                    core.save_projects(projects)
+                synced = resync_linked_projects()
+                res = self.build_state()
+                res["syncedProjects"] = synced
+                self.send_json(200, res)
+                return
+
+            if url_path == "/api/bundles/add-skill":
+                bid = str(data.get("bundleId") or "").strip()
+                sid = str(data.get("skillId") or "").strip()
+                bundles_cfg = core.load_bundles()
+                if bid not in bundles_cfg:
+                    raise ValueError(f"找不到 Bundle：{bid}")
+                _, skill_map = core.collect_skills()
+                if sid not in skill_map:
+                    raise ValueError(f"找不到 Skill：{sid}")
+                if sid not in bundles_cfg[bid]["skills"]:
+                    bundles_cfg[bid]["skills"].append(sid)
+                    core.save_bundles(bundles_cfg)
+                    synced = resync_linked_projects({bid})
+                else:
+                    synced = []
+                res = self.build_state()
+                res["syncedProjects"] = synced
+                self.send_json(200, res)
+                return
+
+            if url_path == "/api/bundles/move-skill":
+                from_b = str(data.get("fromBundle") or "").strip()
+                to_b = str(data.get("toBundle") or "").strip()
+                sid = str(data.get("skillId") or "").strip()
+                bundles_cfg = core.load_bundles()
+                if from_b not in bundles_cfg or to_b not in bundles_cfg:
+                    raise ValueError("找不到來源或目標 Bundle")
+                if from_b == to_b:
+                    self.send_json(200, self.build_state())
+                    return
+                if sid in bundles_cfg[from_b]["skills"]:
+                    bundles_cfg[from_b]["skills"] = [s for s in bundles_cfg[from_b]["skills"] if s != sid]
+                if sid not in bundles_cfg[to_b]["skills"]:
+                    bundles_cfg[to_b]["skills"].append(sid)
+                core.save_bundles(bundles_cfg)
+                synced = resync_linked_projects({from_b, to_b})
+                res = self.build_state()
+                res["syncedProjects"] = synced
+                self.send_json(200, res)
+                return
+
+            if url_path == "/api/bundles/remove-skill":
+                bid = str(data.get("bundleId") or "").strip()
+                sid = str(data.get("skillId") or "").strip()
+                bundles_cfg = core.load_bundles()
+                if bid not in bundles_cfg:
+                    raise ValueError(f"找不到 Bundle：{bid}")
+                if sid in bundles_cfg[bid]["skills"]:
+                    bundles_cfg[bid]["skills"] = [s for s in bundles_cfg[bid]["skills"] if s != sid]
+                    core.save_bundles(bundles_cfg)
+                    synced = resync_linked_projects({bid})
+                else:
+                    synced = []
+                res = self.build_state()
+                res["syncedProjects"] = synced
+                self.send_json(200, res)
+                return
+
+            # --- 外部 Skills 匯入、還原、升格與刪除 ---
+            if url_path == "/api/skills/inspect-url":
+                url = str(data.get("url") or "").strip()
+                info = inspect_external_url(url)
+                self.send_json(200, info)
+                return
+
+            if url_path == "/api/skills/install-external":
+                session_id = str(data.get("sessionId") or "").strip()
+                subpaths = data.get("selectedSubpaths") or []
+                target_bundles = data.get("targetBundles") or []
+                overwrite = bool(data.get("overwrite", False))
+                result = install_from_session(session_id, subpaths, target_bundles, overwrite)
+                res = self.build_state()
+                res["installResult"] = result
+                self.send_json(200, res)
+                return
+
+            if url_path == "/api/skills/restore-external":
+                result = restore_missing_external_skills()
+                res = self.build_state()
+                res["restoreResult"] = result
+                self.send_json(200, res)
+                return
+
+            if url_path == "/api/skills/promote":
+                sid = str(data.get("skillId") or "").strip()
+                target = str(data.get("target") or "public").strip()
+                result = promote_external_skill(sid, target)
+                res = self.build_state()
+                res["promoteResult"] = result
+                self.send_json(200, res)
+                return
+
+            if url_path == "/api/skills/delete":
+                sid = str(data.get("skillId") or "").strip()
+                result = delete_skill_everywhere(sid)
+                res = self.build_state()
+                res["deleteResult"] = result
+                self.send_json(200, res)
+                return
+
+            if url_path == "/api/shutdown":
                 self.send_json(200, {"ok": True})
                 threading.Thread(target=self.server.shutdown, daemon=True).start()
                 return
 
             self.send_json(404, {"ok": False, "error": "Unknown endpoint"})
         except Exception as exc:
-            self.send_json(500, {"ok": False, "error": str(exc)})
+            self.send_json(400 if isinstance(exc, ValueError) else 500, {"ok": False, "error": str(exc)})
 
     def log_message(self, format, *args):
         pass
@@ -578,7 +1009,7 @@ def main() -> None:
                 webbrowser.open(url)
             return
 
-    migrate_local_projects_if_needed()
+    core.migrate_all_local_configs_if_needed()
     server = ThreadingHTTPServer(("127.0.0.1", PORT), HubHandler)
     print(f"🔗 CapaRepo 專案掛載管理已啟動：{url}")
     print("   （按 Ctrl+C 停止服務）")
@@ -591,6 +1022,7 @@ def main() -> None:
     except KeyboardInterrupt:
         print("\n已停止專案掛載管理服務。")
     finally:
+        cleanup_inspect_sessions(force_all=True)
         server.server_close()
 
 

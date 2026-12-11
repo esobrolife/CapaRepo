@@ -16,12 +16,15 @@
 - `KNOWLEDGE_DIR` 指向個人知識庫根目錄；需要查詢或產出知識時，請先讀取 `${KNOWLEDGE_DIR}/_index.md`，不要一次掃描全庫。
 - 若本機未設定 `.local.env`，所有公開規則與公開 Skills 仍須能獨立降級運作。
 
-## 技能分層（Bundles 架構）
+## 技能總庫與 Bundles 分組架構
 
-- `skills/default/`：公開通用技能（所有專案預設掛載）。
-- `skills/<bundle>/`：依領域／情境按需多選掛載的公開技能包（例如 `company/`、`marketing/`、`blender/`、`photo/`）。
-- 私人技能位於 `${PRIVATE_REPO_DIR}/private-skills/<bundle>/`（自動對稱掛載，不需預建空資料夾）。
-- 自製技能統一加上 `eso-` 前綴；外部引入技能保留原名並附帶 `SOURCE.md`。
+- **平放總庫（不依 Bundle 分資料夾）**：
+  - `skills/<skill>/`：公開技能總庫（自製技能加 `eso-` 前綴；外部收錄技能保留原名並附帶 `SOURCE.md`）。
+  - `${PRIVATE_REPO_DIR}/private-skills/<skill>/`：私人技能總庫（可選）。
+  - `.local-skills/<skill>/`：從 GitHub 外部匯入的本機快取區（不進 Git，來源清單由 `external-skills.json` 記錄，可隨時升格收錄至 Repo）。
+- **單一分組來源（`bundles.json`）**：
+  - `CapaRepo/bundles.json` 定義公版預設 Bundles（`default`、`company`、`marketing`、`blender`、`photo`）。
+  - 個人於面板拖拉調整的分組存於 `${PRIVATE_REPO_DIR}/private-config/bundles.json`（純 `CapaRepo` 環境自動降級存於 `.local-bundles.json`）。
 
 ## 啟動原則
 

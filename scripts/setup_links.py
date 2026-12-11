@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
 CapaRepo 跨平台專案層級掛載工具（支援 macOS / Linux / Windows）。
-支援多選 Skill Bundles（例如：default、default,company、default,marketing,blender）。
-不修改目標專案的 .gitignore，改寫入 .git/info/exclude 保持 git status 乾淨。
+依 bundles.json 展開勾選的 Skill Bundles，從三層平放總庫（private / public / external）
+建立 symlink 至三家 Coding Agent（.agents / .claude / .gemini），
+並只寫入目標專案的 .git/info/exclude，保持 .gitignore 與 git status 乾淨。
 """
 
 from __future__ import annotations
@@ -13,25 +14,14 @@ import sys
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-CAPA_ROOT = SCRIPT_DIR.parent
-LOCAL_ENV = CAPA_ROOT / ".local.env"
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+import capa_core as core
 
 MARKER_START = "# >>> CapaRepo managed links >>>"
 MARKER_END = "# <<< CapaRepo managed links <<<"
 TOOL_SKILL_DIRS = [".agents/skills", ".claude/skills", ".gemini/skills"]
-
-
-def load_local_env() -> dict[str, str]:
-    data: dict[str, str] = {}
-    if not LOCAL_ENV.is_file():
-        return data
-    for raw in LOCAL_ENV.read_text(encoding="utf-8").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        k, v = line.split("=", 1)
-        data[k.strip()] = v.strip().strip("'\"")
-    return data
 
 
 def resolve_dir(target: str) -> Path:
@@ -40,17 +30,6 @@ def resolve_dir(target: str) -> Path:
         print(f"錯誤：找不到目錄 {target}", file=sys.stderr)
         sys.exit(1)
     return p
-
-
-def normalize_bundles(raw_arg: str | None) -> list[str]:
-    """解析逗號分隔的 bundles，確保 default 一定在第一位且去重。"""
-    bundles = ["default"]
-    if raw_arg:
-        for part in raw_arg.split(","):
-            name = part.strip()
-            if name and name not in bundles:
-                bundles.append(name)
-    return bundles
 
 
 def create_symlink(src: Path, dest: Path) -> None:
@@ -104,22 +83,17 @@ def write_exclude_block(project_dir: Path, entries: list[str]) -> None:
     exclude_file.write_text(existing + sep + block, encoding="utf-8")
 
 
-def link_skill_dir(src_parent: Path, project_dir: Path, linked: list[str]) -> None:
-    if not src_parent.is_dir():
-        return
-    for skill_path in sorted(src_parent.iterdir()):
-        if not skill_path.is_dir() or not (skill_path / "SKILL.md").is_file():
+def link_single_skill(skill_path: Path, project_dir: Path, linked: list[str]) -> None:
+    skill_name = skill_path.name
+    for tool_dir in TOOL_SKILL_DIRS:
+        dest = project_dir / tool_dir / skill_name
+        if dest.exists() and not dest.is_symlink():
+            print(f"略過（已存在實體目錄/檔案）：{dest}")
             continue
-        skill_name = skill_path.name
-        for tool_dir in TOOL_SKILL_DIRS:
-            dest = project_dir / tool_dir / skill_name
-            if dest.exists() and not dest.is_symlink():
-                print(f"略過（已存在實體目錄/檔案）：{dest}")
-                continue
-            create_symlink(skill_path, dest)
-            rel = f"{tool_dir}/{skill_name}"
-            if rel not in linked:
-                linked.append(rel)
+        create_symlink(skill_path, dest)
+        rel = f"{tool_dir}/{skill_name}"
+        if rel not in linked:
+            linked.append(rel)
 
 
 def cmd_unlink(project_dir: Path, quiet: bool = False) -> None:
@@ -143,9 +117,10 @@ def cmd_unlink(project_dir: Path, quiet: bool = False) -> None:
 
 
 def cmd_link(project_dir: Path, bundles_arg: str | None = None) -> None:
-    bundles = normalize_bundles(bundles_arg)
-    env = load_local_env()
-    private_dir = Path(env["PRIVATE_REPO_DIR"]) if env.get("PRIVATE_REPO_DIR") else None
+    bundles = core.normalize_bundles(bundles_arg)
+    private_dir = core.get_private_dir()
+    bundles_cfg = core.load_bundles()
+    _, skill_map = core.collect_skills()
 
     cmd_unlink(project_dir, quiet=True)
 
@@ -154,10 +129,11 @@ def cmd_link(project_dir: Path, bundles_arg: str | None = None) -> None:
     exclude_entries = [".capa/"]
 
     # 1. 連結通用規則與本機私有路徑設定（.capa/ 已寫入 .git/info/exclude）
-    create_symlink(CAPA_ROOT / "docs" / "rules" / "base.md", rules_dir / "base.md")
-    create_symlink(CAPA_ROOT / "docs" / "coding-standards.md", rules_dir / "coding-standards.md")
-    if LOCAL_ENV.is_file():
-        create_symlink(LOCAL_ENV, project_dir / ".capa" / ".local.env")
+    create_symlink(core.CAPA_ROOT / "docs" / "rules" / "base.md", rules_dir / "base.md")
+    create_symlink(core.CAPA_ROOT / "docs" / "coding-standards.md", rules_dir / "coding-standards.md")
+    local_env = core.get_local_env_file()
+    if local_env.is_file():
+        create_symlink(local_env, project_dir / ".capa" / ".local.env")
 
     # 2. 若包含 company bundle，連結公司補充規則
     company_rule = (
@@ -166,12 +142,16 @@ def cmd_link(project_dir: Path, bundles_arg: str | None = None) -> None:
     if "company" in bundles and company_rule and company_rule.is_file():
         create_symlink(company_rule, rules_dir / "company.md")
 
-    # 3. 依勾選的 bundles 對稱連結 Public + Private Skills
+    # 3. 依 bundles.json 展開 Skill 名稱並建立 symlink
+    skill_ids = core.resolve_bundle_skill_ids(bundles, bundles_cfg)
     linked_skills: list[str] = []
-    for bundle in bundles:
-        link_skill_dir(CAPA_ROOT / "skills" / bundle, project_dir, linked_skills)
-        if private_dir:
-            link_skill_dir(private_dir / "private-skills" / bundle, project_dir, linked_skills)
+    missing_skills: list[str] = []
+    for sid in skill_ids:
+        src = skill_map.get(sid)
+        if not src:
+            missing_skills.append(sid)
+            continue
+        link_single_skill(src, project_dir, linked_skills)
 
     bundles_str = ",".join(bundles)
     manifest = project_dir / ".capa" / "linked-manifest.txt"
@@ -185,6 +165,8 @@ def cmd_link(project_dir: Path, bundles_arg: str | None = None) -> None:
     print(f"✓ 已掛載 CapaRepo 至：{project_dir}（bundles: {bundles_str}）")
     print(f"  - 規則連結位置：{rules_dir}")
     print(f"  - 已掛載 Skills 數：{len(linked_skills) // len(TOOL_SKILL_DIRS)} 個（同步至三家工具）")
+    if missing_skills:
+        print(f"  - 略過本機尚未安裝的 Skills：{', '.join(missing_skills)}")
     print("  - 已寫入 .git/info/exclude（未改動 .gitignore）")
 
 

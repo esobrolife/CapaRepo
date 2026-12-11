@@ -1,0 +1,60 @@
+{
+  "bundles": {
+    "default": {
+      "label": "通用",
+      "description": "所有專案預設必含的通用規則與日常 Skills",
+      "skills": [
+        "commit-message-formatter",
+        "eso-knowledge-author",
+        "frontend-design",
+        "grilling",
+        "humanizer-zh-tw",
+        "text-watermark-cleaner-zh-tw"
+      ]
+    },
+    "company": {
+      "label": "公司",
+      "description": "公司專案限定規則（company.md）與技能",
+      "skills": []
+    },
+    "marketing": {
+      "label": "行銷",
+      "description": "SEO、內容策略、廣告與社群行銷技能",
+      "skills": [
+        "ad-creative",
+        "ai-seo",
+        "community-marketing",
+        "content-strategy",
+        "copywriting",
+        "marketing-loops",
+        "product-marketing",
+        "seo-audit",
+        "social"
+      ]
+    },
+    "blender": {
+      "label": "3D美術",
+      "description": "Blender 3D 建模、材質、光影與美術產線技能",
+      "skills": [
+        "art-production",
+        "hallmark",
+        "scenario-blender-expert",
+        "scenario-blender-lighting-rendering",
+        "scenario-blender-retopology",
+        "scenario-blender-texturing-shading",
+        "scenario-blender-uv-baking",
+        "scenario-refine-loop"
+      ]
+    },
+    "photo": {
+      "label": "攝影",
+      "description": "攝影調色、修圖與風格校準技能",
+      "skills": [
+        "photo-grader",
+        "photo-retouch-pro",
+        "photo-toolkit",
+        "reference-look-calibration"
+      ]
+    }
+  }
+}

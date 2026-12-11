@@ -22,10 +22,9 @@
 ## 3. 專案層級掛載與 Git 清潔原則（方案 B）
 
 - 不將專案相關規則寫入全域設定檔，避免不同性質的專案互相干擾。
-- 使用 `scripts/setup_links.py`（或雙擊 `開啟專案掛載管理.command` / `.bat`）依 **Bundles（多選套件）** 將規則與 Skills 軟連結進目標專案：
-  - **`default`（預設必含）**：掛載通用規則 `base.md`、`.capa/.local.env` 與 `default/` 通用 Skills（公開＋私人）。
-  - **領域／情境 Bundles（按需多選）**：例如 `company`（額外掛載 `company.md` 與 `company/` 技能）、`marketing`、`blender`、`photo` 等；只為有需求的專案勾選，避免載入無關領域 Skill 浪費 Token 或誤觸發。
-  - Private Repo 採自動對稱支援：若 `KnowRepo/private-skills/<bundle>/` 存在同名資料夾則一併掛載，無須預建空目錄。
+- 使用 `scripts/setup_links.py`（或雙擊 `開啟專案掛載管理.command` / `.bat`）依 **`bundles.json` 定義的 Bundles（多選套件）** 將規則與 Skills 軟連結進目標專案：
+  - **`default`（預設必含）**：掛載通用規則 `base.md`、`.capa/.local.env` 與 `default` bundle 的通用 Skills。
+  - **領域／自訂 Bundles（按需多選）**：例如 `company`（額外掛載 `company.md`）、`marketing`、`blender`、`photo` 或個人自訂 Bundle；腳本會從平放總庫（`KnowRepo/private-skills/` → `CapaRepo/skills/` → `CapaRepo/.local-skills/`）依名稱建立個別 Skill 的軟連結，避免載入無關領域 Skill 浪費 Token 或誤觸發。
 - 所有掛載至專案的軟連結路徑一律寫入該專案的 **`.git/info/exclude`**，**禁止修改目標專案原本的 `.gitignore`**，確保專案 `git status` 乾淨。
 - 若目標專案已存在 `AGENTS.md` 或 `CLAUDE.md`，**絕不覆蓋原檔**。
 
@@ -36,9 +35,11 @@
 - **自製 vs 外部引入 Skill 規範（不增加資料夾層級，直接依檔名與檔案標記）**：
   - **自製 Skill**：統一加上 **`eso-` 前綴**（例如 `eso-knowledge-author`、`eso-writing`），避免與第三方撞名並方便搜尋。
   - **外部引入 Skill**：保留原名，並在資料夾內附帶 **`SOURCE.md`**（記錄來源網址、引入日期、授權與有無微調）與原 `LICENSE`。
-- **可見度分流**：
-  - `CapaRepo/skills/<bundle>/`（Public）：可公開分享的自製與外部技能。
-  - `KnowRepo/private-skills/<bundle>/`（Private）：個人私有技能（例如 `eso-writing`）或公司內部機密技能。
+- **可見度與平放總庫分流**：
+  - `CapaRepo/skills/<skill>/`（Public）：可公開分享的自製與外部技能（平放，不建 bundle 子目錄）。
+  - `KnowRepo/private-skills/<skill>/`（Private）：個人私有技能（例如 `eso-writing`）或公司內部機密技能（平放）。
+  - `CapaRepo/.local-skills/<skill>/`（Local External Cache，不進 Git）：透過面板從外部 GitHub 連結展開安裝的試用技能，來源紀錄在 `external-skills.json`，可隨時升格收錄進 Public／Private Repo。
+  - 分組統一由 `bundles.json` 管理（公版預設在 `CapaRepo/bundles.json`，個人調整在 `KnowRepo/private-config/bundles.json` 或本機 `.local-bundles.json`）。
 - **`CapaRepo` 嚴禁包含**：個人機密、本機絕對路徑、私人專案名稱與清單、公司內部規則、私人語料或私人 Skills。
 - 本機路徑（`PRIVATE_REPO_DIR`、`KNOWLEDGE_DIR`）統一放進未進 Git 的 `.local.env`。
 - Public Skill 若支援串接知識庫：
@@ -104,10 +105,11 @@
 1. **禁止散裝至單一工具全域目錄**：
    - 除非使用者明確指定，否則**不要**直接把新 Skill 塞進 `~/.codex/skills/`、`~/.claude/skills/` 或 `~/.gemini/skills/`。
    - 先讀取 `.capa/.local.env` 或 `CapaRepo/.local.env` 定位 `CAPA_REPO_DIR` 與 `PRIVATE_REPO_DIR`。
-2. **自動判斷落點（可見度 × Bundle）**：
-   - **公開可分享的外部／自製 Skill** → 放入 `${CAPA_REPO_DIR}/skills/<bundle>/`。
-   - **含個人私密語料、個人風格或公司機密的 Skill** → 放入 `${PRIVATE_REPO_DIR}/private-skills/<bundle>/`。
-   - **Bundle 選擇**：日常全專案通用放 `default/`；公司限定放 `company/`；特定領域放 `marketing/`、`blender/`、`photo/` 或依領域新開語意化小寫資料夾（若歸類不明確，先簡短向使用者確認一次再安裝）。
+2. **自動判斷落點（平放總庫 ＋ `bundles.json` 分組）**：
+   - **公開可分享的外部／自製 Skill** → 放入 `${CAPA_REPO_DIR}/skills/<skill-name>/`，並依領域加入 `bundles.json` 對應的 Bundle（公版預設加入 `${CAPA_REPO_DIR}/bundles.json`，個人使用加入個人 `bundles.json`）。
+   - **含個人私密語料、個人風格或公司機密的 Skill** → 放入 `${PRIVATE_REPO_DIR}/private-skills/<skill-name>/`，並加入 `${PRIVATE_REPO_DIR}/private-config/bundles.json` 對應的 Bundle。
+   - **僅本機試用的外部 Skill** → 可直接於專案掛載管理面板「🧩 Skills 與 Bundles → ➕ 從 GitHub 匯入」裝入 `.local-skills/<skill-name>/`（不進 Git）。
+   - 若歸屬哪個 Bundle 不明確，先簡短向使用者確認一次再更新 `bundles.json`。
 3. **套用命名與衛生標準**：
    - **自製 Skill**：資料夾名與 `SKILL.md` 的 `name` 一律加 `eso-` 前綴。
    - **外部引入 Skill**：保留原名、附帶 `SOURCE.md`（記錄來源網址、安裝日期、授權與有無微調）並保留原 `LICENSE`。
