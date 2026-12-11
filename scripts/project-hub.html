@@ -191,9 +191,8 @@
       top: 72px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
       max-height: calc(100vh - 92px);
-      overflow-y: auto;
     }
 
     /* Skills & Bundles 雙欄版面 */
@@ -532,59 +531,171 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 14px 16px;
+      padding: 12px 14px;
       box-shadow: var(--shadow);
+    }
+    .side-skills-card {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      flex: 1 1 auto;
+      overflow: hidden;
     }
     .side-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
+      flex-shrink: 0;
     }
-    .side-head h3 { margin: 0; font-size: 0.95rem; }
+    .side-head-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .side-head h3 {
+      margin: 0;
+      font-size: 0.93rem;
+      white-space: nowrap;
+    }
+    .side-head-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .side-head-actions .btn {
+      white-space: nowrap;
+      padding: 4px 8px;
+      font-size: 0.75rem;
+      line-height: 1.25;
+    }
+    .side-search-wrap {
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+    .side-search-input {
+      width: 100%;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+    }
+    .side-accordion-scroll {
+      overflow-y: auto;
+      min-height: 0;
+      padding-right: 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
 
     details.bundle-details {
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 8px 10px;
-      margin-bottom: 8px;
       background: var(--bg);
+      overflow: hidden;
+      flex-shrink: 0;
     }
-    details.bundle-details:last-child { margin-bottom: 0; }
     details.bundle-details summary {
       cursor: pointer;
       font-weight: 700;
-      font-size: 0.86rem;
+      font-size: 0.83rem;
       list-style: none;
+      padding: 7px 10px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
+      user-select: none;
+      transition: background 0.12s ease;
+    }
+    details.bundle-details summary:hover {
+      background: color-mix(in srgb, var(--accent-soft) 35%, var(--bg));
+    }
+    details.bundle-details summary:focus-visible,
+    .side-skill-name:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
     details.bundle-details summary::-webkit-details-marker { display: none; }
+    .side-bundle-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .side-bundle-title::before {
+      content: "▾";
+      display: inline-block;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      rotate: -90deg;
+      flex-shrink: 0;
+    }
+    details.bundle-details[open] > summary .side-bundle-title::before {
+      rotate: 0deg;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .side-bundle-title::before { transition: rotate 0.18s ease; }
+      details.bundle-details::details-content {
+        interpolate-size: allow-keywords;
+        overflow: clip;
+        contain: layout;
+        transition: block-size 0.2s ease, content-visibility 0.2s ease;
+        transition-behavior: allow-discrete;
+      }
+      details.bundle-details:not([open])::details-content {
+        block-size: 0;
+      }
+    }
+    .side-bundle-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .skill-list {
-      margin-top: 8px;
+      padding: 6px 8px 8px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      padding-top: 8px;
+      gap: 4px;
       border-top: 1px dashed var(--border);
     }
-    .skill-item {
+    .side-skill-row {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 9px;
-      font-size: 0.81rem;
-    }
-    .skill-item-top {
+      border-radius: 7px;
+      padding: 4px 8px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 6px;
-      font-weight: 700;
+      transition: border-color 0.12s ease, background 0.12s ease;
     }
+    .side-skill-row:hover {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent-soft) 24%, var(--surface));
+    }
+    .side-skill-name {
+      background: none;
+      border: none;
+      padding: 1px 0;
+      margin: 0;
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 650;
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+      flex: 1;
+    }
+    .side-skill-name:hover { color: var(--accent-text); text-decoration: underline; }
+    .side-skill-row .skill-badges { flex-wrap: nowrap; flex-shrink: 0; }
     .skill-badges { display: inline-flex; gap: 4px; flex-wrap: wrap; align-items: center; }
     .skill-item-desc {
       margin-top: 3px;
@@ -1460,18 +1571,27 @@
         </div>
 
         <aside class="side-column">
-          <section class="side-card">
+          <section class="side-card side-skills-card" aria-label="可用 Skills 依 Bundle 檢視">
             <div class="side-head">
-              <h3>🧩 可用 Skills（依 Bundle）</h3>
-              <div style="display:flex; align-items:center; gap:6px;">
-                <span id="skillCountInfo" style="font-size:0.78rem; color:var(--text-muted);"></span>
+              <div class="side-head-left">
+                <h3>🧩 可用 Skills</h3>
+                <span id="skillCountInfo" class="lib-count-pill"></span>
+              </div>
+              <div class="side-head-actions">
+                <button id="toggleSideBundlesBtn" class="btn btn-sm lib-toggle-all-btn" type="button" aria-expanded="false">
+                  <span class="expand">展開全部</span>
+                  <span class="collapse">全部收合</span>
+                </button>
                 <button id="goManageSkillsBtn" class="btn btn-sm" type="button">⚙️ 管理</button>
               </div>
             </div>
-            <div id="skillsAccordion"></div>
+            <div class="side-search-wrap">
+              <input id="sideSkillSearchInput" class="input side-search-input" type="search" placeholder="快搜 Skill 或 Bundle（/）" />
+            </div>
+            <div id="skillsAccordion" class="side-accordion-scroll"></div>
           </section>
 
-          <details class="side-card guide-details">
+          <details class="side-card guide-details" style="flex-shrink:0;">
             <summary>📖 Bundles 與 Link / Unlink 說明</summary>
             <div class="guide-body">
               <h4>平放 Skill 總庫 ＋ bundles.json 分組</h4>
@@ -1867,6 +1987,9 @@
       let libraryExpanded = false;
       let openBundleGroups = null; // Set<string> initialized lazily on first grouped render
       let isRenderingGroups = false;
+      let sideOpenBundles = null; // Set<string> preserving open state on Projects tab sidebar
+      let sideSkillSearchQuery = "";
+      let isRenderingSideBundles = false;
       let currentPreviewSkillId = null;
       let skillUpdatesMap = {}; // { [skillId]: { status, hasUpdate, upstreamCommit, upstreamDate, upstreamMessage, ... } }
       let pluginsByTool = null; // { claude, agy, codex }
@@ -1960,6 +2083,8 @@
       const projectListEl = document.getElementById("projectList");
       const skillsAccordionEl = document.getElementById("skillsAccordion");
       const skillCountInfoEl = document.getElementById("skillCountInfo");
+      const sideSkillSearchInput = document.getElementById("sideSkillSearchInput");
+      const toggleSideBundlesBtn = document.getElementById("toggleSideBundlesBtn");
       const goManageSkillsBtn = document.getElementById("goManageSkillsBtn");
 
       const openImportBtn = document.getElementById("openImportBtn");
@@ -2240,44 +2365,106 @@
         renderProjectList();
       }
 
+      function syncToggleSideBundlesBtn() {
+        const dets = Array.from(skillsAccordionEl.querySelectorAll("details.bundle-details"));
+        if (!dets.length) {
+          toggleSideBundlesBtn.hidden = true;
+          return;
+        }
+        toggleSideBundlesBtn.hidden = false;
+        toggleSideBundlesBtn.setAttribute("aria-expanded", String(dets.every((d) => d.open)));
+      }
+
       function renderSkillsAccordion() {
-        skillCountInfoEl.textContent = `共 ${skills.length} 個`;
+        const q = sideSkillSearchQuery.trim().toLowerCase();
         skillsAccordionEl.innerHTML = "";
         const skillMap = new Map(skills.map((s) => [s.id, s]));
 
-        bundles.forEach((b, idx) => {
+        if (sideOpenBundles === null) {
+          sideOpenBundles = new Set(bundles.length ? [bundles[0]] : []);
+        }
+
+        let matchedSkillIds = new Set();
+        let renderedBundles = 0;
+
+        isRenderingSideBundles = true;
+        bundles.forEach((b) => {
           const cfg = bundlesDetail[b] || { label: b, skills: [] };
-          const items = (cfg.skills || []).map((sid) => skillMap.get(sid)).filter(Boolean);
+          const allItems = (cfg.skills || []).map((sid) => skillMap.get(sid)).filter(Boolean);
+          const bundleLabel = cfg.label || b;
+          const bundleMatches = q && `${b} ${bundleLabel}`.toLowerCase().includes(q);
+          const items = q
+            ? (bundleMatches
+                ? allItems
+                : allItems.filter((s) => `${s.id} ${s.name} ${s.description}`.toLowerCase().includes(q)))
+            : allItems;
+
+          if (q && !bundleMatches && !items.length) return;
+          items.forEach((s) => matchedSkillIds.add(s.id));
+          renderedBundles += 1;
+
           const details = document.createElement("details");
           details.className = "bundle-details";
-          if (idx === 0) details.open = true;
+          details.dataset.bundleId = b;
+          details.open = Boolean(q) || sideOpenBundles.has(b);
 
-          const bodyHtml = items.length
-            ? `<div class="skill-list">${items
-                .map((s) => {
-                  const origBadge = s.origin === "custom" ? '<span class="badge badge-custom">🛠️ 自製</span>' : "";
-                  return `
-                    <div class="skill-item">
-                      <div class="skill-item-top">
-                        <span>${escapeHtml(s.id)}</span>
-                        <span class="skill-badges">${origBadge}${sourceBadgeHtml(s.source)}</span>
-                      </div>
-                      ${s.description ? `<div class="skill-item-desc" title="${escapeHtml(s.description)}">${escapeHtml(s.description)}</div>` : ""}
-                    </div>
-                  `;
-                })
-                .join("")}</div>`
-            : `<div style="margin-top:6px; font-size:0.78rem; color:var(--text-muted);">目前尚無 Skill</div>`;
-
-          details.innerHTML = `
-            <summary>
-              <span>${escapeHtml(getBundleDisplay(b))}</span>
-              <span style="color:var(--text-muted); font-size:0.76rem;">${items.length} 個 ▾</span>
-            </summary>
-            ${bodyHtml}
+          const sum = document.createElement("summary");
+          sum.innerHTML = `
+            <span class="side-bundle-title">
+              <span class="side-bundle-label">${escapeHtml(bundleLabel)}</span>
+              <code>${escapeHtml(b)}</code>
+            </span>
+            <span class="lib-count-pill">${items.length}</span>
           `;
+          details.appendChild(sum);
+
+          if (items.length) {
+            const listEl = document.createElement("div");
+            listEl.className = "skill-list";
+            items.forEach((s) => {
+              const row = document.createElement("div");
+              row.className = "side-skill-row";
+              const tipParts = [s.id];
+              if (s.description) tipParts.push(s.description);
+              tipParts.push("點擊查看詳情與 SKILL.md");
+              row.title = tipParts.join("\n");
+
+              const origBadge = s.origin === "custom" ? '<span class="badge badge-custom badge-compact" title="自製 Skill">🛠️</span>' : "";
+              row.innerHTML = `
+                <button class="side-skill-name" type="button">${escapeHtml(s.id)}</button>
+                <span class="skill-badges">${origBadge}${sourceBadgeHtml(s.source, true)}</span>
+              `;
+              row.addEventListener("click", () => openSkillPreview(s.id));
+              listEl.appendChild(row);
+            });
+            details.appendChild(listEl);
+          } else {
+            const empty = document.createElement("div");
+            empty.style.cssText = "padding:6px 10px 8px; font-size:0.77rem; color:var(--text-muted); border-top:1px dashed var(--border);";
+            empty.textContent = "目前尚無 Skill";
+            details.appendChild(empty);
+          }
+
+          details.addEventListener("toggle", () => {
+            if (isRenderingSideBundles) return;
+            if (!q) {
+              if (details.open) sideOpenBundles.add(b);
+              else sideOpenBundles.delete(b);
+            }
+            syncToggleSideBundlesBtn();
+          });
           skillsAccordionEl.appendChild(details);
         });
+
+        skillCountInfoEl.textContent = q ? `${matchedSkillIds.size}/${skills.length}` : `${skills.length}`;
+        if (!renderedBundles) {
+          skillsAccordionEl.innerHTML = `<div class="empty-state" style="padding:18px 10px; font-size:0.82rem;">沒有符合「${escapeHtml(sideSkillSearchQuery.trim())}」的 Skill</div>`;
+        }
+        queueMicrotask(() => {
+          isRenderingSideBundles = false;
+          syncToggleSideBundlesBtn();
+        });
+        syncToggleSideBundlesBtn();
       }
 
       function renderStatusFilters() {
@@ -4304,6 +4491,29 @@
       });
 
       // ==================== OTHER EVENTS ====================
+      sideSkillSearchInput.addEventListener("input", () => {
+        sideSkillSearchQuery = sideSkillSearchInput.value;
+        renderSkillsAccordion();
+      });
+      toggleSideBundlesBtn.addEventListener("click", () => {
+        const shouldExpand = toggleSideBundlesBtn.getAttribute("aria-expanded") !== "true";
+        const dets = Array.from(skillsAccordionEl.querySelectorAll("details.bundle-details"));
+        if (!sideOpenBundles) sideOpenBundles = new Set();
+        isRenderingSideBundles = true;
+        dets.forEach((el) => {
+          el.open = shouldExpand;
+          const b = el.dataset.bundleId;
+          if (b) {
+            if (shouldExpand) sideOpenBundles.add(b);
+            else sideOpenBundles.delete(b);
+          }
+        });
+        queueMicrotask(() => {
+          isRenderingSideBundles = false;
+          syncToggleSideBundlesBtn();
+        });
+        syncToggleSideBundlesBtn();
+      });
       skillSearchInput.addEventListener("input", () => {
         skillSearchQuery = skillSearchInput.value;
         renderSkillLibrary();
@@ -4366,7 +4576,11 @@
         );
 
         if (e.key === "/" && !isEditable) {
-          if (!panelSkills.hidden) {
+          if (!panelProjects.hidden) {
+            e.preventDefault();
+            sideSkillSearchInput.focus();
+            sideSkillSearchInput.select();
+          } else if (!panelSkills.hidden) {
             e.preventDefault();
             skillSearchInput.focus();
             skillSearchInput.select();
