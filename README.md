@@ -2,31 +2,55 @@
 
 > 📚 **線上閱讀公開知識庫**：[https://esobrolife.github.io/CapaRepo/knowledge/](https://esobrolife.github.io/CapaRepo/knowledge/)
 
-基於 **Home Repo Pattern 改進版（混合架構）** 的個人公開共用設定與 Skills 儲存庫，支援 **Codex**、**Antigravity (agy)** 與 **Claude Code**，並支援 **macOS / Windows / Linux** 跨平台運作。
+基於 **Home Repo Pattern 改進版（混合架構）** 的個人公開共用設定、Skills／Bundles 與 Plugins 管理系統，支援 **Codex**、**Antigravity (agy)** 與 **Claude Code**，並支援 **macOS / Windows / Linux** 跨平台運作。
+
+---
+
+## 核心特色
+
+- **專案級掛載、零污染 Git**：透過軟連結（symlink）將規則與勾選的 Bundles 同時掛載至 `.agents/`、`.claude/`、`.gemini/`，只寫入目標專案的 `.git/info/exclude`，絕不修改 `.gitignore` 也不覆蓋既有 `AGENTS.md`。
+- **平放 Skill 總庫 ＋ `bundles.json` 單一分組來源**：檔案存放與邏輯分組徹底解耦，同一支 Skill 可跨多個 Bundle 複用，不會出現目錄與介面不同步的問題。
+- **外部 GitHub Skill 展開、更新與升格**：貼上任一 GitHub Repo URL（含子路徑）即可展開所有 `SKILL.md` 預覽並勾選安裝至本機外部快取區（`.local-skills/`，不進 Git）；支援子路徑精準比對上游新版一鍵更新，常用時一鍵升格收錄至 Repo 並自動產生 `SOURCE.md`。
+- **三家工具原生 Plugins 管理**：透過 `claude plugin`、`agy plugin`、`codex plugin` 官方 CLI（及 `~/.codex/config.toml` 原子更新）在同一頁集中管理各工具 Plugins，不改寫內部資料庫、零衝突。
+- **純 `CapaRepo` 獨立開箱 ＋ `KnowRepo` 無痛升級**：沒有私人知識庫也能獨立運作（本機清單自動存於 `.local-*.json`，絕不進 Public Git）；日後補建 `KnowRepo` 並設定 `.local.env` 時，既有本機設定會**自動合併繼承並備份**，不遺失任何資料。
+- **自動化規範檢查（CI）**：內建 `scripts/validate_repo.py` 與 GitHub Actions，防止誤推私密檔、本機絕對路徑、`node_modules` 或缺漏 `SOURCE.md`。
+
+---
 
 ## 介面預覽
 
-### 1. 專案掛載、Skills／Bundles 與 Plugins 管理面板（雙擊 `開啟專案掛載管理.command` / `.bat`）
-免打指令，直接在瀏覽器完成四件事：
-* **專案掛載**：選擇專案資料夾、按領域多選 **Skill Bundles**，撥動開關即自動軟連結至三家 Coding Agent（只寫入 `.git/info/exclude`，不污染 `.gitignore`），並可直接點擊右上角 **「📚 公開知識庫」** 離線閱讀公開知識。
-* **外部 Skill 匯入、檢查更新與升格**：在 **「🧩 Skills 與 Bundles」** 分頁貼上任一 GitHub Repo 連結即可自動展開所有 `SKILL.md` 預覽並勾選安裝至本機外部快取區（`.local-skills/`，不進 Git）；支援子路徑精準比對上游新版一鍵更新，常用時一鍵 **「⬆️ 收錄至 Repo」** 自動補齊 `SOURCE.md`。
-* **視覺化拖拉管理 Bundles**：左欄總庫拖進右側 Bundle 加入、Bundle 間拖曳搬移、拖出卡片外移出（支援復原），刪除 Skill 時自動重刷所有已掛載專案、不留壞連結。
-* **三家工具原生 Plugins 管理**：在 **「🔌 Plugins 管理」** 分頁直接呼叫 `claude plugin`、`agy plugin`、`codex plugin` 官方 CLI 檢視、啟用／停用、安裝、更新與移除（不改寫工具內部資料庫，零衝突）。
+雙擊根目錄的 **`開啟專案掛載管理.command`**（macOS）或 **`開啟專案掛載管理.bat`**（Windows）即可開啟本機管理面板（預設 `http://127.0.0.1:8766`，重複開啟會自動平滑重啟舊服務）：
+
+### 1. 專案掛載（`🔗 專案掛載`）
+免打指令，選擇專案資料夾、按領域多選 **Skill Bundles**，撥動開關即完成 Link／Unlink；右上角可直接點擊 **「📚 公開知識庫」** 離線閱讀本機公開知識：
 
 ![CapaRepo 專案掛載管理面板](docs/screenshots/project-hub.png)
 
-### 2. 公開知識庫總覽頁（[線上預覽](https://esobrolife.github.io/CapaRepo/knowledge/) / 離線開啟 `knowledge/index.html`）
+### 2. Skills 與 Bundles 拖拉管理（`🧩 Skills 與 Bundles`）
+- **左欄（Skill 總庫）**：支援搜尋、來源篩選（公開／私人／外部／未分組）、依名稱或最近更新日期排序、全文預覽 `SKILL.md`、**「➕ 從 GitHub 匯入」**（自動偵測 Plugin 套件並提示）、**「🔍 檢查更新」**（子路徑精準比對）與 **「⬆️ 收錄至 Repo」**。
+- **右欄（Bundles 看板）**：左欄拖進右側 Bundle 加入、Bundle 間拖曳搬移、拖出卡片外放開即移出（含防誤觸提示、`Esc` 取消與 Toast 復原）；刪除 Skill 時自動重刷所有已掛載專案，不留壞 symlink。
+
+![Skills 與 Bundles 拖拉管理](docs/screenshots/skills-bundles-hub.png)
+
+### 3. 三家工具原生 Plugins 管理（`🔌 Plugins 管理`）
+在一處檢視與控制 **Claude Code**、**Antigravity (agy)** 與 **Codex** 各自的 Plugins 與 Marketplaces（支援三家統一 ON／OFF 開關、安裝、更新與移除；本機未安裝的工具會自動略過）：
+
+![三家工具原生 Plugins 管理](docs/screenshots/plugins-hub.png)
+
+### 4. 公開知識庫總覽頁（[線上預覽](https://esobrolife.github.io/CapaRepo/knowledge/) / 離線開啟 `knowledge/index.html`）
 供對外分享與離線閱讀的純靜態知識庫入口，支援關鍵字搜尋、分類／標籤篩選與深淺色主題：
 
 ![公開知識庫總覽頁](docs/screenshots/knowledge-hub.png)
 
-### 3. 私人知識庫（`KnowRepo`，選用搭配，雙擊 `開啟知識庫.command` / `.bat`）
+### 5. 私人知識庫（`KnowRepo`，選用搭配，雙擊 `開啟知識庫.command` / `.bat`）
 若希望擁有自己的私有知識庫與私人 Skills（不進公開 `CapaRepo`），可依下方「3 分鐘快速上手」建立獨立的 Private Git Repo `KnowRepo`，透過本機 `.local.env` 鬆耦合串接：
 * **人機雙棲**：每篇知識同時保存 `note.md`（給 AI 依 `_index.md` 快速檢索）與好閱讀的 `index.html`（內容形式完全自由，可搭配圖片、表格、圖表或互動試算）。
 * **安全預設與一鍵公開**：所有筆記預設 `visibility: private`；在總覽頁點卡片右上角 **「🌐 公開 / 🔒 私人」** 即時同步公開篇目至本機 `CapaRepo/knowledge/`，確認後點右上角 **「☁️ 推送至 GitHub」**（會先顯示驗證帳號與目標倉庫防呆確認）一鍵發布。
-* **私有資產獨立版控**：同步收納你的私人專案清單（`private-config/`）與不公開的私人 Skills（`private-skills/`），掛載時與 `CapaRepo` 自動對稱整合。
+* **私有資產獨立版控**：同步收納你的私人專案清單、個人 `bundles.json`、外部來源清單 `external-skills.json`（`private-config/`）與不公開的私人 Skills（`private-skills/`），掛載時與 `CapaRepo` 自動對稱整合。
 
 ![私人知識庫總覽頁](docs/screenshots/private-knowledge-hub.png)
+
+---
 
 ## 目錄結構
 
@@ -36,19 +60,21 @@ CapaRepo/
 ├── CLAUDE.md                       # 以 @AGENTS.md 引入，避免重複維護
 ├── bundles.json                    # 公版預設 Skill Bundles 分組清單（SSOT）
 ├── .local.env.example              # 本機私有設定範本（複製為 .local.env，不進 Git）
-├── 開啟專案掛載管理.command / .bat   # 雙擊即開的跨平台專案掛載與 Skills 管理面板（免打指令）
+├── 開啟專案掛載管理.command / .bat   # 雙擊即開的跨平台管理面板（免打指令）
 ├── docs/
 │   ├── rules/base.md               # 通用核心規則（知識庫、平放總庫與 Bundles 規範）
 │   ├── coding-standards.md         # 通用編碼慣例
-│   └── glossary.md                 # 術語表
+│   ├── glossary.md                 # 術語表
+│   └── screenshots/                # README 介面截圖
 ├── skills/                         # 平放的公開 Skill 總庫（每支 Skill 一個子目錄，分組看 bundles.json）
 ├── knowledge/                      # 公開知識庫同步區（開啟 index.html 可離線閱讀）
+├── .github/workflows/validate.yml  # GitHub Actions 自動化規範檢查
 └── scripts/
-    ├── capa_core.py                # 共用核心（設定自動遷移、平放掃描、bundles.json 解析）
+    ├── capa_core.py                # 共用核心（設定自動遷移、平放掃描、bundles.json 與更新日期）
     ├── plugin_manager.py           # 三家工具官方 Plugin CLI 橋接模組（claude / agy / codex）
     ├── project-hub.py / .html      # 專案掛載、Skills／Bundles 與 Plugins 管理面板（port 8766）
     ├── setup_links.py              # 跨平台核心掛載腳本（依 bundles.json 展開建 symlink）
-    ├── validate_repo.py            # 本機與 GitHub Actions CI 規範驗證腳本
+    ├── validate_repo.py            # 本機與 CI 規範驗證腳本
     └── setup-links.sh              # Shell 薄外殼
 ```
 
@@ -61,14 +87,20 @@ CapaRepo/
    ```bash
    git clone https://github.com/esobrolife/CapaRepo.git
    ```
-2. 啟動專案掛載管理面板：
+2. 啟動管理面板：
    * **macOS**：雙擊 `開啟專案掛載管理.command`
    * **Windows**：雙擊 `開啟專案掛載管理.bat`
    * **Linux / 終端機**：`python3 scripts/project-hub.py`
-3. 在瀏覽器點 **「📂 選擇資料夾」** 加入你的專案、勾選需要的 **Bundles**（`default`、`marketing`、`blender`、`photo` 等），撥動 **Link** 開關即可完成掛載（只寫入目標專案的 `.git/info/exclude`，絕不污染 `.gitignore`，也不覆蓋既有的 `AGENTS.md`）。
+3. 在瀏覽器完成掛載與管理：
+   * **`🔗 專案掛載`**：點 **「📂 選擇資料夾」** 加入專案、勾選需要的 **Bundles**，撥動 **Link** 開關即可完成掛載。
+   * **`🧩 Skills 與 Bundles`**：自由拖拉調整 Bundles、貼上 GitHub 連結匯入外部 Skills 或檢查上游更新。
+   * **`🔌 Plugins 管理`**：直接開關、安裝或更新各家工具原生 Plugins。
+   * *(本機清單預設存於未版控的 `.local-projects.json`、`.local-bundles.json`、`.local-external-skills.json`，絕不會混入 Public Git。)*
+
+> **使用小提醒**：只要在面板進行「掛載／切換 Bundle、增刪 Skill、或 Plugin ON／OFF 開關」，回到對應 Coding Agent **開一個新 Session** 即可完整生效。
 
 ### 2. 想建立屬於自己的 Private 知識庫（`KnowRepo`）？
-如果你想擁有跟本架構配套的「私人互動式知識庫（支援圖文、Chart.js 數據圖表、互動試算滑桿、一鍵切換公開／私人同步至 `CapaRepo/knowledge/`）」：
+如果你想搭配獨立的私有互動知識庫並將專案清單／個人 Bundles 納入私人版控（既有的 `.local-*.json` 會在接上後自動合併繼承，不會遺失設定）：
 
 1. 在 `CapaRepo` 目錄下啟動你的 Coding Agent（Codex / agy / Claude Code）。
 2. 直接貼上以下提示詞給 Agent：
@@ -76,9 +108,9 @@ CapaRepo/
 
 ---
 
-## 終端機掛載指令（選用）
+## 終端機掛載與驗證指令（選用）
 
-若習慣用 CLI 操作，也可直接呼叫 `setup_links.py`：
+若習慣用 CLI 操作，也可直接呼叫 `setup_links.py` 與 `validate_repo.py`：
 
 ```bash
 # 預設只掛載 default bundle
@@ -93,6 +125,9 @@ python3 scripts/setup_links.py link /path/to/company-project company
 # 檢視狀態 / 乾淨移除
 python3 scripts/setup_links.py status /path/to/your-project
 python3 scripts/setup_links.py unlink /path/to/your-project
+
+# 本機執行 CI 規範檢查
+python3 scripts/validate_repo.py
 ```
 
 ## 跨專案任務啟動方式
