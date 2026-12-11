@@ -13,7 +13,13 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
+
+try:
+    import tomllib
+except ImportError:  # Python < 3.11 fallback
+    tomllib = None
 
 ALLOWED_TOOLS = ("claude", "agy", "codex")
 SAFE_ARG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9@._:/+~-]{0,240}$")
@@ -197,6 +203,95 @@ def _list_agy() -> dict:
     }
 
 
+def _get_codex_config_path() -> Path:
+    codex_home = os.environ.get("CODEX_HOME")
+    base = Path(codex_home).expanduser() if codex_home else (Path.home() / ".codex")
+    return base / "config.toml"
+
+
+def set_codex_plugin_enabled(plugin_id: str, enabled: bool, config_path: Path | None = None) -> Path:
+    """
+    精準切換 ~/.codex/config.toml 中 [plugins."<plugin_id>"] 的 enabled 布林值，
+    不重排、不動其他段落與註解，寫入前以 tomllib 驗證並原子替換。
+    """
+    pid = _validate_arg(plugin_id, "Plugin ID")
+    if any(ch in pid for ch in ('"', "'", "\\", "[", "]")):
+        raise ValueError(f"Plugin ID 含有 TOML 保留字元：{pid}")
+
+    cfg = config_path or _get_codex_config_path()
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    orig_text = cfg.read_text(encoding="utf-8") if cfg.is_file() else ""
+    lines = orig_text.splitlines(keepends=True)
+
+    target_headers = {f'[plugins."{pid}"]', f"[plugins.'{pid}']"}
+    val_str = "true" if enabled else "false"
+    section_re = re.compile(r"^\s*\[.*\]\s*(?:#.*)?$")
+    enabled_re = re.compile(r"^(\s*enabled\s*=\s*)(true|false)(.*)$")
+
+    in_target = False
+    found_section = False
+    updated_key = False
+    insert_idx: int | None = None
+
+    for idx, line in enumerate(lines):
+        stripped = line.strip()
+        if section_re.match(stripped):
+            if in_target and not updated_key:
+                insert_idx = idx
+                in_target = False
+            header_only = stripped.split("#", 1)[0].strip()
+            if header_only in target_headers:
+                in_target = True
+                found_section = True
+            else:
+                in_target = False
+            continue
+
+        if in_target:
+            m = enabled_re.match(line.rstrip("\r\n"))
+            if m:
+                eol = "\r\n" if line.endswith("\r\n") else ("\n" if line.endswith("\n") else "")
+                lines[idx] = f"{m.group(1)}{val_str}{m.group(3)}{eol}"
+                updated_key = True
+                in_target = False
+
+    if found_section and not updated_key:
+        if insert_idx is not None:
+            lines.insert(insert_idx, f"enabled = {val_str}\n")
+        else:
+            if lines and not lines[-1].endswith("\n"):
+                lines[-1] = lines[-1] + "\n"
+            lines.append(f"enabled = {val_str}\n")
+    elif not found_section:
+        if lines and not lines[-1].endswith("\n"):
+            lines[-1] = lines[-1] + "\n"
+        if lines and lines[-1].strip() != "":
+            lines.append("\n")
+        lines.append(f'[plugins."{pid}"]\n')
+        lines.append(f"enabled = {val_str}\n")
+
+    new_text = "".join(lines)
+    if tomllib is not None:
+        try:
+            tomllib.loads(new_text)
+        except Exception as exc:
+            raise RuntimeError(f"TOML 語法檢查未通過，已中止寫入 config.toml：{exc}")
+
+    # 原子寫入避免中斷毀損檔案
+    fd, tmp_name = tempfile.mkstemp(prefix=".config.toml.", dir=str(cfg.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(new_text)
+        os.replace(tmp_name, cfg)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+    return cfg
+
+
 def _list_codex() -> dict:
     if not shutil.which("codex"):
         return {"tool": "codex", "label": "Codex", "available": False, "plugins": [], "marketplaces": [], "capabilities": {}}
@@ -268,7 +363,7 @@ def _list_codex() -> dict:
         "plugins": plugins,
         "marketplaces": marketplaces,
         "capabilities": {
-            "toggle": False,
+            "toggle": True,
             "update": False,
             "install": True,
             "uninstall": True,
@@ -339,7 +434,18 @@ def run_plugin_action(tool: str, action: str, target: str = "") -> dict:
             raise ValueError(f"Antigravity (agy) 不支援操作：{act}")
 
     elif t == "codex":
-        if act == "install":
+        if act in ("enable", "disable"):
+            arg = _validate_arg(target, "Plugin ID")
+            cfg_path = set_codex_plugin_enabled(arg, act == "enable")
+            refreshed = list_plugins(t)
+            return {
+                "ok": True,
+                "tool": t,
+                "action": act,
+                "output": f"已更新 {cfg_path}：[plugins.\"{arg}\"] enabled = {'true' if act == 'enable' else 'false'}",
+                "toolState": refreshed["tools"][t],
+            }
+        elif act == "install":
             arg = _validate_arg(target, "Plugin 目標（plugin@marketplace）")
             cmd = ["codex", "plugin", "add", arg]
         elif act == "uninstall":
