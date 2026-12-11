@@ -35,6 +35,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import capa_core as core
+import plugin_manager as pm
 
 HTML_FILE = SCRIPT_DIR / "project-hub.html"
 SETUP_SCRIPT = SCRIPT_DIR / "setup_links.py"
@@ -1045,6 +1046,15 @@ class HubHandler(BaseHTTPRequestHandler):
             self.send_json(200, {"ok": True, "id": sid, "content": content})
             return
 
+        if url_path == "/api/plugins":
+            qs = urllib.parse.parse_qs(parsed.query)
+            tool = (qs.get("tool") or [""])[0].strip() or None
+            try:
+                self.send_json(200, pm.list_plugins(tool))
+            except Exception as exc:
+                self.send_json(400 if isinstance(exc, ValueError) else 500, {"ok": False, "error": str(exc)})
+            return
+
         if url_path == "/knowledge" or url_path.startswith("/knowledge/"):
             self.serve_public_knowledge(url_path)
             return
@@ -1295,6 +1305,15 @@ class HubHandler(BaseHTTPRequestHandler):
                 result = update_skill_from_upstream(sid)
                 res = self.build_state()
                 res["updateResult"] = result
+                self.send_json(200, res)
+                return
+
+            # --- Plugins 管理（呼叫 claude / agy / codex 官方 CLI） ---
+            if url_path == "/api/plugins/action":
+                tool = str(data.get("tool") or "").strip()
+                action = str(data.get("action") or "").strip()
+                target = str(data.get("target") or "").strip()
+                res = pm.run_plugin_action(tool, action, target)
                 self.send_json(200, res)
                 return
 

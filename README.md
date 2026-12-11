@@ -6,11 +6,12 @@
 
 ## 介面預覽
 
-### 1. 專案掛載與 Skills／Bundles 管理面板（雙擊 `開啟專案掛載管理.command` / `.bat`）
-免打指令，直接在瀏覽器完成三件事：
+### 1. 專案掛載、Skills／Bundles 與 Plugins 管理面板（雙擊 `開啟專案掛載管理.command` / `.bat`）
+免打指令，直接在瀏覽器完成四件事：
 * **專案掛載**：選擇專案資料夾、按領域多選 **Skill Bundles**，撥動開關即自動軟連結至三家 Coding Agent（只寫入 `.git/info/exclude`，不污染 `.gitignore`），並可直接點擊右上角 **「📚 公開知識庫」** 離線閱讀公開知識。
-* **外部 Skill 匯入與升格**：在 **「🧩 Skills 與 Bundles」** 分頁貼上任一 GitHub Repo 連結即可自動展開所有 `SKILL.md` 預覽並勾選安裝至本機外部快取區（`.local-skills/`，不進 Git）；常用時一鍵 **「⬆️ 收錄至 Repo」** 自動補齊 `SOURCE.md`。
+* **外部 Skill 匯入、檢查更新與升格**：在 **「🧩 Skills 與 Bundles」** 分頁貼上任一 GitHub Repo 連結即可自動展開所有 `SKILL.md` 預覽並勾選安裝至本機外部快取區（`.local-skills/`，不進 Git）；支援子路徑精準比對上游新版一鍵更新，常用時一鍵 **「⬆️ 收錄至 Repo」** 自動補齊 `SOURCE.md`。
 * **視覺化拖拉管理 Bundles**：左欄總庫拖進右側 Bundle 加入、Bundle 間拖曳搬移、拖出卡片外移出（支援復原），刪除 Skill 時自動重刷所有已掛載專案、不留壞連結。
+* **三家工具原生 Plugins 管理**：在 **「🔌 Plugins 管理」** 分頁直接呼叫 `claude plugin`、`agy plugin`、`codex plugin` 官方 CLI 檢視、啟用／停用、安裝、更新與移除（不改寫工具內部資料庫，零衝突）。
 
 ![CapaRepo 專案掛載管理面板](docs/screenshots/project-hub.png)
 
@@ -44,7 +45,8 @@ CapaRepo/
 ├── knowledge/                      # 公開知識庫同步區（開啟 index.html 可離線閱讀）
 └── scripts/
     ├── capa_core.py                # 共用核心（設定自動遷移、平放掃描、bundles.json 解析）
-    ├── project-hub.py / .html      # 專案掛載與 Skills／Bundles 視覺化管理面板（port 8766）
+    ├── plugin_manager.py           # 三家工具官方 Plugin CLI 橋接模組（claude / agy / codex）
+    ├── project-hub.py / .html      # 專案掛載、Skills／Bundles 與 Plugins 管理面板（port 8766）
     ├── setup_links.py              # 跨平台核心掛載腳本（依 bundles.json 展開建 symlink）
     ├── validate_repo.py            # 本機與 GitHub Actions CI 規範驗證腳本
     └── setup-links.sh              # Shell 薄外殼

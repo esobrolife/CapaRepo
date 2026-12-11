@@ -854,6 +854,68 @@
       color: var(--warning);
     }
 
+    /* Plugins Tab */
+    .plugin-tool-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+      overflow: hidden;
+    }
+    .plugin-tool-head {
+      padding: 14px 16px;
+      background: var(--surface-muted);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .plugin-tool-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 1rem;
+    }
+    .plugin-row {
+      display: grid;
+      grid-template-columns: minmax(220px, 1.4fr) minmax(180px, 1.2fr) auto;
+      gap: 12px;
+      align-items: center;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .plugin-row:last-child { border-bottom: none; }
+    @media (max-width: 820px) {
+      .plugin-row { grid-template-columns: 1fr; gap: 8px; }
+    }
+    .plugin-id { font-weight: 700; font-size: 0.94rem; word-break: break-word; }
+    .plugin-sub { font-size: 0.76rem; color: var(--text-muted); margin-top: 2px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .plugin-skills-wrap { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+    .plugin-actions { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+    .mp-bar {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 0.8rem;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .mp-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.76rem;
+    }
+
     /* Accessible Toast Region */
     .toast-region {
       position: fixed;
@@ -909,6 +971,7 @@
         <nav class="tab-nav" role="tablist" aria-label="功能分頁">
           <button id="tabBtnProjects" class="tab-btn" role="tab" aria-selected="true" aria-controls="panelProjects" type="button">🔗 專案掛載</button>
           <button id="tabBtnSkills" class="tab-btn" role="tab" aria-selected="false" aria-controls="panelSkills" type="button">🧩 Skills 與 Bundles</button>
+          <button id="tabBtnPlugins" class="tab-btn" role="tab" aria-selected="false" aria-controls="panelPlugins" type="button">🔌 Plugins 管理</button>
         </nav>
       </div>
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -1029,6 +1092,28 @@
           </div>
           <div id="bundlesBoardGrid" class="bundles-grid"></div>
         </section>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: Plugins 管理 ==================== -->
+    <section id="panelPlugins" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnPlugins" hidden>
+      <div class="page-head">
+        <div>
+          <h1>Plugins 管理（各工具原生 CLI）</h1>
+          <p class="subtitle">背後直接呼叫 <code>claude plugin</code>、<code>agy plugin</code>、<code>codex plugin</code> 官方指令管理，不改寫內部資料庫、零衝突（變更後重開該工具新 Session 生效）</p>
+        </div>
+        <div class="head-actions">
+          <button id="refreshPluginsBtn" class="btn" type="button">🔄 重新掃描三家 Plugins</button>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div id="pluginToolFilters" class="pill-group"></div>
+        <input id="pluginSearchInput" class="input" type="search" style="max-width:280px;" placeholder="搜尋 Plugin 名稱或內含 Skill..." />
+      </div>
+
+      <div id="pluginsContainer">
+        <div class="empty-state">點擊「🔄 重新掃描三家 Plugins」或切換此分頁以載入已安裝清單...</div>
       </div>
     </section>
   </main>
@@ -1175,6 +1260,28 @@
     </div>
   </dialog>
 
+  <!-- ==================== DIALOG: 安裝 Plugin / 新增 Marketplace ==================== -->
+  <dialog id="pluginActionDialog" closedby="any" aria-labelledby="pluginActionDlgTitle">
+    <div class="dlg-head">
+      <h1 id="pluginActionDlgTitle">➕ 安裝 Plugin</h1>
+      <button class="btn btn-sm" type="button" data-close-dialog="pluginActionDialog" aria-label="關閉">✕</button>
+    </div>
+    <form id="pluginActionForm">
+      <div class="dlg-body">
+        <div id="pluginActionHint" class="callout"></div>
+        <div class="form-field">
+          <label id="pluginActionLabel" for="pluginActionInput">目標</label>
+          <input id="pluginActionInput" class="input" type="text" required autofocus />
+        </div>
+        <div id="pluginActionMpList" hidden></div>
+      </div>
+      <div class="dlg-foot">
+        <button class="btn" type="button" data-close-dialog="pluginActionDialog">取消</button>
+        <button id="pluginActionSubmitBtn" class="btn btn-primary" type="submit">執行</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- ==================== DIALOG: 預覽 SKILL.md ==================== -->
   <dialog id="previewDialog" closedby="any" aria-labelledby="previewDlgTitle">
     <div class="dlg-head">
@@ -1206,6 +1313,11 @@
       let skillSearchQuery = "";
       let skillSortBy = "name";
       let skillUpdatesMap = {}; // { [skillId]: { status, hasUpdate, upstreamCommit, upstreamDate, upstreamMessage, ... } }
+      let pluginsByTool = null; // { claude, agy, codex }
+      let pluginsLoading = false;
+      let pluginToolFilter = "all";
+      let pluginSearchQuery = "";
+      let pluginDialogCtx = null; // { tool, action }
 
       // Drag state
       let dragState = null; // { origin: 'library' | 'bundle', skillId: string, fromBundle?: string }
@@ -1222,8 +1334,22 @@
       // Elements
       const tabBtnProjects = document.getElementById("tabBtnProjects");
       const tabBtnSkills = document.getElementById("tabBtnSkills");
+      const tabBtnPlugins = document.getElementById("tabBtnPlugins");
       const panelProjects = document.getElementById("panelProjects");
       const panelSkills = document.getElementById("panelSkills");
+      const panelPlugins = document.getElementById("panelPlugins");
+      const refreshPluginsBtn = document.getElementById("refreshPluginsBtn");
+      const pluginToolFiltersEl = document.getElementById("pluginToolFilters");
+      const pluginSearchInput = document.getElementById("pluginSearchInput");
+      const pluginsContainerEl = document.getElementById("pluginsContainer");
+      const pluginActionDialog = document.getElementById("pluginActionDialog");
+      const pluginActionDlgTitle = document.getElementById("pluginActionDlgTitle");
+      const pluginActionForm = document.getElementById("pluginActionForm");
+      const pluginActionHint = document.getElementById("pluginActionHint");
+      const pluginActionLabel = document.getElementById("pluginActionLabel");
+      const pluginActionInput = document.getElementById("pluginActionInput");
+      const pluginActionMpList = document.getElementById("pluginActionMpList");
+      const pluginActionSubmitBtn = document.getElementById("pluginActionSubmitBtn");
       const knowledgeLinkEl = document.getElementById("knowledgeLink");
       const refreshBtn = document.getElementById("refreshBtn");
       const themeBtn = document.getElementById("themeBtn");
@@ -1334,15 +1460,21 @@
 
       // Tabs
       function switchTab(tab) {
-        const isProjects = tab !== "skills";
-        tabBtnProjects.setAttribute("aria-selected", String(isProjects));
-        tabBtnSkills.setAttribute("aria-selected", String(!isProjects));
-        panelProjects.hidden = !isProjects;
-        panelSkills.hidden = isProjects;
-        localStorage.setItem(TAB_KEY, isProjects ? "projects" : "skills");
+        const active = tab === "skills" || tab === "plugins" ? tab : "projects";
+        tabBtnProjects.setAttribute("aria-selected", String(active === "projects"));
+        tabBtnSkills.setAttribute("aria-selected", String(active === "skills"));
+        tabBtnPlugins.setAttribute("aria-selected", String(active === "plugins"));
+        panelProjects.hidden = active !== "projects";
+        panelSkills.hidden = active !== "skills";
+        panelPlugins.hidden = active !== "plugins";
+        localStorage.setItem(TAB_KEY, active);
+        if (active === "plugins" && pluginsByTool === null && !pluginsLoading) {
+          loadPlugins();
+        }
       }
       tabBtnProjects.addEventListener("click", () => switchTab("projects"));
       tabBtnSkills.addEventListener("click", () => switchTab("skills"));
+      tabBtnPlugins.addEventListener("click", () => switchTab("plugins"));
       goManageSkillsBtn.addEventListener("click", () => switchTab("skills"));
       switchTab(localStorage.getItem(TAB_KEY) || "projects");
 
@@ -2407,6 +2539,317 @@
         } finally {
           confirmDeleteSkillBtn.disabled = false;
         }
+      });
+
+      // ==================== TAB 3: PLUGINS MANAGEMENT ====================
+      const TOOL_ORDER = ["claude", "agy", "codex"];
+      const TOOL_ICONS = { claude: "🟣", agy: "🔵", codex: "🟢" };
+
+      async function loadPlugins(singleTool = null) {
+        pluginsLoading = true;
+        refreshPluginsBtn.disabled = true;
+        if (!singleTool && pluginsByTool === null) {
+          pluginsContainerEl.innerHTML = `<div class="empty-state">⏳ 正在透過官方 CLI 掃描 Claude Code / Antigravity / Codex 已安裝的 Plugins...</div>`;
+        }
+        try {
+          const url = singleTool ? `/api/plugins?tool=${encodeURIComponent(singleTool)}` : "/api/plugins";
+          const res = await api(url);
+          if (singleTool && pluginsByTool) {
+            pluginsByTool[singleTool] = res.tools[singleTool];
+          } else {
+            pluginsByTool = res.tools || {};
+          }
+          renderPluginsTab();
+        } catch (err) {
+          pluginsContainerEl.innerHTML = `<div class="callout callout-danger">掃描 Plugins 失敗：${escapeHtml(err.message)}</div>`;
+        } finally {
+          pluginsLoading = false;
+          refreshPluginsBtn.disabled = false;
+        }
+      }
+
+      function renderPluginToolFilters() {
+        pluginToolFiltersEl.innerHTML = "";
+        if (!pluginsByTool) return;
+        const total = TOOL_ORDER.reduce((acc, t) => acc + ((pluginsByTool[t] && pluginsByTool[t].plugins) ? pluginsByTool[t].plugins.length : 0), 0);
+        const defs = [
+          { key: "all", label: `全部 (${total})` },
+          ...TOOL_ORDER.map((t) => {
+            const st = pluginsByTool[t];
+            const cnt = st && st.plugins ? st.plugins.length : 0;
+            const suffix = st && !st.available ? "未安裝" : String(cnt);
+            return { key: t, label: `${TOOL_ICONS[t]} ${st ? st.label : t} (${suffix})` };
+          }),
+        ];
+        defs.forEach((d) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "pill" + (pluginToolFilter === d.key ? " active" : "");
+          btn.textContent = d.label;
+          btn.addEventListener("click", () => {
+            pluginToolFilter = d.key;
+            renderPluginToolFilters();
+            renderPluginsList();
+          });
+          pluginToolFiltersEl.appendChild(btn);
+        });
+      }
+
+      function renderPluginsTab() {
+        renderPluginToolFilters();
+        renderPluginsList();
+      }
+
+      function renderPluginsList() {
+        if (!pluginsByTool) return;
+        const q = pluginSearchQuery.trim().toLowerCase();
+        const visibleTools = pluginToolFilter === "all" ? TOOL_ORDER : [pluginToolFilter];
+        pluginsContainerEl.innerHTML = "";
+
+        visibleTools.forEach((toolKey) => {
+          const st = pluginsByTool[toolKey];
+          if (!st) return;
+
+          const sec = document.createElement("section");
+          sec.className = "plugin-tool-section";
+          const caps = st.capabilities || {};
+          const allPlugs = st.plugins || [];
+          const filteredPlugs = allPlugs.filter((p) => {
+            if (!q) return true;
+            const hay = `${p.id} ${p.name} ${p.marketplace} ${(p.skills || []).join(" ")}`.toLowerCase();
+            return hay.includes(q);
+          });
+
+          const headBtns = st.available
+            ? `
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                ${caps.install ? `<button class="btn btn-sm btn-primary" type="button" data-paction="open-install">➕ 安裝 Plugin</button>` : ""}
+                ${caps.marketplaces ? `<button class="btn btn-sm" type="button" data-paction="open-mp-add">🏪 新增 Marketplace</button>` : ""}
+                ${caps.marketplaceUpdate ? `<button class="btn btn-sm" type="button" data-paction="mp-update-all">↻ 更新 Marketplaces</button>` : ""}
+              </div>
+            `
+            : `<span class="badge badge-unlinked">本機未偵測到 ${escapeHtml(toolKey)} CLI</span>`;
+
+          sec.innerHTML = `
+            <div class="plugin-tool-head">
+              <div class="plugin-tool-title">
+                <span>${TOOL_ICONS[toolKey] || "🔌"} ${escapeHtml(st.label)}</span>
+                <span class="badge ${st.available ? "badge-linked" : "badge-unlinked"}">${st.available ? `${allPlugs.length} 個已安裝` : "未安裝"}</span>
+              </div>
+              ${headBtns}
+            </div>
+          `;
+
+          if (st.error) {
+            const errBox = document.createElement("div");
+            errBox.className = "callout callout-danger";
+            errBox.style.margin = "12px 16px";
+            errBox.textContent = st.error;
+            sec.appendChild(errBox);
+          }
+
+          // Marketplaces bar (if supported and present)
+          if (st.available && caps.marketplaces && (st.marketplaces || []).length) {
+            const mpBar = document.createElement("div");
+            mpBar.className = "mp-bar";
+            mpBar.innerHTML = `
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <strong style="color:var(--text-muted);">🏪 已設定 Marketplaces：</strong>
+                ${st.marketplaces
+                  .map((m) => `
+                    <span class="mp-chip" title="${escapeHtml(m.source || m.location || "")}">
+                      <span>${escapeHtml(m.name)}</span>
+                      ${!m.builtin ? `<button class="bundle-skill-remove" type="button" data-rm-mp="${escapeHtml(m.name)}" title="移除 Marketplace">✕</button>` : `<span style="font-size:0.68rem; color:var(--text-muted);">內建</span>`}
+                    </span>
+                  `)
+                  .join("")}
+              </div>
+            `;
+            mpBar.querySelectorAll("[data-rm-mp]").forEach((b) => {
+              b.addEventListener("click", async () => {
+                const mpName = b.getAttribute("data-rm-mp");
+                if (!confirm(`確定要從 ${st.label} 移除 Marketplace「${mpName}」嗎？`)) return;
+                await executePluginAction(toolKey, "marketplace-remove", mpName, `已移除 Marketplace「${mpName}」`);
+              });
+            });
+            sec.appendChild(mpBar);
+          }
+
+          if (!st.available) {
+            const empty = document.createElement("div");
+            empty.className = "empty-state";
+            empty.style.padding = "20px";
+            empty.textContent = `此電腦未安裝 ${toolKey} CLI，已自動略過。`;
+            sec.appendChild(empty);
+          } else if (!filteredPlugs.length) {
+            const empty = document.createElement("div");
+            empty.className = "empty-state";
+            empty.style.padding = "20px";
+            empty.textContent = q ? "沒有符合搜尋條件的 Plugin" : "目前尚未安裝任何 Plugin";
+            sec.appendChild(empty);
+          } else {
+            filteredPlugs.forEach((p) => {
+              const row = document.createElement("div");
+              row.className = "plugin-row";
+
+              const verBadge = p.version ? `<span class="badge badge-unlinked">v${escapeHtml(p.version)}</span>` : "";
+              const mpBadge = p.marketplace ? `<span class="badge badge-public">${escapeHtml(p.marketplace)}</span>` : "";
+              const builtinBadge = p.builtin ? `<span class="badge badge-extcache">系統內建</span>` : "";
+              const mcpBadge = (p.mcpServers && p.mcpServers.length)
+                ? `<span class="badge badge-warn">MCP: ${escapeHtml(p.mcpServers.join(", "))}</span>`
+                : "";
+              const dateTxt = p.updatedAt ? `<span class="lib-card-date">🕒 ${escapeHtml(p.updatedAt)}</span>` : "";
+
+              const skillsList = p.skills || [];
+              const skillsHtml = skillsList.length
+                ? skillsList.slice(0, 8).map((sk) => `<span class="mini-tag">${escapeHtml(sk)}</span>`).join("") +
+                  (skillsList.length > 8 ? `<span class="mini-tag mini-tag-muted">+${skillsList.length - 8} 個 Skills</span>` : "")
+                : `<span style="font-size:0.76rem; color:var(--text-muted);">${p.mcpServers && p.mcpServers.length ? "MCP 擴充套件" : "無獨立 Skill 清單"}</span>`;
+
+              const toggleHtml = caps.toggle
+                ? `<div class="switch-wrap" title="啟用／停用（重開 Session 生效）">
+                     <button class="switch ${p.enabled ? "on" : ""}" type="button" data-pbtn="toggle" aria-label="切換啟用狀態"></button>
+                     <span style="font-size:0.76rem; color:var(--text-muted);">${p.enabled ? "ON" : "OFF"}</span>
+                   </div>`
+                : `<span class="badge ${p.enabled ? "badge-linked" : "badge-unlinked"}">${p.enabled ? "● 已啟用" : "○ 已停用"}</span>`;
+
+              const updateHtml = caps.update && !p.builtin
+                ? `<button class="btn btn-sm" type="button" data-pbtn="update">⬆️ 更新</button>`
+                : "";
+              const removeHtml = caps.uninstall && !p.builtin
+                ? `<button class="btn btn-sm btn-ghost" type="button" data-pbtn="uninstall" title="移除 Plugin">🗑️</button>`
+                : "";
+
+              row.innerHTML = `
+                <div>
+                  <div class="plugin-id">${escapeHtml(p.name || p.id)} ${verBadge} ${builtinBadge}</div>
+                  <div class="plugin-sub">${mpBadge}${mcpBadge}${dateTxt}</div>
+                </div>
+                <div class="plugin-skills-wrap">${skillsHtml}</div>
+                <div class="plugin-actions">
+                  ${toggleHtml}
+                  ${updateHtml}
+                  ${removeHtml}
+                </div>
+              `;
+
+              const tBtn = row.querySelector('[data-pbtn="toggle"]');
+              if (tBtn) {
+                tBtn.addEventListener("click", async () => {
+                  tBtn.disabled = true;
+                  const nextAct = p.enabled ? "disable" : "enable";
+                  await executePluginAction(toolKey, nextAct, p.id, `已${p.enabled ? "停用" : "啟用"} ${p.id}（重開 ${st.label} Session 生效）`);
+                });
+              }
+              const uBtn = row.querySelector('[data-pbtn="update"]');
+              if (uBtn) {
+                uBtn.addEventListener("click", async () => {
+                  uBtn.disabled = true;
+                  uBtn.textContent = "⏳ 更新中...";
+                  await executePluginAction(toolKey, "update", p.id, `已更新 ${p.id}（重開 ${st.label} Session 生效）`);
+                });
+              }
+              const rBtn = row.querySelector('[data-pbtn="uninstall"]');
+              if (rBtn) {
+                rBtn.addEventListener("click", async () => {
+                  if (!confirm(`確定要從 ${st.label} 移除 Plugin「${p.id}」嗎？`)) return;
+                  rBtn.disabled = true;
+                  await executePluginAction(toolKey, "uninstall", p.id, `已從 ${st.label} 移除 ${p.id}`);
+                });
+              }
+
+              sec.appendChild(row);
+            });
+          }
+
+          // Section header button bindings
+          const instBtn = sec.querySelector('[data-paction="open-install"]');
+          if (instBtn) instBtn.addEventListener("click", () => openPluginActionDialog(toolKey, "install", st));
+          const mpAddBtn = sec.querySelector('[data-paction="open-mp-add"]');
+          if (mpAddBtn) mpAddBtn.addEventListener("click", () => openPluginActionDialog(toolKey, "marketplace-add", st));
+          const mpUpdBtn = sec.querySelector('[data-paction="mp-update-all"]');
+          if (mpUpdBtn) {
+            mpUpdBtn.addEventListener("click", async () => {
+              mpUpdBtn.disabled = true;
+              mpUpdBtn.textContent = "⏳ 更新中...";
+              await executePluginAction(toolKey, "marketplace-update", "", `已更新 ${st.label} 所有 Marketplaces`);
+            });
+          }
+
+          pluginsContainerEl.appendChild(sec);
+        });
+      }
+
+      async function executePluginAction(tool, action, target, successMsg) {
+        try {
+          const res = await api("/api/plugins/action", "POST", { tool, action, target });
+          if (pluginsByTool && res.toolState) {
+            pluginsByTool[tool] = res.toolState;
+          }
+          renderPluginsTab();
+          showToast(`✓ ${successMsg}`);
+          return true;
+        } catch (err) {
+          showToast("操作失敗：" + err.message);
+          renderPluginsTab();
+          return false;
+        }
+      }
+
+      function openPluginActionDialog(tool, action, toolState) {
+        pluginDialogCtx = { tool, action };
+        pluginActionInput.value = "";
+        pluginActionMpList.hidden = true;
+        pluginActionMpList.innerHTML = "";
+
+        if (action === "install") {
+          pluginActionDlgTitle.textContent = `➕ 安裝 ${toolState.label} Plugin`;
+          pluginActionLabel.textContent = tool === "agy" ? "Plugin 名稱（plugin[@marketplace] 或本機目錄）" : "Plugin 識別碼（plugin@marketplace）";
+          pluginActionInput.placeholder =
+            tool === "claude"
+              ? "例如：pstack@cursor-plugins 或 code-review@claude-plugins-official"
+              : tool === "codex"
+              ? "例如：caveman@caveman-repo"
+              : "例如：firebase 或 plugin@marketplace";
+          pluginActionHint.innerHTML = `將會執行官方指令 <code>${tool} plugin ${tool === "codex" ? "add" : "install"} &lt;目標&gt;</code>。若 Marketplace 尚未加入，請先點「🏪 新增 Marketplace」。`;
+          if ((toolState.marketplaces || []).length) {
+            pluginActionMpList.hidden = false;
+            pluginActionMpList.innerHTML = `<div class="form-hint">目前可用的 Marketplaces：${toolState.marketplaces.map((m) => `<code>${escapeHtml(m.name)}</code>`).join(" ")}</div>`;
+          }
+          pluginActionSubmitBtn.textContent = "📥 立即安裝";
+        } else {
+          pluginActionDlgTitle.textContent = `🏪 新增 ${toolState.label} Marketplace`;
+          pluginActionLabel.textContent = "Marketplace 來源（GitHub owner/repo、Git URL 或本機路徑）";
+          pluginActionInput.placeholder = "例如：cursor/plugins 或 https://github.com/owner/repo";
+          pluginActionHint.innerHTML = `將會執行官方指令 <code>${tool} plugin marketplace add &lt;來源&gt;</code>。`;
+          pluginActionSubmitBtn.textContent = "➕ 新增 Marketplace";
+        }
+        pluginActionDialog.showModal();
+        pluginActionInput.focus();
+      }
+
+      pluginActionForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!pluginDialogCtx) return;
+        const target = pluginActionInput.value.trim();
+        if (!target) return;
+        pluginActionSubmitBtn.disabled = true;
+        const oldText = pluginActionSubmitBtn.textContent;
+        pluginActionSubmitBtn.textContent = "⏳ 執行中...";
+        try {
+          const label = pluginDialogCtx.action === "install" ? `已安裝 ${target}` : `已新增 Marketplace ${target}`;
+          const ok = await executePluginAction(pluginDialogCtx.tool, pluginDialogCtx.action, target, label);
+          if (ok) pluginActionDialog.close();
+        } finally {
+          pluginActionSubmitBtn.disabled = false;
+          pluginActionSubmitBtn.textContent = oldText;
+        }
+      });
+
+      refreshPluginsBtn.addEventListener("click", () => loadPlugins());
+      pluginSearchInput.addEventListener("input", () => {
+        pluginSearchQuery = pluginSearchInput.value;
+        renderPluginsList();
       });
 
       // ==================== OTHER EVENTS ====================
