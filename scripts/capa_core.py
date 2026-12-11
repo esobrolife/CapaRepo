@@ -457,12 +457,64 @@ def detect_has_scripts(skill_dir: Path) -> bool:
     return False
 
 
-def parse_source_md_url(source_md: Path) -> str:
+def parse_source_md(source_md: Path) -> dict | None:
     if not source_md.is_file():
-        return ""
+        return None
     text = source_md.read_text(encoding="utf-8", errors="replace")
-    m = re.search(r"https?://[^\s)\]>\"']+", text)
-    return m.group(0) if m else ""
+    info: dict[str, str] = {}
+
+    def extract(patterns: list[str]) -> str:
+        for pat in patterns:
+            m = re.search(pat, text, re.IGNORECASE | re.MULTILINE)
+            if m:
+                return m.group(1).strip().strip("`").strip()
+        return ""
+
+    repo_url = extract([
+        r"[-*]\s*\*\*Repository\*\*\s*[:：]\s*(https?://[^\s)\]>\"']+)",
+        r"Repository\s*[:：]\s*(https?://[^\s)\]>\"']+)",
+    ])
+    if not repo_url:
+        m = re.search(r"https?://github\.com/[^\s)\]>\"']+", text)
+        if m:
+            repo_url = m.group(0).rstrip(".,;:")
+    if repo_url:
+        info["repoUrl"] = repo_url.removesuffix(".git").rstrip("/")
+
+    subpath = extract([
+        r"[-*]\s*\*\*Path\*\*\s*[:：]\s*`?([^`\n]+)`?",
+        r"Path\s*[:：]\s*`?([^`\n]+)`?",
+    ])
+    if subpath:
+        info["subpath"] = subpath
+
+    branch = extract([
+        r"[-*]\s*\*\*Branch\*\*\s*[:：]\s*`?([^`\n]+)`?",
+        r"Branch\s*[:：]\s*`?([^`\n]+)`?",
+    ])
+    if branch:
+        info["branch"] = branch
+
+    commit = extract([
+        r"[-*]\s*\*\*Commit\*\*\s*[:：]\s*`?([0-9a-fA-F]{6,40})`?",
+        r"Commit\s*[:：]\s*`?([0-9a-fA-F]{6,40})`?",
+    ])
+    if commit:
+        info["commit"] = commit
+
+    imported_at = extract([
+        r"[-*]\s*\*\*(?:Updated|Imported|收整日期)\*\*\s*[:：]\s*(\d{4}-\d{2}-\d{2})",
+    ])
+    if imported_at:
+        info["importedAt"] = imported_at
+
+    local_mod = extract([
+        r"[-*]\s*\*\*(?:Local Modifications|本地修改)\*\*\s*[:：]\s*([^\n]+)",
+    ])
+    if local_mod:
+        info["localModifications"] = local_mod
+
+    return info or None
 
 
 def _dir_latest_mtime(skill_dir: Path) -> int:
@@ -617,9 +669,7 @@ def collect_skills() -> tuple[list[dict], dict[str, Path]]:
             if source_type == "external":
                 source_info = ext_manifest.get(sid) or {}
             elif has_source_md:
-                url = parse_source_md_url(item / "SOURCE.md")
-                if url:
-                    source_info = {"repoUrl": url}
+                source_info = parse_source_md(item / "SOURCE.md")
 
             if source_type == "external":
                 inst_ts = _parse_installed_ts(str((source_info or {}).get("installedAt") or ""))
@@ -642,6 +692,7 @@ def collect_skills() -> tuple[list[dict], dict[str, Path]]:
                     "path": str(item),
                     "hasScripts": detect_has_scripts(item),
                     "sourceInfo": source_info,
+                    "hasUpstream": bool(source_info and source_info.get("repoUrl")),
                     "updatedAt": updated_at,
                     "updatedTs": updated_ts,
                 }

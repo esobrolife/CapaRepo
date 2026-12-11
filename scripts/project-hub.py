@@ -10,6 +10,7 @@ CapaRepo 專案掛載與 Skills／Bundles 管理面板本機服務（零外部�
 from __future__ import annotations
 
 import atexit
+import concurrent.futures
 import json
 import mimetypes
 import os
@@ -45,6 +46,155 @@ COPY_IGNORE = shutil.ignore_patterns(".git", "node_modules", "__pycache__", ".DS
 INSPECT_LOCK = threading.Lock()
 INSPECT_SESSIONS: dict[str, dict] = {}
 INSPECT_TTL_SECONDS = 900
+_GH_TOKEN_CACHE: tuple[bool, str] = (False, "")
+
+
+def get_gh_token() -> str:
+    global _GH_TOKEN_CACHE
+    loaded, tok = _GH_TOKEN_CACHE
+    if loaded:
+        return tok
+    token = ""
+    try:
+        proc = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, timeout=3)
+        if proc.returncode == 0:
+            token = proc.stdout.strip()
+    except Exception:
+        pass
+    _GH_TOKEN_CACHE = (True, token)
+    return token
+
+
+def parse_github_owner_repo(repo_url: str) -> tuple[str, str] | None:
+    m = re.match(r"^https?://(?:www\.)?github\.com/([^/\s]+)/([^/\s#?]+)", (repo_url or "").strip(), re.IGNORECASE)
+    if not m:
+        return None
+    owner = m.group(1)
+    repo = m.group(2).removesuffix(".git")
+    return owner, repo
+
+
+def fetch_upstream_latest_commit(repo_url: str, branch: str = "", subpath: str = "") -> dict:
+    """
+    查詢上游指定子路徑的最新 commit（針對 GitHub 優先用 commits API ?path= 避免 Monorepo 誤報；
+    非 GitHub 退回 git ls-remote）。
+    """
+    gh_pair = parse_github_owner_repo(repo_url)
+    if gh_pair:
+        owner, repo = gh_pair
+        params: dict[str, str] = {"per_page": "1"}
+        if branch and branch != "HEAD":
+            params["sha"] = branch
+        clean_sp = (subpath or "").strip().strip("/")
+        if clean_sp and clean_sp != ".":
+            params["path"] = clean_sp
+        qs = urllib.parse.urlencode(params)
+        api_url = f"https://api.github.com/repos/{owner}/{repo}/commits?{qs}"
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "CapaRepo-ProjectHub",
+        }
+        tok = get_gh_token()
+        if tok:
+            headers["Authorization"] = f"Bearer {tok}"
+        req = urllib.request.Request(api_url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                arr = json.loads(resp.read().decode("utf-8"))
+            if isinstance(arr, list) and arr:
+                top = arr[0]
+                sha = str(top.get("sha") or "")[:12]
+                commit_obj = top.get("commit") or {}
+                date_str = str((commit_obj.get("committer") or commit_obj.get("author") or {}).get("date") or "")
+                short_date = date_str[:10] if len(date_str) >= 10 else ""
+                msg = str(commit_obj.get("message") or "").splitlines()[0][:120]
+                return {"ok": True, "commit": sha, "date": short_date, "message": msg}
+            return {"ok": False, "error": "上游找不到對應路徑的提交紀錄"}
+        except Exception as exc:
+            return {"ok": False, "error": f"GitHub API 查詢失敗：{exc}"}
+
+    # 非 GitHub 退回 git ls-remote
+    clone_url = repo_url if repo_url.endswith(".git") else repo_url.rstrip("/") + ".git"
+    ref = f"refs/heads/{branch}" if branch and branch != "HEAD" else "HEAD"
+    try:
+        env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+        proc = subprocess.run(
+            ["git", "ls-remote", "--", clone_url, ref],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=15,
+        )
+        if proc.returncode == 0 and proc.stdout.strip():
+            sha = proc.stdout.strip().split()[0][:12]
+            return {"ok": True, "commit": sha, "date": "", "message": ""}
+        return {"ok": False, "error": "git ls-remote 查無結果"}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+def detect_plugin_info(repo_dir: Path, scan_root: Path, display_url: str) -> dict | None:
+    """偵測展開的目錄是否屬於 Cursor / Claude Code / Codex / AGY 平台型 Plugin 套件。"""
+    markers: list[str] = []
+    plugin_name = ""
+    plugin_version = ""
+    has_agents = False
+    has_hooks = False
+
+    check_dirs = [scan_root]
+    if scan_root != repo_dir:
+        check_dirs.append(repo_dir)
+
+    manifest_candidates = [
+        "plugin.json",
+        ".cursor-plugin/plugin.json",
+        ".claude-plugin/plugin.json",
+        ".claude-plugin/marketplace.json",
+        ".agents/plugins/marketplace.json",
+    ]
+    for base in check_dirs:
+        for rel in manifest_candidates:
+            f = base / rel
+            if f.is_file():
+                if rel not in markers:
+                    markers.append(rel)
+                if not plugin_name and rel.endswith("plugin.json"):
+                    try:
+                        meta = json.loads(f.read_text(encoding="utf-8"))
+                        if isinstance(meta, dict):
+                            plugin_name = str(meta.get("name") or "")
+                            plugin_version = str(meta.get("version") or "")
+                    except Exception:
+                        pass
+        for extra_dir in ("agents", "hooks", "automations"):
+            if (base / extra_dir).is_dir() and f"{extra_dir}/" not in markers:
+                markers.append(f"{extra_dir}/")
+                if extra_dir == "agents":
+                    has_agents = True
+                if extra_dir == "hooks":
+                    has_hooks = True
+
+    if not markers:
+        return None
+
+    gh_pair = parse_github_owner_repo(display_url)
+    claude_hint = ""
+    if gh_pair:
+        owner, repo = gh_pair
+        if plugin_name:
+            claude_hint = f"claude plugin marketplace add {owner}/{repo} && claude plugin install {plugin_name}@{owner}-{repo}"
+        else:
+            claude_hint = f"claude plugin marketplace add {owner}/{repo}"
+
+    return {
+        "isPlugin": True,
+        "name": plugin_name or scan_root.name,
+        "version": plugin_version,
+        "markers": markers,
+        "hasAgents": has_agents,
+        "hasHooks": has_hooks,
+        "claudeHint": claude_hint,
+    }
 
 
 def cleanup_inspect_sessions(force_all: bool = False) -> None:
@@ -269,6 +419,11 @@ def inspect_external_url(raw_url: str) -> dict:
     try:
         actual_branch, commit = clone_shallow(clone_url, repo_dir, branch)
         candidates = scan_repo_skills(repo_dir, subpath, repo_name)
+        repo_resolved = repo_dir.resolve()
+        scan_root = (repo_resolved / subpath).resolve() if subpath else repo_resolved
+        if not scan_root.is_relative_to(repo_resolved) or not scan_root.is_dir():
+            scan_root = repo_resolved
+        plugin_info = detect_plugin_info(repo_resolved, scan_root, display_url)
     except Exception:
         shutil.rmtree(tmp_dir, ignore_errors=True)
         raise
@@ -292,6 +447,7 @@ def inspect_external_url(raw_url: str) -> dict:
         "repoUrl": display_url,
         "branch": actual_branch,
         "commit": commit,
+        "pluginInfo": plugin_info,
         "skills": candidates,
     }
 
@@ -347,12 +503,20 @@ def install_from_session(
             continue
 
         shutil.copytree(src_dir, dest, ignore=COPY_IGNORE)
+        # 針對 GitHub 子路徑精準抓出該 Skill 自身的最新 commit，避免日後大 Monorepo 誤報更新
+        sp_commit = session["commit"]
+        sp_date = ""
+        up = fetch_upstream_latest_commit(session["repoUrl"], session["branch"], sp)
+        if up.get("ok") and up.get("commit"):
+            sp_commit = up["commit"]
+            sp_date = up.get("date") or ""
         ext_manifest[sid] = {
             "repoUrl": session["repoUrl"],
             "cloneUrl": session["cloneUrl"],
             "branch": session["branch"],
             "subpath": sp,
-            "commit": session["commit"],
+            "commit": sp_commit,
+            "commitDate": sp_date,
             "installedAt": now_str,
         }
         installed.append(sid)
@@ -561,6 +725,162 @@ def delete_skill_everywhere(skill_id: str) -> dict:
         "deletedId": skill_id,
         "source": source,
         "removedFromBundles": sorted(affected_bundles),
+        "syncedProjects": synced,
+    }
+
+
+def check_skills_updates(skill_ids: list[str] | None = None) -> dict:
+    """並發檢查所有具上游網址的 Skills（含外部快取與有 SOURCE.md 的 Repo Skills）。"""
+    all_skills, _ = core.collect_skills()
+    id_filter = set(skill_ids) if skill_ids else None
+    targets = [
+        s
+        for s in all_skills
+        if s.get("hasUpstream") and (id_filter is None or s["id"] in id_filter)
+    ]
+
+    def check_one(skill: dict) -> tuple[str, dict]:
+        info = skill.get("sourceInfo") or {}
+        repo_url = str(info.get("repoUrl") or "")
+        branch = str(info.get("branch") or "")
+        subpath = str(info.get("subpath") or ".")
+        local_commit = str(info.get("commit") or "").strip()
+        local_date = str(info.get("commitDate") or info.get("importedAt") or skill.get("updatedAt") or "")
+
+        up = fetch_upstream_latest_commit(repo_url, branch, subpath)
+        if not up.get("ok"):
+            return skill["id"], {
+                "status": "error",
+                "error": up.get("error") or "查詢失敗",
+                "localCommit": local_commit,
+            }
+
+        up_commit = str(up.get("commit") or "")
+        up_date = str(up.get("date") or "")
+        up_msg = str(up.get("message") or "")
+
+        if local_commit and up_commit:
+            same = up_commit.lower().startswith(local_commit.lower()) or local_commit.lower().startswith(up_commit.lower())
+            if same:
+                has_update = False
+            elif up_date and local_date and up_date < local_date:
+                # 若 local_commit 為舊版全 Repo HEAD 而該子路徑最後提交早於收錄日，避免誤報
+                has_update = False
+            else:
+                has_update = True
+        elif up_date and local_date:
+            has_update = up_date > local_date
+        else:
+            has_update = bool(up_commit and up_commit != local_commit)
+
+        return skill["id"], {
+            "status": "update_available" if has_update else "up_to_date",
+            "hasUpdate": has_update,
+            "localCommit": local_commit,
+            "upstreamCommit": up_commit,
+            "upstreamDate": up_date,
+            "upstreamMessage": up_msg,
+            "source": skill["source"],
+            "localModifications": str(info.get("localModifications") or ""),
+        }
+
+    results: dict[str, dict] = {}
+    if targets:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+            for sid, res in ex.map(check_one, targets):
+                results[sid] = res
+
+    updates_count = sum(1 for r in results.values() if r.get("hasUpdate"))
+    return {
+        "ok": True,
+        "checkedCount": len(results),
+        "updatesCount": updates_count,
+        "results": results,
+    }
+
+
+def update_skill_from_upstream(skill_id: str) -> dict:
+    """從上游 Git Repo 更新單支 Skill（支援外部快取與具 SOURCE.md 來源的 Repo Skill）。"""
+    if not SKILL_ID_RE.match(skill_id):
+        raise ValueError("不合法的 Skill 名稱")
+    all_skills, _ = core.collect_skills()
+    skill = next((s for s in all_skills if s["id"] == skill_id), None)
+    if not skill:
+        raise ValueError(f"找不到 Skill：{skill_id}")
+    info = skill.get("sourceInfo") or {}
+    repo_url = str(info.get("repoUrl") or "").strip()
+    if not repo_url:
+        raise ValueError(f"Skill '{skill_id}' 未記錄上游 Repository 網址，無法自動更新")
+
+    source = skill["source"]
+    dest_dir = Path(skill["path"]).resolve()
+    allowed_roots = [core.get_public_skills_dir().resolve(), core.get_external_skills_dir().resolve()]
+    priv_skills = core.get_private_skills_dir()
+    if priv_skills:
+        allowed_roots.append(priv_skills.resolve())
+    if not any(dest_dir.parent == root for root in allowed_roots):
+        raise ValueError("安全檢查失敗：目標目錄不在合法總庫內")
+
+    clone_url = str(info.get("cloneUrl") or (repo_url.rstrip("/") + ".git"))
+    branch = str(info.get("branch") or "") or None
+    subpath = str(info.get("subpath") or ".")
+    local_mod = str(info.get("localModifications") or "")
+
+    tmp_dir = Path(tempfile.mkdtemp(prefix="capa_update_"))
+    repo_dir = tmp_dir / "repo"
+    try:
+        actual_branch, head_commit = clone_shallow(clone_url, repo_dir, branch)
+        repo_resolved = repo_dir.resolve()
+        src_dir = (repo_resolved / subpath).resolve() if subpath != "." else repo_resolved
+        if not src_dir.is_relative_to(repo_resolved) or not (src_dir / "SKILL.md").is_file():
+            raise ValueError(f"上游儲存庫找不到路徑 '{subpath}/SKILL.md'")
+
+        up = fetch_upstream_latest_commit(repo_url, actual_branch, subpath)
+        new_commit = (up.get("commit") if up.get("ok") else "") or head_commit
+        new_date = (up.get("date") if up.get("ok") else "") or datetime.now().strftime("%Y-%m-%d")
+
+        # 替換檔案內容
+        shutil.rmtree(dest_dir)
+        shutil.copytree(src_dir, dest_dir, ignore=COPY_IGNORE)
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    today = datetime.now().strftime("%Y-%m-%d")
+
+    if source == "external":
+        ext_manifest = core.load_external_manifest()
+        ext_manifest[skill_id] = {
+            "repoUrl": repo_url,
+            "cloneUrl": clone_url,
+            "branch": actual_branch,
+            "subpath": subpath,
+            "commit": new_commit,
+            "commitDate": new_date,
+            "installedAt": now_str,
+        }
+        core.save_external_manifest(ext_manifest)
+    else:
+        # 更新或補回 SOURCE.md，保留原本的 Local Modifications 備註
+        lines = [
+            f"# {skill_id} Source",
+            "",
+            f"- **Repository**: {repo_url}",
+            f"- **Path**: `{subpath}`",
+            f"- **Branch**: `{actual_branch}`",
+            f"- **Commit**: `{new_commit}`",
+            f"- **Updated**: {today}",
+        ]
+        if local_mod:
+            lines.append(f"- **Local Modifications**: {local_mod}")
+        (dest_dir / "SOURCE.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    synced = resync_linked_projects(None)
+    return {
+        "skillId": skill_id,
+        "source": source,
+        "commit": new_commit,
+        "date": new_date,
         "syncedProjects": synced,
     }
 
@@ -961,6 +1281,20 @@ class HubHandler(BaseHTTPRequestHandler):
                 result = delete_skill_everywhere(sid)
                 res = self.build_state()
                 res["deleteResult"] = result
+                self.send_json(200, res)
+                return
+
+            if url_path == "/api/skills/check-updates":
+                ids = data.get("skillIds")
+                result = check_skills_updates(ids if isinstance(ids, list) else None)
+                self.send_json(200, result)
+                return
+
+            if url_path == "/api/skills/update-from-upstream":
+                sid = str(data.get("skillId") or "").strip()
+                result = update_skill_from_upstream(sid)
+                res = self.build_state()
+                res["updateResult"] = result
                 self.send_json(200, res)
                 return
 

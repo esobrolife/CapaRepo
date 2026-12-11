@@ -1,6 +1,7 @@
-# External Skill Source
+# scenario-blender-texturing-shading Source
 
-- **Skill**：`scenario-blender-texturing-shading`
-- **整理來源**：外部美術／Blender 3D Skill（原位於 ~/.codex/skills）
-- **收整日期**：2026-12-09
-- **本地修改**：無（原樣收整以跨工具同步）
+- **Repository**: https://github.com/scenario-labs/skills
+- **Path**: `skills/dcc/blender/scenario-blender-texturing-shading`
+- **Branch**: `main`
+- **Imported**: 2026-12-09
+- **Local Modifications**: 2026-11-05 安裝前已適配本機自主操作規則

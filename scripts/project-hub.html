@@ -994,6 +994,7 @@
         </div>
         <div class="head-actions">
           <button id="openImportBtn" class="btn btn-primary" type="button">➕ 從 GitHub 匯入</button>
+          <button id="checkUpdatesBtn" class="btn" type="button">🔍 檢查更新</button>
           <button id="restoreExternalBtn" class="btn" type="button">↻ 還原外部清單</button>
           <a class="btn" href="https://skills.sh/" target="_blank" rel="noopener noreferrer">🌐 逛逛外部市集</a>
           <button id="openCreateBundleBtn" class="btn" type="button">＋ 新增 Bundle</button>
@@ -1060,6 +1061,7 @@
       </div>
 
       <div id="importStatusBox" class="callout" hidden></div>
+      <div id="importPluginBox" class="callout callout-warn" hidden></div>
 
       <div id="importResultsWrap" hidden style="display:flex; flex-direction:column; gap:10px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
@@ -1160,6 +1162,19 @@
     </div>
   </dialog>
 
+  <!-- ==================== DIALOG: 更新 Repo Skill 確認 ==================== -->
+  <dialog id="updateSkillDialog" closedby="any" aria-labelledby="updateSkillDlgTitle">
+    <div class="dlg-head">
+      <h1 id="updateSkillDlgTitle">⬆️ 從上游更新 Skill</h1>
+      <button class="btn btn-sm" type="button" data-close-dialog="updateSkillDialog" aria-label="關閉">✕</button>
+    </div>
+    <div class="dlg-body" id="updateSkillBody"></div>
+    <div class="dlg-foot">
+      <button class="btn" type="button" autofocus data-close-dialog="updateSkillDialog">取消</button>
+      <button id="confirmUpdateSkillBtn" class="btn btn-primary" type="button">⬆️ 確認拉取最新版</button>
+    </div>
+  </dialog>
+
   <!-- ==================== DIALOG: 預覽 SKILL.md ==================== -->
   <dialog id="previewDialog" closedby="any" aria-labelledby="previewDlgTitle">
     <div class="dlg-head">
@@ -1190,6 +1205,7 @@
       let skillSourceFilter = "all";
       let skillSearchQuery = "";
       let skillSortBy = "name";
+      let skillUpdatesMap = {}; // { [skillId]: { status, hasUpdate, upstreamCommit, upstreamDate, upstreamMessage, ... } }
 
       // Drag state
       let dragState = null; // { origin: 'library' | 'bundle', skillId: string, fromBundle?: string }
@@ -1201,6 +1217,7 @@
       let bundleDialogMode = "create"; // 'create' | 'edit'
       let promotingSkillId = null;
       let deletingSkillId = null;
+      let updatingSkillId = null;
 
       // Elements
       const tabBtnProjects = document.getElementById("tabBtnProjects");
@@ -1222,6 +1239,7 @@
       const goManageSkillsBtn = document.getElementById("goManageSkillsBtn");
 
       const openImportBtn = document.getElementById("openImportBtn");
+      const checkUpdatesBtn = document.getElementById("checkUpdatesBtn");
       const restoreExternalBtn = document.getElementById("restoreExternalBtn");
       const openCreateBundleBtn = document.getElementById("openCreateBundleBtn");
       const libCountInfoEl = document.getElementById("libCountInfo");
@@ -1243,6 +1261,7 @@
       const importUrlInput = document.getElementById("importUrlInput");
       const inspectUrlBtn = document.getElementById("inspectUrlBtn");
       const importStatusBox = document.getElementById("importStatusBox");
+      const importPluginBox = document.getElementById("importPluginBox");
       const importResultsWrap = document.getElementById("importResultsWrap");
       const importRepoMeta = document.getElementById("importRepoMeta");
       const importCandList = document.getElementById("importCandList");
@@ -1269,6 +1288,10 @@
       const deleteSkillDialog = document.getElementById("deleteSkillDialog");
       const deleteSkillBody = document.getElementById("deleteSkillBody");
       const confirmDeleteSkillBtn = document.getElementById("confirmDeleteSkillBtn");
+
+      const updateSkillDialog = document.getElementById("updateSkillDialog");
+      const updateSkillBody = document.getElementById("updateSkillBody");
+      const confirmUpdateSkillBtn = document.getElementById("confirmUpdateSkillBtn");
 
       const previewDialog = document.getElementById("previewDialog");
       const previewDlgTitle = document.getElementById("previewDlgTitle");
@@ -1683,6 +1706,15 @@
 
           const origBadge = s.origin === "custom" ? '<span class="badge badge-custom">🛠️ 自製</span>' : "";
           const scriptBadge = s.hasScripts ? '<span class="badge badge-warn" title="此 Skill 內含腳本檔案">⚡ 腳本</span>' : "";
+          const upd = skillUpdatesMap[s.id];
+          let updateBadge = "";
+          if (upd && upd.hasUpdate) {
+            const tip = `上游最新：${upd.upstreamDate || ""} (${upd.upstreamCommit || ""}) ${upd.upstreamMessage || ""}`.trim();
+            updateBadge = `<span class="badge badge-warn" title="${escapeHtml(tip)}">⬆️ 有新版</span>`;
+          } else if (upd && upd.status === "up_to_date") {
+            const tip = `已是最新 (${upd.upstreamCommit || ""} ${upd.upstreamDate || ""})`.trim();
+            updateBadge = `<span class="badge badge-linked" title="${escapeHtml(tip)}">✓ 最新</span>`;
+          }
           const bTags = (s.bundles && s.bundles.length)
             ? s.bundles.map((b) => `<span class="mini-tag">${escapeHtml(b)}</span>`).join("")
             : `<span class="mini-tag mini-tag-muted">尚未加入任何 Bundle</span>`;
@@ -1691,13 +1723,17 @@
             ? `<span class="lib-card-date" title="最後更新日期：${escapeHtml(s.updatedAt)}">🕒 ${escapeHtml(s.updatedAt)}</span>`
             : "";
 
+          const updateBtnHtml = s.hasUpstream
+            ? `<button class="btn btn-sm ${upd && upd.hasUpdate ? "btn-primary" : ""}" type="button" data-action="update" title="從上游 Git 儲存庫更新">${upd && upd.hasUpdate ? "⬆️ 更新新版" : "↻ 更新"}</button>`
+            : "";
+
           card.innerHTML = `
             <div class="lib-card-top">
               <div class="lib-card-name">
                 <span class="grip" aria-hidden="true">⋮⋮</span>
                 <span>${escapeHtml(s.id)}</span>
               </div>
-              <span class="skill-badges">${origBadge}${scriptBadge}${sourceBadgeHtml(s.source)}</span>
+              <span class="skill-badges">${updateBadge}${origBadge}${scriptBadge}${sourceBadgeHtml(s.source)}</span>
             </div>
             ${s.description ? `<div class="skill-item-desc" title="${escapeHtml(s.description)}">${escapeHtml(s.description)}</div>` : ""}
             <div class="lib-card-meta">
@@ -1707,6 +1743,7 @@
             <div class="lib-card-actions">
               <div style="display:flex; gap:5px; flex-wrap:wrap;">
                 <button class="btn btn-sm" type="button" data-action="preview">👁️ 預覽</button>
+                ${updateBtnHtml}
                 ${s.source === "external" ? '<button class="btn btn-sm" type="button" data-action="promote">⬆️ 收錄至 Repo</button>' : ""}
               </div>
               <button class="btn btn-sm btn-ghost" type="button" data-action="delete" title="刪除 Skill">🗑️ 刪除</button>
@@ -1726,6 +1763,8 @@
           });
 
           card.querySelector('[data-action="preview"]').addEventListener("click", () => openSkillPreview(s.id));
+          const updateBtn = card.querySelector('[data-action="update"]');
+          if (updateBtn) updateBtn.addEventListener("click", () => handleUpdateSkillClick(s, updateBtn));
           const promoteBtn = card.querySelector('[data-action="promote"]');
           if (promoteBtn) promoteBtn.addEventListener("click", () => openPromoteDialog(s));
           card.querySelector('[data-action="delete"]').addEventListener("click", () => openDeleteSkillDialog(s));
@@ -2009,6 +2048,7 @@
         currentInspectSession = null;
         importUrlInput.value = "";
         importStatusBox.hidden = true;
+        importPluginBox.hidden = true;
         importResultsWrap.hidden = true;
         importCandList.innerHTML = "";
         importOverwriteChk.checked = false;
@@ -2055,6 +2095,7 @@
         importStatusBox.hidden = false;
         importStatusBox.className = "callout";
         importStatusBox.textContent = "正在淺層下載並掃描所有 SKILL.md，請稍候...";
+        importPluginBox.hidden = true;
         importResultsWrap.hidden = true;
         confirmInstallBtn.disabled = true;
 
@@ -2062,6 +2103,19 @@
           const res = await api("/api/skills/inspect-url", "POST", { url });
           currentInspectSession = res;
           const list = res.skills || [];
+          if (res.pluginInfo && res.pluginInfo.isPlugin) {
+            const pi = res.pluginInfo;
+            const ver = pi.version ? ` v${pi.version}` : "";
+            const markerTxt = (pi.markers || []).join("、");
+            const cmdHtml = pi.claudeHint
+              ? `<div style="margin-top:6px;">Claude Code 原生安裝參考：<code>${escapeHtml(pi.claudeHint)}</code></div>`
+              : "";
+            importPluginBox.hidden = false;
+            importPluginBox.innerHTML = `
+              <strong>🔌 偵測到平台型 Plugin 套件：${escapeHtml(pi.name)}${escapeHtml(ver)}</strong>（含 <code>${escapeHtml(markerTxt)}</code>）<br />
+              獨立單支 Skill 可直接勾選匯入跨三家工具使用；若要完整使用內含的專屬 agents／hooks 與原生自動更新，建議改走對應工具的原生 Plugin 安裝。${cmdHtml}
+            `;
+          }
           if (!list.length) {
             importStatusBox.className = "callout callout-warn";
             importStatusBox.textContent = `在 ${res.repoUrl}（${res.branch}）中沒有找到任何含 SKILL.md 的目錄。`;
@@ -2153,6 +2207,97 @@
           importStatusBox.className = "callout callout-danger";
           importStatusBox.textContent = "安裝失敗：" + err.message;
           updateInstallButtonState();
+        }
+      });
+
+      // ==================== CHECK & UPDATE FROM UPSTREAM ====================
+      checkUpdatesBtn.addEventListener("click", async () => {
+        checkUpdatesBtn.disabled = true;
+        checkUpdatesBtn.textContent = "⏳ 檢查中...";
+        try {
+          const res = await api("/api/skills/check-updates", "POST", {});
+          skillUpdatesMap = res.results || {};
+          renderSkillLibrary();
+          const uCount = Number(res.updatesCount || 0);
+          const cCount = Number(res.checkedCount || 0);
+          if (cCount === 0) {
+            showToast("目前沒有記錄上游網址的外部 Skill 可供檢查。");
+          } else if (uCount > 0) {
+            showToast(`檢查完成（共 ${cCount} 支）：發現 ${uCount} 支 Skill 上游有新版！`);
+          } else {
+            showToast(`檢查完成（共 ${cCount} 支）：全部皆為最新版本。`);
+          }
+          checkUpdatesBtn.textContent = uCount > 0 ? `🔍 檢查更新（${uCount} 有新版）` : "🔍 檢查更新";
+        } catch (err) {
+          showToast("檢查更新失敗：" + err.message);
+          checkUpdatesBtn.textContent = "🔍 檢查更新";
+        } finally {
+          checkUpdatesBtn.disabled = false;
+        }
+      });
+
+      async function performUpstreamUpdate(skillId) {
+        const res = await api("/api/skills/update-from-upstream", "POST", { skillId });
+        const ur = res.updateResult || {};
+        skillUpdatesMap[skillId] = {
+          status: "up_to_date",
+          hasUpdate: false,
+          upstreamCommit: ur.commit || "",
+          upstreamDate: ur.date || "",
+        };
+        applyState(res);
+        const repoTip = ur.source !== "external" ? "（在 Git Repo 內，建議用 git diff 確認變更）" : "";
+        showToast(`✓ 已更新「${skillId}」至最新（${ur.commit || "latest"}）${repoTip}${formatSyncedSuffix(ur.syncedProjects)}`);
+      }
+
+      async function handleUpdateSkillClick(skill, btnEl) {
+        if (skill.source === "external") {
+          btnEl.disabled = true;
+          btnEl.textContent = "⏳ 更新中...";
+          try {
+            await performUpstreamUpdate(skill.id);
+          } catch (err) {
+            showToast("更新失敗：" + err.message);
+            renderSkillLibrary();
+          }
+          return;
+        }
+        // Repo 內的 Skill 顯示確認視窗，特別提醒 Local Modifications
+        updatingSkillId = skill.id;
+        const info = skill.sourceInfo || {};
+        const upd = skillUpdatesMap[skill.id];
+        const modNote = info.localModifications && !info.localModifications.startsWith("無")
+          ? `<div class="callout callout-warn"><strong>⚠️ 注意本機適配紀錄：</strong>${escapeHtml(info.localModifications)}<br />直接從上游覆蓋將會還原為上游原版，更新後請用 <code>git diff</code> 檢查並視需要保留本機調整。</div>`
+          : "";
+        const upDetail = upd && upd.upstreamCommit
+          ? `<div style="margin-top:4px;"><strong>上游最新提交：</strong><code>${escapeHtml(upd.upstreamCommit)}</code>（${escapeHtml(upd.upstreamDate || "")}）${upd.upstreamMessage ? " — " + escapeHtml(upd.upstreamMessage) : ""}</div>`
+          : "";
+        updateSkillBody.innerHTML = `
+          ${modNote}
+          <div>確定要從上游拉取最新版並覆蓋 <strong>${escapeHtml(skill.id)}</strong> 嗎？</div>
+          <div class="callout">
+            <div><strong>上游儲存庫：</strong><code>${escapeHtml(info.repoUrl || "")}</code>（路徑 <code>${escapeHtml(info.subpath || ".")}</code>）</div>
+            <div style="margin-top:4px; word-break:break-all;"><strong>本機位置：</strong><code>${escapeHtml(skill.path)}</code></div>
+            ${upDetail}
+          </div>
+          <span class="form-hint">更新會自動保留並更新 <code>SOURCE.md</code>，且同步重刷已掛載專案；變更不會自動 commit，方便你先用 <code>git diff</code> 檢視。</span>
+        `;
+        updateSkillDialog.showModal();
+      }
+
+      confirmUpdateSkillBtn.addEventListener("click", async () => {
+        if (!updatingSkillId) return;
+        const sid = updatingSkillId;
+        confirmUpdateSkillBtn.disabled = true;
+        confirmUpdateSkillBtn.textContent = "⏳ 更新中...";
+        try {
+          await performUpstreamUpdate(sid);
+          updateSkillDialog.close();
+        } catch (err) {
+          showToast("更新失敗：" + err.message);
+        } finally {
+          confirmUpdateSkillBtn.disabled = false;
+          confirmUpdateSkillBtn.textContent = "⬆️ 確認拉取最新版";
         }
       });
 
