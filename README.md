@@ -13,7 +13,7 @@
 - **外部 GitHub Skill 展開、更新與升格**：貼上任一 GitHub Repo URL（含子路徑）即可展開所有 `SKILL.md` 預覽並勾選安裝至本機外部快取區（`.local-skills/`，不進 Git）；支援子路徑精準比對上游新版一鍵更新，常用時一鍵升格收錄至 Repo 並自動產生 `SOURCE.md`。
 - **三家工具原生 Plugins 管理**：透過 `claude plugin`、`agy plugin`、`codex plugin` 官方 CLI（及 `~/.codex/config.toml` 原子更新）在同一頁集中管理各工具 Plugins，不改寫內部資料庫、零衝突。
 - **純 `CapaRepo` 獨立開箱 ＋ `KnowRepo` 無痛升級**：沒有私人知識庫也能獨立運作（本機清單自動存於 `.local-*.json`，絕不進 Public Git）；日後補建 `KnowRepo` 並設定 `.local.env` 時，既有本機設定會**自動合併繼承並備份**，不遺失任何資料。
-- **本機專案批次掃描與舊 Skills 一鍵整理**：剛 clone 下來可選開發總目錄自動掃描所有 Git 專案批次加入；內建「🧹 整理本機 Skills」盤點五大工具全域目錄與專案內舊副本，一鍵納管獨有 Skill、將重複副本安全移至垃圾桶（不永久刪除）並提示 Plugin 撞名。
+- **本機專案批次掃描與舊 Skills 一鍵整理**：剛 clone 下來可選開發總目錄自動掃描所有 Git 專案批次加入；內建「🧹 整理本機 Skills」盤點五大工具全域目錄與專案內舊副本，**自動保護專案 Git 版控 Skills（如 BMAD）**、區分獨立 Skill 與已由 Plugin 提供的舊副本，重複項一鍵安全移至垃圾桶（絕不永久刪除）。
 - **自動化規範檢查（CI）**：內建 `scripts/validate_repo.py` 與 GitHub Actions，防止誤推私密檔、本機絕對路徑、`node_modules` 或缺漏 `SOURCE.md`。
 
 ---
@@ -23,7 +23,7 @@
 雙擊根目錄的 **`開啟專案掛載管理.command`**（macOS）或 **`開啟專案掛載管理.bat`**（Windows）即可開啟本機管理面板（預設 `http://127.0.0.1:8766`，重複開啟會自動平滑重啟舊服務）：
 
 ### 1. 專案掛載（`🔗 專案掛載`）
-免打指令，除了單筆新增，也可點 **「🔎 掃描母資料夾加入專案」** 一次找出開發總目錄下的 Git 專案批次納管（首次空清單時畫面會顯示 3 步驟新手引導卡）。為各專案多選 **Skill Bundles**、撥動開關即完成 Link／Unlink；頂部偵測到未納管或重複的舊 Skills 時會出現整理提醒橫幅，右上角也可直接點擊 **「📚 公開知識庫」** 離線閱讀本機公開知識：
+免打指令，除了單筆新增，也可點 **「🔎 掃描母資料夾加入專案」** 一次找出開發總目錄下的 Git 專案批次納管（首次空清單時畫面會顯示 3 步驟新手引導卡）。左側為各專案多選 **Skill Bundles** 並撥動開關即完成 Link／Unlink；右側 **「🧩 可用 Skills」** 精簡側欄支援按 `/` 快搜 Skill 或 Bundle、一鍵展開／收合全部與點擊直開詳情視窗；頂部偵測到待整理舊 Skills 時會出現提醒橫幅，右上角可直接點 **「📚 公開知識庫」** 離線閱讀本機公開知識：
 
 ![CapaRepo 專案掛載管理面板](docs/screenshots/project-hub.png)
 
@@ -103,7 +103,7 @@ CapaRepo/
    * **Linux / 終端機**：`python3 scripts/project-hub.py`
 3. 依畫面 3 步驟完成收編與掛載：
    * **① 批次建立專案清單**：點 **「🔎 掃描母資料夾加入專案」** 選你的開發總目錄，自動找出全部 Git 專案（並標註內含多少本地 Skills），勾選一次加入。
-   * **② 盤點與整理舊 Skills**：點 **「🧹 整理本機 Skills」** 盤點五大工具全域與已加入專案內的舊副本——重複項一鍵安全移至垃圾桶、獨有項一鍵納管至 `.local-skills/`，並標示是否與啟用中 Plugin 撞名。
+   * **② 盤點與整理舊 Skills**：點 **「🧹 整理本機 Skills」** 盤點五大工具全域與已加入專案內的舊副本（自動保護專案 Git 已版控 Skills，並自動分離已由啟用中 Plugin 提供的舊副本）——重複項一鍵安全移至垃圾桶、獨立本機獨有項自主勾選納管至 `.local-skills/`。
    * **③ 勾選 Bundles 一鍵 Link**：在 **`🔗 專案掛載`** 為專案勾選 Bundles 並撥動開關至 **ON**；需要微調分組或管理三家工具 Plugins 時，切到 **`🧩 Skills 與 Bundles`** 或 **`🔌 Plugins 管理`** 即可。
    * *(本機清單預設存於未版控的 `.local-projects.json`、`.local-bundles.json`、`.local-external-skills.json`，絕不會混入 Public Git。)*
 
