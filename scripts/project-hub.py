@@ -1066,19 +1066,8 @@ class HubHandler(BaseHTTPRequestHandler):
             with_plugins = (qs.get("withPlugins") or ["0"])[0] == "1"
             plugin_skill_map: dict[str, list[str]] | None = None
             if with_plugins:
-                plugin_skill_map = {}
                 try:
-                    p_res = pm.list_plugins()
-                    for st in (p_res.get("tools") or {}).values():
-                        if not st.get("available"):
-                            continue
-                        tlabel = st.get("label") or st.get("tool")
-                        for pl in st.get("plugins") or []:
-                            if not pl.get("enabled"):
-                                continue
-                            pname = pl.get("name") or pl.get("id")
-                            for sk in pl.get("skills") or []:
-                                plugin_skill_map.setdefault(sk, []).append(f"{tlabel}: {pname}")
+                    plugin_skill_map = pm.build_enabled_plugin_skill_map(pm.list_plugins())
                 except Exception:
                     plugin_skill_map = {}
             self.send_json(200, local_audit.audit_local_skills(plugin_skill_map))

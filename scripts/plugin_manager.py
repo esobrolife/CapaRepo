@@ -53,21 +53,58 @@ def _run_cli(cmd: list[str], timeout: int = 30) -> tuple[int, str, str]:
     return proc.returncode, proc.stdout.strip(), proc.stderr.strip()
 
 
-def _scan_skills_under(plugin_path: str) -> list[str]:
+SKILL_SCAN_SKIP_DIRS = {".git", "node_modules", "__pycache__", "deprecated", ".out-of-scope"}
+
+
+def _scan_skills_under(plugin_path: str, max_depth: int = 3) -> list[str]:
+    """遞迴掃描 Plugin 下的 skills/ 目錄（最多 3 層，支援分類子資料夾如 skills/productivity/<skill>/SKILL.md）。"""
     if not plugin_path:
         return []
     p = Path(plugin_path)
     skills_dir = p / "skills"
     if not skills_dir.is_dir():
         return []
-    found = []
+    found: set[str] = set()
+
+    def walk(cur: Path, depth: int) -> None:
+        if depth > max_depth:
+            return
+        try:
+            children = sorted(cur.iterdir(), key=lambda x: x.name.lower())
+        except OSError:
+            return
+        for child in children:
+            if not child.is_dir():
+                continue
+            if child.name.startswith(".") or child.name in SKILL_SCAN_SKIP_DIRS:
+                continue
+            if (child / "SKILL.md").is_file():
+                found.add(child.name)
+                continue
+            walk(child, depth + 1)
+
+    walk(skills_dir, 1)
+    return sorted(found, key=str.lower)
+
+
+def _find_codex_cached_plugin_path(marketplace: str, name: str) -> str:
+    """從 ~/.codex/plugins/cache/<marketplace>/<name>/<ver> 找已安裝快取目錄（供降級掃描 skills）。"""
+    if not marketplace or not name:
+        return ""
+    codex_home = os.environ.get("CODEX_HOME")
+    base = Path(codex_home).expanduser() if codex_home else (Path.home() / ".codex")
+    plug_dir = base / "plugins" / "cache" / marketplace / name
+    if not plug_dir.is_dir():
+        return ""
+    if (plug_dir / "skills").is_dir():
+        return str(plug_dir)
     try:
-        for child in sorted(skills_dir.iterdir(), key=lambda x: x.name.lower()):
-            if child.is_dir() and (child / "SKILL.md").is_file():
-                found.append(child.name)
+        vers = sorted([c for c in plug_dir.iterdir() if c.is_dir() and not c.name.startswith(".")], key=lambda x: x.stat().st_mtime, reverse=True)
+        if vers:
+            return str(vers[0])
     except OSError:
         pass
-    return found
+    return ""
 
 
 def _short_date(iso_str: str) -> str:
@@ -312,6 +349,7 @@ def _fallback_codex_from_config() -> list[dict]:
         if not isinstance(meta, dict):
             continue
         name, mp = (pid.split("@", 1) + [""])[:2] if "@" in pid else (pid, "")
+        cached_path = _find_codex_cached_plugin_path(mp, name)
         items.append(
             {
                 "id": pid,
@@ -320,9 +358,9 @@ def _fallback_codex_from_config() -> list[dict]:
                 "version": "",
                 "scope": "user",
                 "enabled": bool(meta.get("enabled", True)),
-                "path": "",
+                "path": cached_path,
                 "updatedAt": "",
-                "skills": [],
+                "skills": _scan_skills_under(cached_path),
                 "mcpServers": [],
                 "builtin": mp in CODEX_BUILTIN_MARKETPLACES,
             }
@@ -350,6 +388,13 @@ def _list_codex() -> dict:
                 mp = str(item.get("marketplaceName") or "")
                 src_obj = item.get("source") if isinstance(item.get("source"), dict) else {}
                 src_path = str(src_obj.get("path") or "")
+                scanned_skills = _scan_skills_under(src_path)
+                if not scanned_skills:
+                    cached = _find_codex_cached_plugin_path(mp, str(item.get("name") or pid))
+                    if cached:
+                        scanned_skills = _scan_skills_under(cached)
+                        if not src_path:
+                            src_path = cached
                 plugins.append(
                     {
                         "id": pid,
@@ -360,7 +405,7 @@ def _list_codex() -> dict:
                         "enabled": bool(item.get("enabled", True)),
                         "path": src_path,
                         "updatedAt": "",
-                        "skills": _scan_skills_under(src_path),
+                        "skills": scanned_skills,
                         "mcpServers": [],
                         "builtin": mp in CODEX_BUILTIN_MARKETPLACES,
                     }
@@ -446,6 +491,34 @@ def list_plugins(tool: str | None = None, force: bool = False) -> dict:
 
     ordered = {k: results[k] for k in ALLOWED_TOOLS if k in results}
     return {"ok": True, "tools": ordered}
+
+
+def build_enabled_plugin_skill_map(plugins_payload: dict | None) -> dict[str, list[str]]:
+    """從 list_plugins() 結果彙整所有已啟用 Plugin 提供的 skill_id -> [tool: plugin] 對照表。"""
+    skill_map: dict[str, list[str]] = {}
+    tools = (plugins_payload or {}).get("tools") or {}
+    for st in tools.values():
+        if not isinstance(st, dict) or not st.get("available"):
+            continue
+        tlabel = st.get("label") or st.get("tool") or ""
+        for pl in st.get("plugins") or []:
+            if not pl.get("enabled"):
+                continue
+            pname = pl.get("name") or pl.get("id") or ""
+            label = f"{tlabel}: {pname}"
+            for sk in pl.get("skills") or []:
+                lst = skill_map.setdefault(str(sk), [])
+                if label not in lst:
+                    lst.append(label)
+    return skill_map
+
+
+def get_cached_enabled_plugin_skill_map() -> dict[str, list[str]]:
+    """非阻塞讀取目前記憶體快取中已啟用 Plugin 的 Skill 對照表（不觸發外部 CLI）。"""
+    if not _PLUGINS_CACHE:
+        return {}
+    tools = {k: cached for k, (_, cached) in _PLUGINS_CACHE.items()}
+    return build_enabled_plugin_skill_map({"tools": tools})
 
 
 def run_plugin_action(tool: str, action: str, target: str = "") -> dict:

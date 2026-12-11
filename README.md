@@ -28,10 +28,10 @@
 ![CapaRepo 專案掛載管理面板](docs/screenshots/project-hub.png)
 
 ### 2. 盤點與整理本機舊 Skills（`🧹 整理本機 Skills`）
-掃描五大工具全域目錄（`~/.codex/skills`、`~/.claude/skills`、`~/.gemini/skills`、`~/.gemini/config/skills`、`~/.agents/skills`）與已加入專案的本地 Skills 目錄（自動略過本系統已管理的 symlink），並依類別分頁整理：
+掃描五大工具全域目錄（`~/.codex/skills`、`~/.claude/skills`、`~/.gemini/skills`、`~/.gemini/config/skills`、`~/.agents/skills`）與已加入專案的本地 Skills 目錄（自動略過本系統已管理的 symlink，並**自動保護專案內 Git 已版控的團隊／框架 Skills**如 BMAD，絕不誤刪誤搬），依性質分頁整理：
 - **🔁 與總庫重複**：已被 `CapaRepo`／`KnowRepo`／`.local-skills` 納管的舊副本，可批次安全清理（symlink 只解除捷徑、實體資料夾一律移至系統垃圾桶／`~/.capa-trash` 備份區，絕不永久刪除）。
-- **📥 本機獨有**：尚未收編進總庫的既有本機 Skill，一鍵匯入 `.local-skills/` 後立即出現在總庫與 Bundles 看板（日後可再一鍵升格收錄至 Repo）。
-- **⚡ Plugin 撞名提醒**：交叉比對三家工具已啟用的 Plugins，標出同名 Skill 避免重複載入。
+- **📥 本機獨有**：僅列出純粹的獨立本機 Skills（區分「🌐 全域散落」與「📁 專案本地」，預設不自動全選），一鍵匯入 `.local-skills/` 後立即出現在總庫與 Bundles 看板。
+- **⚡ Plugin 相關**：遞迴比對三家工具已啟用的 Plugins——若本機散落副本已由 Plugin 提供，歸類為「交由 Plugin 管理（可安全清理舊副本，不混入獨立 Skill）」；若總庫內 Skill 與 Plugin 同名，提供快速跳轉至總庫詳情或 Plugins 管理頁擇一保留。
 
 ![盤點與整理本機舊 Skills](docs/screenshots/local-audit-dialog.png)
 
