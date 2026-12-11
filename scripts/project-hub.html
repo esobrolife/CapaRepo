@@ -203,6 +203,12 @@
       gap: 20px;
       align-items: start;
     }
+    .sb-workspace.library-expanded {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .sb-workspace.library-expanded .bundles-board-section {
+      display: none;
+    }
     .library-column {
       position: sticky;
       top: 70px;
@@ -215,26 +221,130 @@
       box-shadow: var(--shadow);
       overflow: hidden;
     }
+    .sb-workspace.library-expanded .library-column {
+      position: static;
+      max-height: none;
+      overflow: visible;
+    }
     .library-head {
-      padding: 14px 16px 10px;
+      padding: 12px 14px 10px;
       border-bottom: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
     }
     .library-title-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
     }
-    .library-title-row h2 { margin: 0; font-size: 0.98rem; }
+    .library-title-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .library-title-row h2 { margin: 0; font-size: 0.96rem; }
+    .lib-count-pill {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--surface-muted);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+    .lib-head-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .view-toggle {
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .view-toggle-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .view-toggle-btn:hover { color: var(--text); }
+    .view-toggle-btn.active {
+      background: var(--surface);
+      color: var(--accent-text);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+    .view-toggle-btn:focus-visible,
+    .lib-row-name:focus-visible,
+    .lib-card-name-btn:focus-visible,
+    .lib-group-summary:focus-visible,
+    .skill-detail-bundle-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .lib-filter-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pill-group-compact {
+      gap: 4px;
+    }
+    .pill-group-compact .pill {
+      padding: 3px 8px;
+      font-size: 0.73rem;
+    }
+    .lib-toggle-all-btn {
+      font-size: 0.73rem;
+      padding: 3px 8px;
+      white-space: nowrap;
+    }
+    .lib-toggle-all-btn[aria-expanded="true"] .expand,
+    .lib-toggle-all-btn[aria-expanded="false"] .collapse {
+      display: none;
+    }
     .library-list {
-      padding: 10px 12px 14px;
+      padding: 8px 10px 12px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
+      gap: 6px;
+    }
+    .library-list.is-detailed-list {
       gap: 8px;
+    }
+    .sb-workspace.library-expanded .library-list:not(.is-grouped) {
+      padding: 14px;
+      overflow-y: visible;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+      gap: 8px;
+      align-items: start;
+    }
+    .sb-workspace.library-expanded .library-list.is-detailed-list:not(.is-grouped) {
+      grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
+      gap: 12px;
+      align-items: stretch;
+    }
+    .sb-workspace.library-expanded .library-list.is-grouped {
+      padding: 14px;
+      overflow-y: visible;
+      gap: 10px;
     }
 
     @media (max-width: 1060px) {
@@ -505,11 +615,141 @@
       border-radius: 10px;
       padding: 10px 11px;
       cursor: grab;
-      transition: border-color 0.14s ease, transform 0.12s ease, opacity 0.12s ease;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease, opacity 0.12s ease;
     }
     .lib-card:hover { border-color: var(--accent); }
     .lib-card:active { cursor: grabbing; }
     .lib-card.dragging { opacity: 0.45; }
+
+    /* Compact Row Variant */
+    .lib-card.is-compact {
+      padding: 6px 9px;
+      border-radius: 9px;
+      cursor: grab;
+    }
+    .lib-card.is-compact:hover {
+      background: color-mix(in srgb, var(--accent-soft) 28%, var(--bg));
+    }
+    .lib-compact-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
+    }
+    .lib-compact-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+    .lib-row-name {
+      background: none;
+      border: none;
+      padding: 1px 0;
+      margin: 0;
+      font: inherit;
+      font-weight: 650;
+      font-size: 0.84rem;
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+      flex: 1;
+    }
+    .lib-row-name:hover { color: var(--accent-text); text-decoration: underline; }
+    .lib-compact-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .badge-compact {
+      font-size: 0.68rem;
+      padding: 1px 6px;
+    }
+
+    /* Grouped-by-Bundle Accordion (Native <details>) */
+    details.lib-bundle-group {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+    summary.lib-group-summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 7px 10px;
+      background: var(--surface-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      user-select: none;
+      transition: background 0.12s ease;
+    }
+    summary.lib-group-summary::-webkit-details-marker { display: none; }
+    summary.lib-group-summary:hover {
+      background: color-mix(in srgb, var(--accent-soft) 40%, var(--surface-muted));
+    }
+    .lib-group-label-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .lib-group-label-wrap::before {
+      content: "▾";
+      display: inline-block;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      rotate: -90deg;
+      flex-shrink: 0;
+    }
+    details.lib-bundle-group[open] > summary.lib-group-summary .lib-group-label-wrap::before {
+      rotate: 0deg;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .lib-group-label-wrap::before { transition: rotate 0.18s ease; }
+      details.lib-bundle-group::details-content {
+        interpolate-size: allow-keywords;
+        overflow: clip;
+        contain: layout;
+        transition: block-size 0.22s ease, content-visibility 0.22s ease;
+        transition-behavior: allow-discrete;
+      }
+      details.lib-bundle-group:not([open])::details-content {
+        block-size: 0;
+      }
+    }
+    .lib-group-items {
+      padding: 7px 8px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      border-top: 1px solid var(--border);
+    }
+    .sb-workspace.library-expanded .lib-group-items {
+      padding: 10px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+      gap: 8px;
+      align-items: start;
+    }
+    .sb-workspace.library-expanded .library-list.is-detailed-list .lib-group-items {
+      grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
+      gap: 10px;
+      align-items: stretch;
+    }
+
     .lib-card-top {
       display: flex;
       justify-content: space-between;
@@ -523,8 +763,22 @@
       align-items: center;
       gap: 5px;
       word-break: break-word;
+      min-width: 0;
     }
-    .grip { color: var(--text-muted); font-size: 0.85rem; user-select: none; }
+    .lib-card-name-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      margin: 0;
+      font: inherit;
+      font-weight: 700;
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      word-break: break-word;
+    }
+    .lib-card-name-btn:hover { color: var(--accent-text); text-decoration: underline; }
+    .grip { color: var(--text-muted); font-size: 0.85rem; user-select: none; flex-shrink: 0; }
     .lib-card-meta {
       margin-top: 6px;
       display: flex;
@@ -555,8 +809,8 @@
       background: var(--bg);
       color: var(--text);
       border-radius: 9px;
-      padding: 8px 8px;
-      font-size: 0.78rem;
+      padding: 7px 8px;
+      font-size: 0.77rem;
       font-weight: 600;
       cursor: pointer;
       flex-shrink: 0;
@@ -568,19 +822,97 @@
       background: var(--accent-soft);
       color: var(--accent-text);
       font-weight: 600;
+      max-width: 96px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .mini-tag-muted {
       background: var(--surface-muted);
       color: var(--text-muted);
     }
     .lib-card-actions {
-      margin-top: 8px;
+      margin-top: auto;
       padding-top: 7px;
       border-top: 1px dashed var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 6px;
+    }
+    .lib-card:not(.is-compact) .lib-card-actions {
+      margin-top: 8px;
+    }
+    .sb-workspace.library-expanded .lib-card:not(.is-compact) .lib-card-actions {
+      margin-top: auto;
+    }
+
+    /* Skill Detail Modal Header Panel */
+    .skill-detail-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .skill-detail-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .skill-detail-desc {
+      margin: 0;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    .skill-detail-section-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .skill-detail-bundles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .skill-detail-bundle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+    }
+    .skill-detail-bundle-btn:hover { border-color: var(--accent); }
+    .skill-detail-bundle-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-text);
+    }
+    .skill-detail-bundle-btn:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+    .skill-detail-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
     }
 
     /* Bundles Board */
@@ -1175,28 +1507,44 @@
         </div>
       </div>
 
-      <div class="sb-workspace">
+      <div id="sbWorkspace" class="sb-workspace">
         <!-- 左欄：Skill 總庫 -->
         <aside class="library-column" aria-label="Skill 總庫">
           <div class="library-head">
             <div class="library-title-row">
-              <h2>📦 Skill 總庫</h2>
-              <span id="libCountInfo" style="font-size:0.78rem; color:var(--text-muted);"></span>
+              <div class="library-title-left">
+                <h2>📦 Skill 總庫</h2>
+                <span id="libCountInfo" class="lib-count-pill"></span>
+              </div>
+              <div class="lib-head-controls">
+                <div class="view-toggle" role="group" aria-label="清單顯示模式">
+                  <button id="libViewCompactBtn" class="view-toggle-btn active" type="button" aria-pressed="true" title="精簡清單（一頁瀏覽更多 Skill）">☰ 精簡</button>
+                  <button id="libViewDetailedBtn" class="view-toggle-btn" type="button" aria-pressed="false" title="詳細卡片（顯示描述與快捷按鈕）">▤ 詳細</button>
+                </div>
+                <button id="toggleLibExpandBtn" class="btn btn-sm" type="button" aria-pressed="false" title="展開全寬多欄瀏覽總庫（按 Esc 返回雙欄）">⤢ 展開</button>
+              </div>
             </div>
             <div class="lib-search-row">
-              <input id="skillSearchInput" class="input" type="search" placeholder="搜尋 Skill 名稱、ID 或描述..." />
-              <select id="skillSortSelect" class="lib-sort-select" aria-label="排序方式">
+              <input id="skillSearchInput" class="input" type="search" placeholder="搜尋名稱、描述或 Bundle（/）" />
+              <select id="skillSortSelect" class="lib-sort-select" aria-label="排序或分組方式">
                 <option value="name">A–Z</option>
                 <option value="updated">最近更新</option>
+                <option value="bundle">依 Bundle 分組</option>
               </select>
             </div>
-            <div id="skillSourceFilters" class="pill-group"></div>
+            <div class="lib-filter-row">
+              <div id="skillSourceFilters" class="pill-group pill-group-compact"></div>
+              <button id="toggleAllGroupsBtn" class="btn btn-sm lib-toggle-all-btn" type="button" aria-expanded="false" hidden>
+                <span class="expand">展開全部</span>
+                <span class="collapse">全部收合</span>
+              </button>
+            </div>
           </div>
           <div id="skillLibraryList" class="library-list"></div>
         </aside>
 
         <!-- 右欄：Bundles 看板 -->
-        <section aria-label="Bundles 看板">
+        <section class="bundles-board-section" aria-label="Bundles 看板">
           <div class="bundles-board-head">
             <strong style="font-size:0.95rem;">🗂️ Bundles 分組看板（拖拉管理）</strong>
             <span id="bundlesMetaInfo" style="font-size:0.78rem; color:var(--text-muted);"></span>
@@ -1470,14 +1818,26 @@
     </div>
   </dialog>
 
-  <!-- ==================== DIALOG: 預覽 SKILL.md ==================== -->
-  <dialog id="previewDialog" closedby="any" aria-labelledby="previewDlgTitle">
+  <!-- ==================== DIALOG: Skill 詳情與操作（含 SKILL.md 預覽） ==================== -->
+  <dialog id="previewDialog" class="dlg-wide" closedby="any" aria-labelledby="previewDlgTitle">
     <div class="dlg-head">
       <h1 id="previewDlgTitle">SKILL.md 預覽</h1>
       <button class="btn btn-sm" type="button" data-close-dialog="previewDialog" aria-label="關閉">✕</button>
     </div>
     <div class="dlg-body">
-      <pre id="previewContent" class="preview-pre"></pre>
+      <div id="previewSkillPanel" class="skill-detail-panel" hidden>
+        <div id="previewSkillMeta" class="skill-detail-meta"></div>
+        <p id="previewSkillDesc" class="skill-detail-desc" hidden></p>
+        <div>
+          <div class="skill-detail-section-label">所屬 Bundles（點擊即時加入／移出，同步更新已掛載專案）</div>
+          <div id="previewSkillBundles" class="skill-detail-bundles"></div>
+        </div>
+        <div id="previewSkillActions" class="skill-detail-actions"></div>
+      </div>
+      <div>
+        <div id="previewMdLabel" class="skill-detail-section-label" hidden>📄 SKILL.md 內容</div>
+        <pre id="previewContent" class="preview-pre"></pre>
+      </div>
     </div>
     <div class="dlg-foot">
       <button class="btn btn-primary" type="button" autofocus data-close-dialog="previewDialog">關閉</button>
@@ -1488,6 +1848,8 @@
     (function () {
       const THEME_KEY = "capa-project-hub-theme";
       const TAB_KEY = "capa-project-hub-tab";
+      const LIB_VIEW_KEY = "capa-skill-lib-view";
+      const LIB_SORT_KEY = "capa-skill-lib-sort";
 
       // State
       let projects = [];
@@ -1499,7 +1861,13 @@
       let statusFilter = "all";
       let skillSourceFilter = "all";
       let skillSearchQuery = "";
-      let skillSortBy = "name";
+      const savedLibSort = localStorage.getItem(LIB_SORT_KEY);
+      let skillSortBy = ["name", "updated", "bundle"].includes(savedLibSort) ? savedLibSort : "name";
+      let skillViewMode = localStorage.getItem(LIB_VIEW_KEY) === "detailed" ? "detailed" : "compact";
+      let libraryExpanded = false;
+      let openBundleGroups = null; // Set<string> initialized lazily on first grouped render
+      let isRenderingGroups = false;
+      let currentPreviewSkillId = null;
       let skillUpdatesMap = {}; // { [skillId]: { status, hasUpdate, upstreamCommit, upstreamDate, upstreamMessage, ... } }
       let pluginsByTool = null; // { claude, agy, codex }
       let pluginsLoading = false;
@@ -1597,7 +1965,12 @@
       const checkUpdatesBtn = document.getElementById("checkUpdatesBtn");
       const restoreExternalBtn = document.getElementById("restoreExternalBtn");
       const openCreateBundleBtn = document.getElementById("openCreateBundleBtn");
+      const sbWorkspaceEl = document.getElementById("sbWorkspace");
       const libCountInfoEl = document.getElementById("libCountInfo");
+      const libViewCompactBtn = document.getElementById("libViewCompactBtn");
+      const libViewDetailedBtn = document.getElementById("libViewDetailedBtn");
+      const toggleLibExpandBtn = document.getElementById("toggleLibExpandBtn");
+      const toggleAllGroupsBtn = document.getElementById("toggleAllGroupsBtn");
       const skillSearchInput = document.getElementById("skillSearchInput");
       const skillSortSelect = document.getElementById("skillSortSelect");
       const skillSourceFiltersEl = document.getElementById("skillSourceFilters");
@@ -1650,7 +2023,17 @@
 
       const previewDialog = document.getElementById("previewDialog");
       const previewDlgTitle = document.getElementById("previewDlgTitle");
+      const previewSkillPanel = document.getElementById("previewSkillPanel");
+      const previewSkillMeta = document.getElementById("previewSkillMeta");
+      const previewSkillDesc = document.getElementById("previewSkillDesc");
+      const previewSkillBundles = document.getElementById("previewSkillBundles");
+      const previewSkillActions = document.getElementById("previewSkillActions");
+      const previewMdLabel = document.getElementById("previewMdLabel");
       const previewContent = document.getElementById("previewContent");
+
+      previewDialog.addEventListener("close", () => {
+        currentPreviewSkillId = null;
+      });
 
       // Light-dismiss fallback for browsers without native <dialog closedby> (Safari)
       if (!("closedBy" in HTMLDialogElement.prototype)) {
@@ -1766,10 +2149,11 @@
         return cfg.label && cfg.label !== bid ? `${bid}（${cfg.label}）` : bid;
       }
 
-      function sourceBadgeHtml(source) {
-        if (source === "public") return '<span class="badge badge-public">🌐 公開</span>';
-        if (source === "private") return '<span class="badge badge-private">🔒 私人</span>';
-        return '<span class="badge badge-extcache">📦 外部快取</span>';
+      function sourceBadgeHtml(source, compact = false) {
+        const cls = compact ? " badge-compact" : "";
+        if (source === "public") return `<span class="badge badge-public${cls}">🌐 公開</span>`;
+        if (source === "private") return `<span class="badge badge-private${cls}">🔒 私人</span>`;
+        return `<span class="badge badge-extcache${cls}">${compact ? "📦 外部" : "📦 外部快取"}</span>`;
       }
 
       function updateRestoreButton() {
@@ -1803,6 +2187,14 @@
         }
         renderProjectsTab();
         renderSkillsTab();
+        if (previewDialog.open && currentPreviewSkillId) {
+          const exists = skills.some((s) => s.id === currentPreviewSkillId);
+          if (exists) {
+            renderPreviewSkillPanel(currentPreviewSkillId);
+          } else {
+            previewDialog.close();
+          }
+        }
       }
 
       function updateOnboardingAndAuditUi() {
@@ -2019,13 +2411,39 @@
       }
 
       // ==================== TAB 2 RENDER (Skills & Bundles) ====================
+      function updateLibraryControlsUi() {
+        const isCompact = skillViewMode === "compact";
+        libViewCompactBtn.classList.toggle("active", isCompact);
+        libViewCompactBtn.setAttribute("aria-pressed", String(isCompact));
+        libViewDetailedBtn.classList.toggle("active", !isCompact);
+        libViewDetailedBtn.setAttribute("aria-pressed", String(!isCompact));
+
+        sbWorkspaceEl.classList.toggle("library-expanded", libraryExpanded);
+        toggleLibExpandBtn.setAttribute("aria-pressed", String(libraryExpanded));
+        toggleLibExpandBtn.classList.toggle("btn-primary", libraryExpanded);
+        toggleLibExpandBtn.textContent = libraryExpanded ? "⤡ 雙欄" : "⤢ 展開";
+        toggleLibExpandBtn.title = libraryExpanded
+          ? "返回雙欄模式（左側總庫＋右側 Bundles 拖拉，或按 Esc）"
+          : "展開全寬多欄瀏覽總庫（按 Esc 返回雙欄）";
+
+        skillSortSelect.value = skillSortBy;
+      }
+
       function renderSkillsTab() {
+        updateLibraryControlsUi();
         renderSkillSourceFilters();
         renderSkillLibrary();
         renderBundlesBoard();
       }
 
       function renderSkillSourceFilters() {
+        const updatesCount = skills.filter((s) => skillUpdatesMap[s.id] && skillUpdatesMap[s.id].hasUpdate).length;
+        if (Object.keys(skillUpdatesMap).length > 0 && !checkUpdatesBtn.disabled) {
+          checkUpdatesBtn.textContent = updatesCount > 0 ? `🔍 檢查更新（${updatesCount} 有新版）` : "🔍 檢查更新";
+        }
+        if (skillSourceFilter === "updates" && updatesCount === 0) {
+          skillSourceFilter = "all";
+        }
         const counts = {
           all: skills.length,
           public: skills.filter((s) => s.source === "public").length,
@@ -2034,12 +2452,15 @@
           unassigned: skills.filter((s) => !(s.bundles && s.bundles.length)).length,
         };
         const defs = [
-          { key: "all", label: `全部 (${counts.all})` },
-          { key: "public", label: `🌐 公開 (${counts.public})` },
-          { key: "private", label: `🔒 私人 (${counts.private})` },
-          { key: "external", label: `📦 外部 (${counts.external})` },
-          { key: "unassigned", label: `未分組 (${counts.unassigned})` },
+          { key: "all", label: `全部 ${counts.all}` },
+          { key: "public", label: `🌐 公開 ${counts.public}` },
+          { key: "private", label: `🔒 私人 ${counts.private}` },
+          { key: "external", label: `📦 外部 ${counts.external}` },
+          { key: "unassigned", label: `未分組 ${counts.unassigned}` },
         ];
+        if (updatesCount > 0) {
+          defs.push({ key: "updates", label: `⬆️ 有新版 ${updatesCount}` });
+        }
         skillSourceFiltersEl.innerHTML = "";
         defs.forEach((d) => {
           const btn = document.createElement("button");
@@ -2055,45 +2476,75 @@
         });
       }
 
-      function renderSkillLibrary() {
-        const q = skillSearchQuery.trim().toLowerCase();
-        const filtered = skills.filter((s) => {
-          if (skillSourceFilter === "public" && s.source !== "public") return false;
-          if (skillSourceFilter === "private" && s.source !== "private") return false;
-          if (skillSourceFilter === "external" && s.source !== "external") return false;
-          if (skillSourceFilter === "unassigned" && s.bundles && s.bundles.length > 0) return false;
-          if (q) {
-            const hay = `${s.id} ${s.name} ${s.description}`.toLowerCase();
-            if (!hay.includes(q)) return false;
-          }
-          return true;
-        });
-
-        filtered.sort((a, b) => {
-          if (skillSortBy === "updated") {
-            const diff = (b.updatedTs || 0) - (a.updatedTs || 0);
-            if (diff !== 0) return diff;
-          }
-          return a.id.localeCompare(b.id);
-        });
-
-        libCountInfoEl.textContent = `顯示 ${filtered.length} / ${skills.length}`;
-        skillLibraryListEl.innerHTML = "";
-
-        if (!filtered.length) {
-          skillLibraryListEl.innerHTML = `<div class="empty-state" style="padding:24px 12px;">沒有符合條件的 Skill</div>`;
+      function syncToggleAllGroupsBtn() {
+        const groupEls = Array.from(skillLibraryListEl.querySelectorAll("details.lib-bundle-group"));
+        if (!groupEls.length) {
+          toggleAllGroupsBtn.hidden = true;
           return;
         }
+        toggleAllGroupsBtn.hidden = false;
+        const allOpen = groupEls.every((el) => el.open);
+        toggleAllGroupsBtn.setAttribute("aria-expanded", String(allOpen));
+      }
 
-        filtered.forEach((s) => {
-          const card = document.createElement("div");
-          card.className = "lib-card";
-          card.draggable = true;
-          card.dataset.skillId = s.id;
+      function createSkillLibraryItem(s, opts = {}) {
+        const { hideBundleId = null } = opts;
+        const isCompact = skillViewMode === "compact";
+        const card = document.createElement("div");
+        card.className = isCompact ? "lib-card is-compact" : "lib-card";
+        card.draggable = true;
+        card.dataset.skillId = s.id;
 
+        const upd = skillUpdatesMap[s.id];
+
+        if (isCompact) {
+          const bList = s.bundles || [];
+          let bHtml = "";
+          if (hideBundleId) {
+            const others = bList.filter((b) => b !== hideBundleId);
+            if (others.length) {
+              bHtml = `<span class="mini-tag" title="也屬於：${escapeHtml(others.join(", "))}">+${others.length}</span>`;
+            }
+          } else if (bList.length === 1) {
+            bHtml = `<span class="mini-tag" title="所屬 Bundle：${escapeHtml(bList[0])}">${escapeHtml(bList[0])}</span>`;
+          } else if (bList.length > 1) {
+            bHtml = `<span class="mini-tag" title="所屬 Bundles：${escapeHtml(bList.join(", "))}">${escapeHtml(bList[0])} +${bList.length - 1}</span>`;
+          } else {
+            bHtml = `<span class="mini-tag mini-tag-muted">未分組</span>`;
+          }
+
+          const updFlag = upd && upd.hasUpdate
+            ? `<span class="badge badge-warn badge-compact" title="上游有新版：${escapeHtml((upd.upstreamDate || "") + " " + (upd.upstreamCommit || ""))}">⬆️</span>`
+            : "";
+          const customFlag = s.origin === "custom"
+            ? `<span class="badge badge-custom badge-compact" title="自製 Skill">🛠️</span>`
+            : "";
+
+          const tipParts = [s.id];
+          if (s.description) tipParts.push(s.description);
+          if (s.updatedAt) tipParts.push(`最後更新：${s.updatedAt}`);
+          tipParts.push("點擊查看詳情與操作・拖曳加入 Bundle");
+          card.title = tipParts.join("\n");
+
+          card.innerHTML = `
+            <div class="lib-compact-row">
+              <div class="lib-compact-left">
+                <span class="grip" aria-hidden="true">⋮⋮</span>
+                <button class="lib-row-name" type="button" data-action="preview">${escapeHtml(s.id)}</button>
+              </div>
+              <div class="lib-compact-meta">
+                ${updFlag}${customFlag}${bHtml}${sourceBadgeHtml(s.source, true)}
+              </div>
+            </div>
+          `;
+
+          card.addEventListener("click", (e) => {
+            if (e.target.closest("button") && !e.target.closest('[data-action="preview"]')) return;
+            openSkillPreview(s.id);
+          });
+        } else {
           const origBadge = s.origin === "custom" ? '<span class="badge badge-custom">🛠️ 自製</span>' : "";
           const scriptBadge = s.hasScripts ? '<span class="badge badge-warn" title="此 Skill 內含腳本檔案">⚡ 腳本</span>' : "";
-          const upd = skillUpdatesMap[s.id];
           let updateBadge = "";
           if (upd && upd.hasUpdate) {
             const tip = `上游最新：${upd.upstreamDate || ""} (${upd.upstreamCommit || ""}) ${upd.upstreamMessage || ""}`.trim();
@@ -2118,7 +2569,7 @@
             <div class="lib-card-top">
               <div class="lib-card-name">
                 <span class="grip" aria-hidden="true">⋮⋮</span>
-                <span>${escapeHtml(s.id)}</span>
+                <button class="lib-card-name-btn" type="button" data-action="preview" title="點擊查看詳情與 SKILL.md">${escapeHtml(s.id)}</button>
               </div>
               <span class="skill-badges">${updateBadge}${origBadge}${scriptBadge}${sourceBadgeHtml(s.source)}</span>
             </div>
@@ -2129,7 +2580,7 @@
             </div>
             <div class="lib-card-actions">
               <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                <button class="btn btn-sm" type="button" data-action="preview">👁️ 預覽</button>
+                <button class="btn btn-sm" type="button" data-action="preview">👁️ 詳情</button>
                 ${updateBtnHtml}
                 ${s.source === "external" ? '<button class="btn btn-sm" type="button" data-action="promote">⬆️ 收錄至 Repo</button>' : ""}
               </div>
@@ -2137,27 +2588,158 @@
             </div>
           `;
 
-          card.addEventListener("dragstart", (e) => {
-            dragState = { origin: "library", skillId: s.id };
-            card.classList.add("dragging");
-            e.dataTransfer.effectAllowed = "copy";
-            e.dataTransfer.setData("text/plain", s.id);
-            showDragCue(`➕ 拖曳至右側任一 Bundle 即可加入「${s.id}」`, false);
+          card.querySelectorAll('[data-action="preview"]').forEach((el) => {
+            el.addEventListener("click", () => openSkillPreview(s.id));
           });
-          card.addEventListener("dragend", () => {
-            card.classList.remove("dragging");
-            clearDragUi();
-          });
-
-          card.querySelector('[data-action="preview"]').addEventListener("click", () => openSkillPreview(s.id));
           const updateBtn = card.querySelector('[data-action="update"]');
           if (updateBtn) updateBtn.addEventListener("click", () => handleUpdateSkillClick(s, updateBtn));
           const promoteBtn = card.querySelector('[data-action="promote"]');
           if (promoteBtn) promoteBtn.addEventListener("click", () => openPromoteDialog(s));
           card.querySelector('[data-action="delete"]').addEventListener("click", () => openDeleteSkillDialog(s));
+        }
 
-          skillLibraryListEl.appendChild(card);
+        card.addEventListener("dragstart", (e) => {
+          dragState = { origin: "library", skillId: s.id };
+          card.classList.add("dragging");
+          e.dataTransfer.effectAllowed = "copy";
+          e.dataTransfer.setData("text/plain", s.id);
+          if (libraryExpanded) {
+            showDragCue(`💡 提示：點擊「⤡ 雙欄」可拖曳加入 Bundle，或直接點 Skill 開啟詳情勾選 Bundles`, false);
+          } else {
+            showDragCue(`➕ 拖曳至右側任一 Bundle 即可加入「${s.id}」`, false);
+          }
         });
+        card.addEventListener("dragend", () => {
+          card.classList.remove("dragging");
+          clearDragUi();
+        });
+
+        return card;
+      }
+
+      function renderSkillLibrary() {
+        const q = skillSearchQuery.trim().toLowerCase();
+        const filtered = skills.filter((s) => {
+          if (skillSourceFilter === "public" && s.source !== "public") return false;
+          if (skillSourceFilter === "private" && s.source !== "private") return false;
+          if (skillSourceFilter === "external" && s.source !== "external") return false;
+          if (skillSourceFilter === "unassigned" && s.bundles && s.bundles.length > 0) return false;
+          if (skillSourceFilter === "updates" && !(skillUpdatesMap[s.id] && skillUpdatesMap[s.id].hasUpdate)) return false;
+          if (q) {
+            const bTerms = (s.bundles || []).map((bid) => {
+              const cfg = bundlesDetail[bid];
+              return cfg && cfg.label ? `${bid} ${cfg.label}` : bid;
+            }).join(" ");
+            const hay = `${s.id} ${s.name} ${s.description} ${s.source} ${bTerms}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        filtered.sort((a, b) => {
+          if (skillSortBy === "updated") {
+            const diff = (b.updatedTs || 0) - (a.updatedTs || 0);
+            if (diff !== 0) return diff;
+          }
+          return a.id.localeCompare(b.id);
+        });
+
+        const isGrouped = skillSortBy === "bundle";
+        skillLibraryListEl.classList.toggle("is-grouped", isGrouped);
+        skillLibraryListEl.classList.toggle("is-detailed-list", skillViewMode === "detailed");
+
+        libCountInfoEl.textContent = `${filtered.length}/${skills.length}`;
+        skillLibraryListEl.innerHTML = "";
+
+        if (!filtered.length) {
+          toggleAllGroupsBtn.hidden = true;
+          skillLibraryListEl.innerHTML = `<div class="empty-state" style="padding:24px 12px; grid-column:1/-1;">沒有符合條件的 Skill</div>`;
+          return;
+        }
+
+        if (!isGrouped) {
+          toggleAllGroupsBtn.hidden = true;
+          filtered.forEach((s) => {
+            skillLibraryListEl.appendChild(createSkillLibraryItem(s));
+          });
+          return;
+        }
+
+        // Grouped by Bundle (Native <details> accordion, unassigned first)
+        const groups = [];
+        const unassigned = filtered.filter((s) => !(s.bundles && s.bundles.length));
+        if (unassigned.length) {
+          groups.push({
+            key: "__unassigned__",
+            label: "未分組",
+            badgeCode: "",
+            items: unassigned,
+            hideBundleId: null,
+          });
+        }
+        bundles.forEach((bid) => {
+          const items = filtered.filter((s) => (s.bundles || []).includes(bid));
+          if (!items.length) return;
+          const cfg = bundlesDetail[bid] || { label: bid };
+          groups.push({
+            key: bid,
+            label: cfg.label || bid,
+            badgeCode: bid,
+            items,
+            hideBundleId: bid,
+          });
+        });
+
+        if (openBundleGroups === null) {
+          openBundleGroups = new Set();
+          if (groups.length) {
+            openBundleGroups.add(groups[0].key);
+          }
+        }
+        const forceOpenAll = Boolean(q) || skillSourceFilter === "updates";
+
+        isRenderingGroups = true;
+        groups.forEach((g) => {
+          const det = document.createElement("details");
+          det.className = "lib-bundle-group";
+          det.dataset.groupKey = g.key;
+          det.open = forceOpenAll || openBundleGroups.has(g.key);
+
+          const sum = document.createElement("summary");
+          sum.className = "lib-group-summary";
+          const codeHtml = g.badgeCode ? `<code>${escapeHtml(g.badgeCode)}</code>` : "";
+          sum.innerHTML = `
+            <span class="lib-group-label-wrap">
+              <span>${escapeHtml(g.label)}</span>
+              ${codeHtml}
+            </span>
+            <span class="lib-count-pill">${g.items.length}</span>
+          `;
+
+          const body = document.createElement("div");
+          body.className = "lib-group-items";
+          g.items.forEach((s) => {
+            body.appendChild(createSkillLibraryItem(s, { hideBundleId: g.hideBundleId }));
+          });
+
+          det.appendChild(sum);
+          det.appendChild(body);
+          det.addEventListener("toggle", () => {
+            if (isRenderingGroups) return;
+            if (!forceOpenAll) {
+              if (det.open) openBundleGroups.add(g.key);
+              else openBundleGroups.delete(g.key);
+            }
+            syncToggleAllGroupsBtn();
+          });
+
+          skillLibraryListEl.appendChild(det);
+        });
+        queueMicrotask(() => {
+          isRenderingGroups = false;
+          syncToggleAllGroupsBtn();
+        });
+        syncToggleAllGroupsBtn();
       }
 
       function renderBundlesBoard() {
@@ -2374,22 +2956,153 @@
         }
       }
 
-      // ==================== PREVIEW SKILL.MD ====================
+      // ==================== SKILL DETAIL & PREVIEW SKILL.MD ====================
+      async function loadSkillPreviewMarkdown(skillId) {
+        previewContent.textContent = "載入中...";
+        try {
+          const res = await api(`/api/skills/readme?id=${encodeURIComponent(skillId)}`);
+          if (currentPreviewSkillId === skillId || !previewDialog.open) {
+            previewContent.textContent = res.content || "（空檔案）";
+          }
+        } catch (err) {
+          previewContent.textContent = "載入失敗：" + err.message;
+        }
+      }
+
+      function renderPreviewSkillPanel(skillId) {
+        const s = skills.find((item) => item.id === skillId);
+        if (!s) {
+          previewSkillPanel.hidden = true;
+          previewMdLabel.hidden = true;
+          return;
+        }
+        previewSkillPanel.hidden = false;
+        previewMdLabel.hidden = false;
+
+        const origBadge = s.origin === "custom" ? '<span class="badge badge-custom">🛠️ 自製</span>' : "";
+        const scriptBadge = s.hasScripts ? '<span class="badge badge-warn">⚡ 內含腳本</span>' : "";
+        const upd = skillUpdatesMap[s.id];
+        let updateBadge = "";
+        if (upd && upd.hasUpdate) {
+          updateBadge = `<span class="badge badge-warn">⬆️ 上游有新版${upd.upstreamDate ? ` (${escapeHtml(upd.upstreamDate)})` : ""}</span>`;
+        } else if (upd && upd.status === "up_to_date") {
+          updateBadge = `<span class="badge badge-linked">✓ 已是最新</span>`;
+        }
+        const dateHtml = s.updatedAt ? `<span class="lib-card-date">🕒 ${escapeHtml(s.updatedAt)}</span>` : "";
+        const repoUrl = s.sourceInfo && s.sourceInfo.repoUrl ? s.sourceInfo.repoUrl : "";
+        const safeRepoHref = /^https?:\/\//i.test(repoUrl) ? repoUrl : "";
+        const upstreamLinkHtml = safeRepoHref
+          ? `<a class="btn btn-sm" href="${escapeHtml(safeRepoHref)}" target="_blank" rel="noopener noreferrer" title="開啟上游 GitHub 頁面">↗️ 上游來源</a>`
+          : "";
+
+        previewSkillMeta.innerHTML = `
+          <span class="skill-badges">${sourceBadgeHtml(s.source)}${origBadge}${scriptBadge}${updateBadge}</span>
+          <span style="display:inline-flex; align-items:center; gap:8px;">${dateHtml}${upstreamLinkHtml}</span>
+        `;
+
+        if (s.description) {
+          previewSkillDesc.hidden = false;
+          previewSkillDesc.textContent = s.description;
+        } else {
+          previewSkillDesc.hidden = true;
+        }
+
+        // Interactive Bundle Toggle Chips
+        const activeBundles = new Set(s.bundles || []);
+        previewSkillBundles.innerHTML = "";
+        bundles.forEach((bid) => {
+          const cfg = bundlesDetail[bid] || { label: bid };
+          const isMember = activeBundles.has(bid);
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "skill-detail-bundle-btn" + (isMember ? " active" : "");
+          chip.setAttribute("aria-pressed", String(isMember));
+          chip.innerHTML = `<span>${isMember ? "✓" : "＋"}</span><span>${escapeHtml(cfg.label || bid)}</span><code>${escapeHtml(bid)}</code>`;
+          chip.addEventListener("click", async () => {
+            chip.disabled = true;
+            try {
+              if (isMember) {
+                await removeSkillFromBundle(bid, s.id);
+              } else {
+                await addSkillToBundle(bid, s.id);
+              }
+            } finally {
+              chip.disabled = false;
+            }
+          });
+          previewSkillBundles.appendChild(chip);
+        });
+
+        // Quick Actions Bar
+        previewSkillActions.innerHTML = "";
+        const leftActions = document.createElement("div");
+        leftActions.style.cssText = "display:flex; gap:6px; flex-wrap:wrap; align-items:center;";
+
+        if (s.hasUpstream) {
+          const updBtn = document.createElement("button");
+          updBtn.type = "button";
+          updBtn.className = "btn btn-sm" + (upd && upd.hasUpdate ? " btn-primary" : "");
+          updBtn.textContent = upd && upd.hasUpdate ? "⬆️ 更新至上游新版" : "↻ 從上游更新";
+          updBtn.addEventListener("click", async () => {
+            if (s.source === "external") {
+              updBtn.disabled = true;
+              updBtn.textContent = "⏳ 更新中...";
+              try {
+                await performUpstreamUpdate(s.id);
+                await loadSkillPreviewMarkdown(s.id);
+              } catch (err) {
+                showToast("更新失敗：" + err.message);
+                renderPreviewSkillPanel(s.id);
+              }
+            } else {
+              previewDialog.close();
+              handleUpdateSkillClick(s, updBtn);
+            }
+          });
+          leftActions.appendChild(updBtn);
+        }
+
+        if (s.source === "external") {
+          const promoteBtn = document.createElement("button");
+          promoteBtn.type = "button";
+          promoteBtn.className = "btn btn-sm";
+          promoteBtn.textContent = "⬆️ 收錄至 Repo";
+          promoteBtn.addEventListener("click", () => {
+            previewDialog.close();
+            openPromoteDialog(s);
+          });
+          leftActions.appendChild(promoteBtn);
+        }
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn btn-sm btn-ghost";
+        delBtn.style.color = "var(--danger)";
+        delBtn.textContent = "🗑️ 刪除 Skill";
+        delBtn.addEventListener("click", () => {
+          previewDialog.close();
+          openDeleteSkillDialog(s);
+        });
+
+        previewSkillActions.appendChild(leftActions);
+        previewSkillActions.appendChild(delBtn);
+      }
+
       async function openSkillPreview(skillId, inlineText = null) {
-        previewDlgTitle.textContent = `📄 ${skillId} / SKILL.md`;
         if (inlineText !== null) {
+          currentPreviewSkillId = null;
+          previewDlgTitle.textContent = `📄 ${skillId} / SKILL.md`;
+          previewSkillPanel.hidden = true;
+          previewMdLabel.hidden = true;
           previewContent.textContent = inlineText;
           previewDialog.showModal();
           return;
         }
-        previewContent.textContent = "載入中...";
+        currentPreviewSkillId = skillId;
+        previewDlgTitle.textContent = `🧩 ${skillId}`;
+        renderPreviewSkillPanel(skillId);
         previewDialog.showModal();
-        try {
-          const res = await api(`/api/skills/readme?id=${encodeURIComponent(skillId)}`);
-          previewContent.textContent = res.content || "（空檔案）";
-        } catch (err) {
-          previewContent.textContent = "載入失敗：" + err.message;
-        }
+        await loadSkillPreviewMarkdown(skillId);
       }
 
       // ==================== CREATE / EDIT BUNDLE ====================
@@ -2604,7 +3317,11 @@
         try {
           const res = await api("/api/skills/check-updates", "POST", {});
           skillUpdatesMap = res.results || {};
+          renderSkillSourceFilters();
           renderSkillLibrary();
+          if (previewDialog.open && currentPreviewSkillId) {
+            renderPreviewSkillPanel(currentPreviewSkillId);
+          }
           const uCount = Number(res.updatesCount || 0);
           const cCount = Number(res.checkedCount || 0);
           if (cCount === 0) {
@@ -3511,7 +4228,78 @@
       });
       skillSortSelect.addEventListener("change", () => {
         skillSortBy = skillSortSelect.value;
+        localStorage.setItem(LIB_SORT_KEY, skillSortBy);
         renderSkillLibrary();
+      });
+      libViewCompactBtn.addEventListener("click", () => {
+        if (skillViewMode === "compact") return;
+        skillViewMode = "compact";
+        localStorage.setItem(LIB_VIEW_KEY, skillViewMode);
+        updateLibraryControlsUi();
+        renderSkillLibrary();
+      });
+      libViewDetailedBtn.addEventListener("click", () => {
+        if (skillViewMode === "detailed") return;
+        skillViewMode = "detailed";
+        localStorage.setItem(LIB_VIEW_KEY, skillViewMode);
+        updateLibraryControlsUi();
+        renderSkillLibrary();
+      });
+      toggleLibExpandBtn.addEventListener("click", () => {
+        libraryExpanded = !libraryExpanded;
+        updateLibraryControlsUi();
+      });
+      toggleAllGroupsBtn.addEventListener("click", () => {
+        const shouldExpand = toggleAllGroupsBtn.getAttribute("aria-expanded") !== "true";
+        const groupEls = Array.from(skillLibraryListEl.querySelectorAll("details.lib-bundle-group"));
+        if (!openBundleGroups) openBundleGroups = new Set();
+        isRenderingGroups = true;
+        groupEls.forEach((el) => {
+          el.open = shouldExpand;
+          const k = el.dataset.groupKey;
+          if (k) {
+            if (shouldExpand) openBundleGroups.add(k);
+            else openBundleGroups.delete(k);
+          }
+        });
+        queueMicrotask(() => {
+          isRenderingGroups = false;
+          syncToggleAllGroupsBtn();
+        });
+        syncToggleAllGroupsBtn();
+      });
+
+      // Global keyboard shortcuts: '/' focuses search, 'Esc' exits full-width expanded library
+      document.addEventListener("keydown", (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const anyModalOpen = Boolean(document.querySelector("dialog[open]"));
+        if (anyModalOpen) return;
+
+        const target = e.target;
+        const isEditable = target && (
+          target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable
+        );
+
+        if (e.key === "/" && !isEditable) {
+          if (!panelSkills.hidden) {
+            e.preventDefault();
+            skillSearchInput.focus();
+            skillSearchInput.select();
+          } else if (!panelPlugins.hidden) {
+            e.preventDefault();
+            pluginSearchInput.focus();
+            pluginSearchInput.select();
+          }
+          return;
+        }
+
+        if (e.key === "Escape" && !isEditable && !dragState && libraryExpanded && !panelSkills.hidden) {
+          libraryExpanded = false;
+          updateLibraryControlsUi();
+        }
       });
 
       pickBtn.addEventListener("click", async () => {
