@@ -23,27 +23,35 @@
 雙擊根目錄的 **`開啟專案掛載管理.command`**（macOS）或 **`開啟專案掛載管理.bat`**（Windows）即可開啟本機管理面板（預設 `http://127.0.0.1:8766`，重複開啟會自動平滑重啟舊服務）：
 
 ### 1. 專案掛載（`🔗 專案掛載`）
-免打指令，選擇專案資料夾、按領域多選 **Skill Bundles**，撥動開關即完成 Link／Unlink；右上角可直接點擊 **「📚 公開知識庫」** 離線閱讀本機公開知識：
+免打指令，除了單筆新增，也可點 **「🔎 掃描母資料夾加入專案」** 一次找出開發總目錄下的 Git 專案批次納管（首次空清單時畫面會顯示 3 步驟新手引導卡）。為各專案多選 **Skill Bundles**、撥動開關即完成 Link／Unlink；頂部偵測到未納管或重複的舊 Skills 時會出現整理提醒橫幅，右上角也可直接點擊 **「📚 公開知識庫」** 離線閱讀本機公開知識：
 
 ![CapaRepo 專案掛載管理面板](docs/screenshots/project-hub.png)
 
-### 2. Skills 與 Bundles 拖拉管理（`🧩 Skills 與 Bundles`）
+### 2. 盤點與整理本機舊 Skills（`🧹 整理本機 Skills`）
+掃描五大工具全域目錄（`~/.codex/skills`、`~/.claude/skills`、`~/.gemini/skills`、`~/.gemini/config/skills`、`~/.agents/skills`）與已加入專案的本地 Skills 目錄（自動略過本系統已管理的 symlink），並依類別分頁整理：
+- **🔁 與總庫重複**：已被 `CapaRepo`／`KnowRepo`／`.local-skills` 納管的舊副本，可批次安全清理（symlink 只解除捷徑、實體資料夾一律移至系統垃圾桶／`~/.capa-trash` 備份區，絕不永久刪除）。
+- **📥 本機獨有**：尚未收編進總庫的既有本機 Skill，一鍵匯入 `.local-skills/` 後立即出現在總庫與 Bundles 看板（日後可再一鍵升格收錄至 Repo）。
+- **⚡ Plugin 撞名提醒**：交叉比對三家工具已啟用的 Plugins，標出同名 Skill 避免重複載入。
+
+![盤點與整理本機舊 Skills](docs/screenshots/local-audit-dialog.png)
+
+### 3. Skills 與 Bundles 拖拉管理（`🧩 Skills 與 Bundles`）
 - **左欄（Skill 總庫）**：支援搜尋、來源篩選（公開／私人／外部／未分組）、依名稱或最近更新日期排序、全文預覽 `SKILL.md`、**「➕ 從 GitHub 匯入」**（自動偵測 Plugin 套件並提示）、**「🔍 檢查更新」**（子路徑精準比對）與 **「⬆️ 收錄至 Repo」**。
 - **右欄（Bundles 看板）**：左欄拖進右側 Bundle 加入、Bundle 間拖曳搬移、拖出卡片外放開即移出（含防誤觸提示、`Esc` 取消與 Toast 復原）；刪除 Skill 時自動重刷所有已掛載專案，不留壞 symlink。
 
 ![Skills 與 Bundles 拖拉管理](docs/screenshots/skills-bundles-hub.png)
 
-### 3. 三家工具原生 Plugins 管理（`🔌 Plugins 管理`）
+### 4. 三家工具原生 Plugins 管理（`🔌 Plugins 管理`）
 在一處檢視與控制 **Claude Code**、**Antigravity (agy)** 與 **Codex** 各自的 Plugins 與 Marketplaces（支援三家統一 ON／OFF 開關、安裝、更新與移除；本機未安裝的工具會自動略過）：
 
 ![三家工具原生 Plugins 管理](docs/screenshots/plugins-hub.png)
 
-### 4. 公開知識庫總覽頁（[線上預覽](https://esobrolife.github.io/CapaRepo/knowledge/) / 離線開啟 `knowledge/index.html`）
+### 5. 公開知識庫總覽頁（[線上預覽](https://esobrolife.github.io/CapaRepo/knowledge/) / 離線開啟 `knowledge/index.html`）
 供對外分享與離線閱讀的純靜態知識庫入口，支援關鍵字搜尋、分類／標籤篩選與深淺色主題：
 
 ![公開知識庫總覽頁](docs/screenshots/knowledge-hub.png)
 
-### 5. 私人知識庫（`KnowRepo`，選用搭配，雙擊 `開啟知識庫.command` / `.bat`）
+### 6. 私人知識庫（`KnowRepo`，選用搭配，雙擊 `開啟知識庫.command` / `.bat`）
 若希望擁有自己的私有知識庫與私人 Skills（不進公開 `CapaRepo`），可依下方「3 分鐘快速上手」建立獨立的 Private Git Repo `KnowRepo`，透過本機 `.local.env` 鬆耦合串接：
 * **人機雙棲**：每篇知識同時保存 `note.md`（給 AI 依 `_index.md` 快速檢索）與好閱讀的 `index.html`（內容形式完全自由，可搭配圖片、表格、圖表或互動試算）。
 * **安全預設與一鍵公開**：所有筆記預設 `visibility: private`；在總覽頁點卡片右上角 **「🌐 公開 / 🔒 私人」** 即時同步公開篇目至本機 `CapaRepo/knowledge/`，確認後點右上角 **「☁️ 推送至 GitHub」**（會先顯示驗證帳號與目標倉庫防呆確認）一鍵發布。
