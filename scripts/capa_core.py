@@ -451,9 +451,12 @@ def parse_skill_meta(skill_md: Path) -> tuple[str, str]:
 def detect_has_scripts(skill_dir: Path) -> bool:
     if (skill_dir / "scripts").is_dir():
         return True
-    for p in skill_dir.rglob("*"):
-        if p.is_file() and p.suffix.lower() in SCRIPT_EXTENSIONS:
-            return True
+    skip_dirs = {".git", "node_modules", "__pycache__", ".venv", "venv"}
+    for cur_root, dirnames, filenames in os.walk(skill_dir):
+        dirnames[:] = [d for d in dirnames if d not in skip_dirs]
+        for fn in filenames:
+            if Path(fn).suffix.lower() in SCRIPT_EXTENSIONS:
+                return True
     return False
 
 

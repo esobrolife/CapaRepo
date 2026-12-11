@@ -916,6 +916,81 @@
       font-size: 0.76rem;
     }
 
+    /* Onboarding & Local Audit */
+    .onboarding-card {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--accent-soft) 55%, var(--surface)), var(--surface));
+      border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+    .onboarding-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .onboarding-head h2 { margin: 0; font-size: 1rem; }
+    .onboarding-steps {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 820px) {
+      .onboarding-steps { grid-template-columns: 1fr; }
+    }
+    .ob-step {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.82rem;
+    }
+    .ob-step-num {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 800;
+      color: var(--accent-text);
+    }
+    .audit-banner {
+      background: color-mix(in srgb, var(--warning-soft) 55%, var(--surface));
+      border: 1px solid color-mix(in srgb, var(--warning) 38%, var(--border));
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.84rem;
+    }
+    dialog.dlg-wide { width: min(840px, calc(100vw - 28px)); }
+    .audit-locs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 5px;
+    }
+    .audit-loc-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
     /* Accessible Toast Region */
     .toast-region {
       position: fixed;
@@ -990,6 +1065,41 @@
           <h1>專案掛載清單</h1>
           <p class="subtitle">勾選專案需要的 Skill Bundles，撥動右側開關即可一鍵 Link / Unlink</p>
         </div>
+        <div class="head-actions">
+          <button id="openScanProjectsBtn" class="btn" type="button">🔎 掃描母資料夾加入專案</button>
+          <button id="openAuditBtnProjects" class="btn" type="button">🧹 整理本機 Skills</button>
+        </div>
+      </div>
+
+      <!-- 首次起步 3 步驟引導（清單為空時自動出現） -->
+      <section id="onboardingCard" class="onboarding-card" hidden>
+        <div class="onboarding-head">
+          <h2>🚀 首次使用？3 步驟把電腦裡的專案與舊 Skills 一次整理好</h2>
+          <button id="obQuickScanBtn" class="btn btn-primary btn-sm" type="button">🔎 立即掃描母資料夾</button>
+        </div>
+        <div class="onboarding-steps">
+          <div class="ob-step">
+            <div class="ob-step-num">① 建立專案清單</div>
+            <div style="color:var(--text-muted);">點「🔎 掃描母資料夾」選你的開發總目錄，自動找出所有 Git 專案並標註內含多少本地 Skills，一次批次加入。</div>
+          </div>
+          <div class="ob-step">
+            <div class="ob-step-num">② 盤點與整理舊 Skills</div>
+            <div style="color:var(--text-muted);">加入專案後點「🧹 整理本機 Skills」，自動掃描五大工具全域目錄與專案內舊副本，一鍵納管獨有 Skill、安全清除重複項（移至垃圾桶）。</div>
+          </div>
+          <div class="ob-step">
+            <div class="ob-step-num">③ 勾選 Bundles 一鍵 Link</div>
+            <div style="color:var(--text-muted);">為每個專案勾選需要的 Bundles 並撥動右側開關至 ON，三家工具立即同步生效（重開新 Session 即可讀取）。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 偵測到本機有重複或未納管 Skills 時的輕提示橫幅 -->
+      <div id="auditBanner" class="audit-banner" hidden>
+        <div id="auditBannerText"></div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button id="auditBannerOpenBtn" class="btn btn-primary btn-sm" type="button">🧹 立即檢視整理</button>
+          <button id="auditBannerDismissBtn" class="btn btn-sm btn-ghost" type="button" aria-label="本次暫時關閉">✕</button>
+        </div>
       </div>
 
       <div class="workspace-grid">
@@ -1057,6 +1167,7 @@
         </div>
         <div class="head-actions">
           <button id="openImportBtn" class="btn btn-primary" type="button">➕ 從 GitHub 匯入</button>
+          <button id="openAuditBtnSkills" class="btn" type="button">🧹 整理本機 Skills</button>
           <button id="checkUpdatesBtn" class="btn" type="button">🔍 檢查更新</button>
           <button id="restoreExternalBtn" class="btn" type="button">↻ 還原外部清單</button>
           <a class="btn" href="https://skills.sh/" target="_blank" rel="noopener noreferrer">🌐 逛逛外部市集</a>
@@ -1282,6 +1393,83 @@
     </form>
   </dialog>
 
+  <!-- ==================== DIALOG: 掃描母資料夾批次加入專案 ==================== -->
+  <dialog id="scanProjectsDialog" closedby="any" aria-labelledby="scanProjDlgTitle">
+    <div class="dlg-head">
+      <h1 id="scanProjDlgTitle">🔎 掃描母資料夾批次加入專案</h1>
+      <button class="btn btn-sm" type="button" data-close-dialog="scanProjectsDialog" aria-label="關閉">✕</button>
+    </div>
+    <div class="dlg-body">
+      <div class="form-field">
+        <label for="scanParentInput">選擇開發總目錄（自動向下掃描最多 3 層找出 Git 專案）</label>
+        <div class="import-row">
+          <button id="pickParentBtn" class="btn" type="button" style="white-space:nowrap;">📂 選擇母目錄</button>
+          <input id="scanParentInput" class="input" type="text" autofocus placeholder="例如：~/Work 或 ~/Projects" />
+          <button id="runScanParentBtn" class="btn btn-primary" type="button" style="white-space:nowrap;">🔍 開始掃描</button>
+        </div>
+        <span class="form-hint">會自動略過 CapaRepo、KnowRepo 與 <code>node_modules</code>，並順便統計每個專案內含多少尚未納管的本地 Skills。</span>
+      </div>
+
+      <div id="scanParentStatus" class="callout" hidden></div>
+
+      <div id="scanParentResults" hidden style="display:flex; flex-direction:column; gap:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <strong id="scanParentMeta" style="font-size:0.84rem;"></strong>
+          <div style="display:flex; gap:6px;">
+            <button id="scanSelectAllBtn" class="btn btn-sm" type="button">全選未加入</button>
+            <button id="scanClearAllBtn" class="btn btn-sm" type="button">取消全選</button>
+          </div>
+        </div>
+        <div id="scanProjectCandList" class="cand-list"></div>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn" type="button" data-close-dialog="scanProjectsDialog">關閉</button>
+      <button id="confirmBatchAddBtn" class="btn btn-primary" type="button" disabled>＋ 加入勾選的專案</button>
+    </div>
+  </dialog>
+
+  <!-- ==================== DIALOG: 盤點與整理本機舊 Skills ==================== -->
+  <dialog id="localAuditDialog" class="dlg-wide" closedby="any" aria-labelledby="localAuditDlgTitle">
+    <div class="dlg-head">
+      <h1 id="localAuditDlgTitle">🧹 盤點與整理本機舊 Skills</h1>
+      <button class="btn btn-sm" type="button" data-close-dialog="localAuditDialog" aria-label="關閉">✕</button>
+    </div>
+    <div class="dlg-body">
+      <div id="auditSummaryBox" class="callout">⏳ 正在掃描全域目錄、已納管專案與啟用中的 Plugins...</div>
+
+      <div id="auditMainWrap" hidden style="display:flex; flex-direction:column; gap:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div id="auditTabPills" class="pill-group"></div>
+          <div id="auditQuickSelectWrap" style="display:flex; gap:6px;">
+            <button id="auditSelectAllBtn" class="btn btn-sm" type="button">全選此頁</button>
+            <button id="auditClearAllBtn" class="btn btn-sm" type="button">取消全選</button>
+          </div>
+        </div>
+
+        <div id="auditUnmanagedOpts" hidden style="display:flex; flex-direction:column; gap:8px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--bg);">
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:600; cursor:pointer;">
+            <input id="auditCleanupOriginalsChk" type="checkbox" checked />
+            匯入至 <code>.local-skills/</code> 後，將原散落副本安全移至垃圾桶／備份區（避免重複載入）
+          </label>
+          <div class="form-field">
+            <label>新納管的 Skills 順便加入以下 Bundles（選填，可稍後拖拉）</label>
+            <div id="auditTargetBundles" class="bundle-chips"></div>
+          </div>
+        </div>
+
+        <div id="auditListContainer" class="cand-list" style="max-height:360px;"></div>
+      </div>
+    </div>
+    <div class="dlg-foot" style="justify-content:space-between;">
+      <span id="auditActionSummary" style="font-size:0.8rem; color:var(--text-muted);"></span>
+      <div style="display:flex; gap:8px;">
+        <button class="btn" type="button" data-close-dialog="localAuditDialog">關閉</button>
+        <button id="confirmAuditApplyBtn" class="btn btn-primary" type="button" disabled>🧹 執行勾選的整理</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- ==================== DIALOG: 預覽 SKILL.md ==================== -->
   <dialog id="previewDialog" closedby="any" aria-labelledby="previewDlgTitle">
     <div class="dlg-head">
@@ -1318,6 +1506,12 @@
       let pluginToolFilter = "all";
       let pluginSearchQuery = "";
       let pluginDialogCtx = null; // { tool, action }
+      let localAuditSummary = { duplicatesCount: 0, unmanagedCount: 0, totalCount: 0 };
+      let currentAuditData = null;
+      let auditActiveSection = "duplicates"; // 'duplicates' | 'unmanaged' | 'plugins'
+      let auditSelectedTrash = new Set(); // skillIds selected for duplicate cleanup
+      let auditSelectedImport = new Set(); // skillIds selected for unmanaged import
+      const AUDIT_BANNER_DISMISS_KEY = "capa-audit-banner-dismissed";
 
       // Drag state
       let dragState = null; // { origin: 'library' | 'bundle', skillId: string, fromBundle?: string }
@@ -1357,6 +1551,41 @@
       const pickBtn = document.getElementById("pickBtn");
       const pathInput = document.getElementById("pathInput");
       const addBtn = document.getElementById("addBtn");
+      const openScanProjectsBtn = document.getElementById("openScanProjectsBtn");
+      const openAuditBtnProjects = document.getElementById("openAuditBtnProjects");
+      const openAuditBtnSkills = document.getElementById("openAuditBtnSkills");
+      const onboardingCardEl = document.getElementById("onboardingCard");
+      const obQuickScanBtn = document.getElementById("obQuickScanBtn");
+      const auditBannerEl = document.getElementById("auditBanner");
+      const auditBannerTextEl = document.getElementById("auditBannerText");
+      const auditBannerOpenBtn = document.getElementById("auditBannerOpenBtn");
+      const auditBannerDismissBtn = document.getElementById("auditBannerDismissBtn");
+
+      const scanProjectsDialog = document.getElementById("scanProjectsDialog");
+      const pickParentBtn = document.getElementById("pickParentBtn");
+      const scanParentInput = document.getElementById("scanParentInput");
+      const runScanParentBtn = document.getElementById("runScanParentBtn");
+      const scanParentStatus = document.getElementById("scanParentStatus");
+      const scanParentResults = document.getElementById("scanParentResults");
+      const scanParentMeta = document.getElementById("scanParentMeta");
+      const scanSelectAllBtn = document.getElementById("scanSelectAllBtn");
+      const scanClearAllBtn = document.getElementById("scanClearAllBtn");
+      const scanProjectCandList = document.getElementById("scanProjectCandList");
+      const confirmBatchAddBtn = document.getElementById("confirmBatchAddBtn");
+
+      const localAuditDialog = document.getElementById("localAuditDialog");
+      const auditSummaryBox = document.getElementById("auditSummaryBox");
+      const auditMainWrap = document.getElementById("auditMainWrap");
+      const auditTabPills = document.getElementById("auditTabPills");
+      const auditQuickSelectWrap = document.getElementById("auditQuickSelectWrap");
+      const auditSelectAllBtn = document.getElementById("auditSelectAllBtn");
+      const auditClearAllBtn = document.getElementById("auditClearAllBtn");
+      const auditUnmanagedOpts = document.getElementById("auditUnmanagedOpts");
+      const auditCleanupOriginalsChk = document.getElementById("auditCleanupOriginalsChk");
+      const auditTargetBundles = document.getElementById("auditTargetBundles");
+      const auditListContainer = document.getElementById("auditListContainer");
+      const auditActionSummary = document.getElementById("auditActionSummary");
+      const confirmAuditApplyBtn = document.getElementById("confirmAuditApplyBtn");
       const statusFiltersEl = document.getElementById("statusFilters");
       const metaInfoEl = document.getElementById("metaInfo");
       const projectListEl = document.getElementById("projectList");
@@ -1560,6 +1789,7 @@
         skills = res.skills || [];
         hasPrivateRepo = Boolean(res.hasPrivateRepo);
         missingExternalCount = Number(res.missingExternalCount || 0);
+        localAuditSummary = res.localAuditSummary || { duplicatesCount: 0, unmanagedCount: 0, totalCount: 0 };
 
         metaInfoEl.textContent = `清單：${res.configPath}`;
         bundlesMetaInfoEl.textContent = `設定檔：${res.bundlesPath || ""}`;
@@ -1567,11 +1797,36 @@
           knowledgeLinkEl.style.display = res.hasPublicKnowledge === false ? "none" : "inline-flex";
         }
         updateRestoreButton();
+        updateOnboardingAndAuditUi();
         if (res.migrationNotice) {
           showToast(res.migrationNotice);
         }
         renderProjectsTab();
         renderSkillsTab();
+      }
+
+      function updateOnboardingAndAuditUi() {
+        const total = Number(localAuditSummary.totalCount || 0);
+        const dup = Number(localAuditSummary.duplicatesCount || 0);
+        const unm = Number(localAuditSummary.unmanagedCount || 0);
+        const btnLabel = total > 0 ? `🧹 整理本機 Skills (${total})` : "🧹 整理本機 Skills";
+        openAuditBtnProjects.textContent = btnLabel;
+        openAuditBtnSkills.textContent = btnLabel;
+
+        // 首次使用引導卡：專案清單為空時自動顯示
+        onboardingCardEl.hidden = projects.length > 0;
+
+        // 有專案且偵測到待整理的本機 Skills 時顯示輕提示橫幅（可本次關閉）
+        const dismissed = sessionStorage.getItem(AUDIT_BANNER_DISMISS_KEY) === "1";
+        if (projects.length > 0 && total > 0 && !dismissed) {
+          const parts = [];
+          if (dup > 0) parts.push(`<strong>${dup} 支與總庫重複</strong>`);
+          if (unm > 0) parts.push(`<strong>${unm} 支本機獨有尚未納管</strong>`);
+          auditBannerTextEl.innerHTML = `✨ 在本機全域與已加入專案中，偵測到 ${parts.join("、")} 的舊 Skills（清理皆移至安全垃圾桶，可隨時救回）。`;
+          auditBannerEl.hidden = false;
+        } else {
+          auditBannerEl.hidden = true;
+        }
       }
 
       async function loadState() {
@@ -2545,14 +2800,18 @@
       const TOOL_ORDER = ["claude", "agy", "codex"];
       const TOOL_ICONS = { claude: "🟣", agy: "🔵", codex: "🟢" };
 
-      async function loadPlugins(singleTool = null) {
+      async function loadPlugins(singleTool = null, force = false) {
         pluginsLoading = true;
         refreshPluginsBtn.disabled = true;
         if (!singleTool && pluginsByTool === null) {
           pluginsContainerEl.innerHTML = `<div class="empty-state">⏳ 正在透過官方 CLI 掃描 Claude Code / Antigravity / Codex 已安裝的 Plugins...</div>`;
         }
         try {
-          const url = singleTool ? `/api/plugins?tool=${encodeURIComponent(singleTool)}` : "/api/plugins";
+          const params = new URLSearchParams();
+          if (singleTool) params.set("tool", singleTool);
+          if (force) params.set("force", "1");
+          const qs = params.toString();
+          const url = qs ? `/api/plugins?${qs}` : "/api/plugins";
           const res = await api(url);
           if (singleTool && pluginsByTool) {
             pluginsByTool[singleTool] = res.tools[singleTool];
@@ -2846,10 +3105,403 @@
         }
       });
 
-      refreshPluginsBtn.addEventListener("click", () => loadPlugins());
+      refreshPluginsBtn.addEventListener("click", () => loadPlugins(null, true));
       pluginSearchInput.addEventListener("input", () => {
         pluginSearchQuery = pluginSearchInput.value;
         renderPluginsList();
+      });
+
+      // ==================== BATCH SCAN PARENT FOR PROJECTS ====================
+      function openScanProjectsDialog() {
+        scanParentStatus.hidden = true;
+        scanParentResults.hidden = true;
+        scanProjectCandList.innerHTML = "";
+        confirmBatchAddBtn.disabled = true;
+        confirmBatchAddBtn.textContent = "＋ 加入勾選的專案";
+        scanProjectsDialog.showModal();
+        scanParentInput.focus();
+      }
+      openScanProjectsBtn.addEventListener("click", openScanProjectsDialog);
+      obQuickScanBtn.addEventListener("click", openScanProjectsDialog);
+
+      pickParentBtn.addEventListener("click", async () => {
+        pickParentBtn.disabled = true;
+        try {
+          const res = await api("/api/pick-folder", "POST", {});
+          if (res.path) {
+            scanParentInput.value = res.path;
+            await runParentScan();
+          }
+        } catch (err) {
+          showToast("選取母目錄失敗：" + err.message);
+        } finally {
+          pickParentBtn.disabled = false;
+        }
+      });
+
+      function updateBatchAddBtn() {
+        const cnt = scanProjectCandList.querySelectorAll('input[type="checkbox"]:checked').length;
+        confirmBatchAddBtn.disabled = cnt === 0;
+        confirmBatchAddBtn.textContent = cnt > 0 ? `＋ 加入勾選的 ${cnt} 個專案` : "＋ 加入勾選的專案";
+      }
+
+      async function runParentScan() {
+        const parent = scanParentInput.value.trim();
+        if (!parent) {
+          scanParentStatus.hidden = false;
+          scanParentStatus.className = "callout callout-warn";
+          scanParentStatus.textContent = "請先選擇或輸入要掃描的母資料夾路徑。";
+          return;
+        }
+        runScanParentBtn.disabled = true;
+        runScanParentBtn.textContent = "⏳ 掃描中...";
+        scanParentStatus.hidden = false;
+        scanParentStatus.className = "callout";
+        scanParentStatus.textContent = "正在掃描子目錄中的 Git 專案與本地 Skills...";
+        scanParentResults.hidden = true;
+        confirmBatchAddBtn.disabled = true;
+
+        try {
+          const res = await api("/api/projects/scan-parent", "POST", { parent });
+          const list = res.projects || [];
+          if (!list.length) {
+            scanParentStatus.className = "callout callout-warn";
+            scanParentStatus.textContent = `在 ${res.parent} 下沒有找到 Git 專案。`;
+            return;
+          }
+          scanParentStatus.hidden = true;
+          scanParentResults.hidden = false;
+          const newCount = list.filter((p) => !p.alreadyAdded).length;
+          scanParentMeta.textContent = `找到 ${list.length} 個 Git 專案（其中 ${newCount} 個尚未加入清單）`;
+
+          scanProjectCandList.innerHTML = "";
+          list.forEach((p) => {
+            const item = document.createElement("div");
+            item.className = "cand-item";
+            const skillBadge = p.localSkillCount > 0
+              ? `<span class="badge badge-warn">📦 含 ${p.localSkillCount} 個本地 Skills</span>`
+              : "";
+            const addedBadge = p.alreadyAdded
+              ? `<span class="badge badge-linked">已在清單</span>`
+              : "";
+            item.innerHTML = `
+              <div class="cand-top">
+                <label class="cand-check">
+                  <input type="checkbox" value="${escapeHtml(p.path)}" ${p.alreadyAdded ? "disabled" : "checked"} />
+                  <div>
+                    <div style="font-weight:700;">${escapeHtml(p.name)} <span style="font-weight:400; color:var(--text-muted); font-size:0.76rem;">(${escapeHtml(p.relPath)})</span></div>
+                    <div class="proj-path">${escapeHtml(p.path)}</div>
+                  </div>
+                </label>
+                <div style="display:flex; gap:5px; align-items:center; flex-shrink:0;">
+                  ${skillBadge}${addedBadge}
+                </div>
+              </div>
+            `;
+            item.querySelector('input[type="checkbox"]').addEventListener("change", updateBatchAddBtn);
+            scanProjectCandList.appendChild(item);
+          });
+          updateBatchAddBtn();
+        } catch (err) {
+          scanParentStatus.hidden = false;
+          scanParentStatus.className = "callout callout-danger";
+          scanParentStatus.textContent = "掃描失敗：" + err.message;
+        } finally {
+          runScanParentBtn.disabled = false;
+          runScanParentBtn.textContent = "🔍 開始掃描";
+        }
+      }
+
+      runScanParentBtn.addEventListener("click", runParentScan);
+      scanParentInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          runParentScan();
+        }
+      });
+      scanSelectAllBtn.addEventListener("click", () => {
+        scanProjectCandList.querySelectorAll('input[type="checkbox"]:not(:disabled)').forEach((cb) => { cb.checked = true; });
+        updateBatchAddBtn();
+      });
+      scanClearAllBtn.addEventListener("click", () => {
+        scanProjectCandList.querySelectorAll('input[type="checkbox"]').forEach((cb) => { cb.checked = false; });
+        updateBatchAddBtn();
+      });
+
+      confirmBatchAddBtn.addEventListener("click", async () => {
+        const paths = Array.from(scanProjectCandList.querySelectorAll('input[type="checkbox"]:checked')).map((cb) => cb.value);
+        if (!paths.length) return;
+        confirmBatchAddBtn.disabled = true;
+        confirmBatchAddBtn.textContent = "⏳ 加入中...";
+        try {
+          const res = await api("/api/projects/add-batch", "POST", { paths, bundles: ["default"] });
+          scanProjectsDialog.close();
+          sessionStorage.removeItem(AUDIT_BANNER_DISMISS_KEY);
+          applyState(res);
+          const added = Number(res.addedCount || 0);
+          const audTotal = Number((res.localAuditSummary && res.localAuditSummary.totalCount) || 0);
+          if (audTotal > 0) {
+            showToast(`✓ 已加入 ${added} 個專案！偵測到 ${audTotal} 支本機舊 Skills，可點上方「🧹 立即檢視整理」。`);
+          } else {
+            showToast(`✓ 已加入 ${added} 個專案！現在可直接勾選 Bundles 並撥動開關 Link。`);
+          }
+        } catch (err) {
+          showToast("批次加入失敗：" + err.message);
+        } finally {
+          confirmBatchAddBtn.disabled = false;
+          updateBatchAddBtn();
+        }
+      });
+
+      // ==================== LOCAL SKILLS ORGANIZER ====================
+      auditBannerDismissBtn.addEventListener("click", () => {
+        sessionStorage.setItem(AUDIT_BANNER_DISMISS_KEY, "1");
+        auditBannerEl.hidden = true;
+      });
+
+      async function openLocalAuditDialog() {
+        currentAuditData = null;
+        auditSelectedTrash = new Set();
+        auditSelectedImport = new Set();
+        auditMainWrap.hidden = true;
+        auditSummaryBox.className = "callout";
+        auditSummaryBox.textContent = "⏳ 正在掃描全域目錄、已納管專案與啟用中的 Plugins...";
+        auditActionSummary.textContent = "";
+        confirmAuditApplyBtn.disabled = true;
+
+        // 填入可選的目標 Bundles chips
+        auditTargetBundles.innerHTML = bundles
+          .map((b) => `
+            <label class="bundle-chip">
+              <input type="checkbox" value="${escapeHtml(b)}" />
+              <span>${escapeHtml(getBundleDisplay(b))}</span>
+            </label>
+          `)
+          .join("");
+        auditTargetBundles.querySelectorAll(".bundle-chip input").forEach((cb) => {
+          cb.addEventListener("change", () => cb.closest(".bundle-chip").classList.toggle("checked", cb.checked));
+        });
+
+        localAuditDialog.showModal();
+        try {
+          const res = await api("/api/audit/local-skills?withPlugins=1");
+          currentAuditData = res;
+          // 預設先勾選與總庫重複的舊副本；本機獨有預設不勾選，讓使用者自主決定要不要納管
+          (res.duplicates || []).forEach((item) => auditSelectedTrash.add(item.id));
+
+          if ((res.duplicates || []).length > 0) auditActiveSection = "duplicates";
+          else if ((res.unmanaged || []).length > 0) auditActiveSection = "unmanaged";
+          else auditActiveSection = "plugins";
+
+          const dupCnt = (res.duplicates || []).length;
+          const unmCnt = (res.unmanaged || []).length;
+          const plgCnt = (res.pluginConflicts || []).length;
+          auditSummaryBox.innerHTML =
+            `已掃描 <strong>5 個工具全域目錄</strong> ＋ <strong>${res.scannedProjectCount} 個清單內專案</strong>：` +
+            `重複 <strong>${dupCnt}</strong> 支・本機獨有 <strong>${unmCnt}</strong> 支・Plugin 撞名 <strong>${plgCnt}</strong> 支。` +
+            `<br /><span class="form-hint">安全保護：symlink 只解除捷徑、實體資料夾一律移至系統垃圾桶／<code>~/.capa-trash</code> 備份區，絕不永久刪除。</span>`;
+          auditMainWrap.hidden = false;
+          renderAuditDialog();
+        } catch (err) {
+          auditSummaryBox.className = "callout callout-danger";
+          auditSummaryBox.textContent = "掃描失敗：" + err.message;
+        }
+      }
+
+      openAuditBtnProjects.addEventListener("click", openLocalAuditDialog);
+      openAuditBtnSkills.addEventListener("click", openLocalAuditDialog);
+      auditBannerOpenBtn.addEventListener("click", openLocalAuditDialog);
+
+      function updateAuditActionSummary() {
+        if (!currentAuditData) return;
+        const dupMap = new Map((currentAuditData.duplicates || []).map((x) => [x.id, x]));
+        let trashLocs = 0;
+        auditSelectedTrash.forEach((id) => {
+          const item = dupMap.get(id);
+          if (item) trashLocs += (item.locations || []).length;
+        });
+        const impCnt = auditSelectedImport.size;
+        const parts = [];
+        if (trashLocs > 0) parts.push(`清理 ${auditSelectedTrash.size} 支重複 Skill（共 ${trashLocs} 處舊位置）`);
+        if (impCnt > 0) parts.push(`納管匯入 ${impCnt} 支本機獨有 Skill`);
+        auditActionSummary.textContent = parts.length ? `即將執行：${parts.join("；")}` : "尚未勾選任何整理項目";
+        confirmAuditApplyBtn.disabled = parts.length === 0;
+      }
+
+      function renderAuditDialog() {
+        if (!currentAuditData) return;
+        const dups = currentAuditData.duplicates || [];
+        const unms = currentAuditData.unmanaged || [];
+        const plgs = currentAuditData.pluginConflicts || [];
+
+        const tabs = [
+          { key: "duplicates", label: `🔁 與總庫重複 (${dups.length})` },
+          { key: "unmanaged", label: `📥 本機獨有 (${unms.length})` },
+          { key: "plugins", label: `⚡ Plugin 撞名提醒 (${plgs.length})` },
+        ];
+        auditTabPills.innerHTML = "";
+        tabs.forEach((t) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "pill" + (auditActiveSection === t.key ? " active" : "");
+          btn.textContent = t.label;
+          btn.addEventListener("click", () => {
+            auditActiveSection = t.key;
+            renderAuditDialog();
+          });
+          auditTabPills.appendChild(btn);
+        });
+
+        auditQuickSelectWrap.hidden = auditActiveSection === "plugins";
+        auditUnmanagedOpts.hidden = auditActiveSection !== "unmanaged" || unms.length === 0;
+        auditListContainer.innerHTML = "";
+
+        if (auditActiveSection === "plugins") {
+          if (!plgs.length) {
+            auditListContainer.innerHTML = `<div class="empty-state" style="padding:22px;">🎉 目前沒有任何 Skill 與啟用中的 Plugin 撞名！</div>`;
+          } else {
+            plgs.forEach((pc) => {
+              const row = document.createElement("div");
+              row.className = "cand-item";
+              row.innerHTML = `
+                <div class="cand-top">
+                  <div>
+                    <div style="font-weight:700;">${escapeHtml(pc.id)} ${sourceBadgeHtml(pc.source)}</div>
+                    <div class="form-hint" style="margin-top:3px;">同時也由已啟用的 Plugin 提供：${pc.plugins.map((p) => `<code>${escapeHtml(p)}</code>`).join(" ")}</div>
+                  </div>
+                  <button class="btn btn-sm" type="button" data-go-plugins>前往 🔌 Plugins 管理</button>
+                </div>
+              `;
+              row.querySelector("[data-go-plugins]").addEventListener("click", () => {
+                localAuditDialog.close();
+                switchTab("plugins");
+              });
+              auditListContainer.appendChild(row);
+            });
+          }
+          updateAuditActionSummary();
+          return;
+        }
+
+        const list = auditActiveSection === "duplicates" ? dups : unms;
+        const selectedSet = auditActiveSection === "duplicates" ? auditSelectedTrash : auditSelectedImport;
+
+        if (!list.length) {
+          auditListContainer.innerHTML = `<div class="empty-state" style="padding:22px;">${
+            auditActiveSection === "duplicates"
+              ? "🎉 沒有偵測到與總庫重複的舊 Skill！"
+              : "🎉 沒有尚未納管的本機獨有 Skill！"
+          }</div>`;
+          updateAuditActionSummary();
+          return;
+        }
+
+        list.forEach((item) => {
+          const row = document.createElement("div");
+          row.className = "cand-item";
+          const checked = selectedSet.has(item.id);
+          const managedBadge = item.managedSource
+            ? `<span class="badge badge-linked">已在 ${item.managedSource === "public" ? "CapaRepo" : item.managedSource === "private" ? "KnowRepo" : "外部快取"}</span>`
+            : `<span class="badge badge-extcache">散落 ${item.locations.length} 處</span>`;
+          const pluginBadge = (item.pluginOverlaps || []).length
+            ? `<span class="badge badge-warn" title="同時存在於已啟用 Plugin：${escapeHtml(item.pluginOverlaps.join(", "))}">⚡ Plugin 撞名</span>`
+            : "";
+          const locChips = (item.locations || [])
+            .map((l) => {
+              const kind = l.isSymlink ? "🔗 symlink" : "📁 實體";
+              const tip = l.isSymlink ? `${l.path} → ${l.symlinkTarget}` : l.path;
+              return `<span class="audit-loc-chip" title="${escapeHtml(tip)}">${escapeHtml(l.scopeLabel)} · ${kind}</span>`;
+            })
+            .join("");
+
+          row.innerHTML = `
+            <div class="cand-top">
+              <label class="cand-check">
+                <input type="checkbox" value="${escapeHtml(item.id)}" ${checked ? "checked" : ""} />
+                <div style="min-width:0;">
+                  <div style="font-weight:700;">${escapeHtml(item.id)}</div>
+                  ${item.description ? `<div class="skill-item-desc">${escapeHtml(item.description)}</div>` : ""}
+                  <div class="audit-locs">${locChips}</div>
+                </div>
+              </label>
+              <div style="display:flex; gap:4px; align-items:center; flex-shrink:0; flex-wrap:wrap;">
+                ${pluginBadge}${managedBadge}
+              </div>
+            </div>
+          `;
+          row.querySelector('input[type="checkbox"]').addEventListener("change", (e) => {
+            if (e.target.checked) selectedSet.add(item.id);
+            else selectedSet.delete(item.id);
+            updateAuditActionSummary();
+          });
+          auditListContainer.appendChild(row);
+        });
+        updateAuditActionSummary();
+      }
+
+      auditSelectAllBtn.addEventListener("click", () => {
+        if (!currentAuditData) return;
+        if (auditActiveSection === "duplicates") {
+          (currentAuditData.duplicates || []).forEach((x) => auditSelectedTrash.add(x.id));
+        } else if (auditActiveSection === "unmanaged") {
+          (currentAuditData.unmanaged || []).forEach((x) => auditSelectedImport.add(x.id));
+        }
+        renderAuditDialog();
+      });
+      auditClearAllBtn.addEventListener("click", () => {
+        if (auditActiveSection === "duplicates") auditSelectedTrash.clear();
+        else if (auditActiveSection === "unmanaged") auditSelectedImport.clear();
+        renderAuditDialog();
+      });
+
+      confirmAuditApplyBtn.addEventListener("click", async () => {
+        if (!currentAuditData) return;
+        const dupMap = new Map((currentAuditData.duplicates || []).map((x) => [x.id, x]));
+        const unmMap = new Map((currentAuditData.unmanaged || []).map((x) => [x.id, x]));
+
+        const trashPaths = [];
+        auditSelectedTrash.forEach((id) => {
+          const item = dupMap.get(id);
+          if (item) (item.locations || []).forEach((l) => trashPaths.push(l.path));
+        });
+
+        const cleanupOriginals = auditCleanupOriginalsChk.checked;
+        const importItems = [];
+        auditSelectedImport.forEach((id) => {
+          const item = unmMap.get(id);
+          if (!item || !(item.locations || []).length) return;
+          // 優先挑非 symlink 的實體目錄作為複製來源
+          const realLoc = item.locations.find((l) => !l.isSymlink) || item.locations[0];
+          importItems.push({
+            id: item.id,
+            sourcePath: realLoc.path,
+            cleanupPaths: cleanupOriginals ? item.locations.map((l) => l.path) : [],
+          });
+        });
+
+        const targetBundles = Array.from(auditTargetBundles.querySelectorAll('input[type="checkbox"]:checked')).map((cb) => cb.value);
+
+        confirmAuditApplyBtn.disabled = true;
+        confirmAuditApplyBtn.textContent = "⏳ 整理中...";
+        try {
+          const res = await api("/api/audit/apply", "POST", { trashPaths, importItems, targetBundles });
+          localAuditDialog.close();
+          applyState(res);
+          const ar = res.auditResult || {};
+          const impN = (ar.imported || []).length;
+          const trN = Number(ar.trashedCount || 0);
+          const errN = (ar.errors || []).length;
+          const parts = [];
+          if (impN > 0) parts.push(`已納管 ${impN} 支至 .local-skills/`);
+          if (trN > 0) parts.push(`安全清理 ${trN} 處舊位置（移至 ${ar.trashLocation || "垃圾桶"}）`);
+          if (errN > 0) parts.push(`${errN} 項錯誤`);
+          showToast(`✓ 整理完成：${parts.join("、")}！現在可回到「🔗 專案掛載」撥動開關 Link。`);
+        } catch (err) {
+          showToast("整理失敗：" + err.message);
+        } finally {
+          confirmAuditApplyBtn.disabled = false;
+          confirmAuditApplyBtn.textContent = "🧹 執行勾選的整理";
+        }
       });
 
       // ==================== OTHER EVENTS ====================

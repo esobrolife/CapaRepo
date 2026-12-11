@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 try:
@@ -24,6 +25,8 @@ except ImportError:  # Python < 3.11 fallback
 ALLOWED_TOOLS = ("claude", "agy", "codex")
 SAFE_ARG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9@._:/+~-]{0,240}$")
 CODEX_BUILTIN_MARKETPLACES = {"openai-primary-runtime", "openai-bundled"}
+_PLUGINS_CACHE: dict[str, tuple[float, dict]] = {}
+_PLUGINS_CACHE_TTL = 60.0
 
 
 def _validate_arg(val: str, label: str) -> str:
@@ -292,6 +295,41 @@ def set_codex_plugin_enabled(plugin_id: str, enabled: bool, config_path: Path | 
     return cfg
 
 
+def _fallback_codex_from_config() -> list[dict]:
+    """當 codex plugin list 因遠端目錄逾時時，降級從本機 ~/.codex/config.toml 讀取已設定 Plugins。"""
+    cfg = _get_codex_config_path()
+    if not cfg.is_file() or tomllib is None:
+        return []
+    try:
+        data = tomllib.loads(cfg.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    raw_plugins = data.get("plugins") if isinstance(data, dict) else None
+    if not isinstance(raw_plugins, dict):
+        return []
+    items: list[dict] = []
+    for pid, meta in raw_plugins.items():
+        if not isinstance(meta, dict):
+            continue
+        name, mp = (pid.split("@", 1) + [""])[:2] if "@" in pid else (pid, "")
+        items.append(
+            {
+                "id": pid,
+                "name": name,
+                "marketplace": mp,
+                "version": "",
+                "scope": "user",
+                "enabled": bool(meta.get("enabled", True)),
+                "path": "",
+                "updatedAt": "",
+                "skills": [],
+                "mcpServers": [],
+                "builtin": mp in CODEX_BUILTIN_MARKETPLACES,
+            }
+        )
+    return items
+
+
 def _list_codex() -> dict:
     if not shutil.which("codex"):
         return {"tool": "codex", "label": "Codex", "available": False, "plugins": [], "marketplaces": [], "capabilities": {}}
@@ -301,7 +339,7 @@ def _list_codex() -> dict:
     error = ""
 
     try:
-        rc, out, err = _run_cli(["codex", "plugin", "list", "--json"], timeout=25)
+        rc, out, err = _run_cli(["codex", "plugin", "list", "--json"], timeout=8)
         if rc == 0 and out:
             payload = json.loads(out)
             raw_list = payload.get("installed", []) if isinstance(payload, dict) else (payload if isinstance(payload, list) else [])
@@ -329,8 +367,14 @@ def _list_codex() -> dict:
                 )
         elif rc != 0:
             error = err or out or "codex plugin list 執行失敗"
+    except subprocess.TimeoutExpired:
+        plugins = _fallback_codex_from_config()
+        if not plugins:
+            error = "codex plugin list 查詢逾時（遠端目錄回應緩慢）"
     except Exception as exc:
-        error = str(exc)
+        plugins = _fallback_codex_from_config()
+        if not plugins:
+            error = str(exc)
 
     try:
         rc, out, _ = _run_cli(["codex", "plugin", "marketplace", "list"], timeout=15)
@@ -373,15 +417,26 @@ def _list_codex() -> dict:
     }
 
 
-def list_plugins(tool: str | None = None) -> dict:
+def list_plugins(tool: str | None = None, force: bool = False) -> dict:
     fetchers = {"claude": _list_claude, "agy": _list_agy, "codex": _list_codex}
+    now = time.time()
+
+    def get_one(name: str) -> dict:
+        if not force and name in _PLUGINS_CACHE:
+            ts, cached = _PLUGINS_CACHE[name]
+            if now - ts < _PLUGINS_CACHE_TTL:
+                return cached
+        res = fetchers[name]()
+        _PLUGINS_CACHE[name] = (time.time(), res)
+        return res
+
     if tool:
         t = _validate_tool(tool)
-        return {"ok": True, "tools": {t: fetchers[t]()}}
+        return {"ok": True, "tools": {t: get_one(t)}}
 
     results: dict[str, dict] = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
-        fut_map = {ex.submit(fn): name for name, fn in fetchers.items()}
+        fut_map = {ex.submit(get_one, name): name for name in fetchers}
         for fut in concurrent.futures.as_completed(fut_map):
             name = fut_map[fut]
             try:
@@ -437,7 +492,7 @@ def run_plugin_action(tool: str, action: str, target: str = "") -> dict:
         if act in ("enable", "disable"):
             arg = _validate_arg(target, "Plugin ID")
             cfg_path = set_codex_plugin_enabled(arg, act == "enable")
-            refreshed = list_plugins(t)
+            refreshed = list_plugins(t, force=True)
             return {
                 "ok": True,
                 "tool": t,
@@ -469,7 +524,7 @@ def run_plugin_action(tool: str, action: str, target: str = "") -> dict:
         detail = err or out or f"指令結束碼 {rc}"
         raise RuntimeError(f"{' '.join(cmd)} 失敗：{detail}")
 
-    refreshed = list_plugins(t)
+    refreshed = list_plugins(t, force=True)
     return {
         "ok": True,
         "tool": t,

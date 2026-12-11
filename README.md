@@ -13,6 +13,7 @@
 - **外部 GitHub Skill 展開、更新與升格**：貼上任一 GitHub Repo URL（含子路徑）即可展開所有 `SKILL.md` 預覽並勾選安裝至本機外部快取區（`.local-skills/`，不進 Git）；支援子路徑精準比對上游新版一鍵更新，常用時一鍵升格收錄至 Repo 並自動產生 `SOURCE.md`。
 - **三家工具原生 Plugins 管理**：透過 `claude plugin`、`agy plugin`、`codex plugin` 官方 CLI（及 `~/.codex/config.toml` 原子更新）在同一頁集中管理各工具 Plugins，不改寫內部資料庫、零衝突。
 - **純 `CapaRepo` 獨立開箱 ＋ `KnowRepo` 無痛升級**：沒有私人知識庫也能獨立運作（本機清單自動存於 `.local-*.json`，絕不進 Public Git）；日後補建 `KnowRepo` 並設定 `.local.env` 時，既有本機設定會**自動合併繼承並備份**，不遺失任何資料。
+- **本機專案批次掃描與舊 Skills 一鍵整理**：剛 clone 下來可選開發總目錄自動掃描所有 Git 專案批次加入；內建「🧹 整理本機 Skills」盤點五大工具全域目錄與專案內舊副本，一鍵納管獨有 Skill、將重複副本安全移至垃圾桶（不永久刪除）並提示 Plugin 撞名。
 - **自動化規範檢查（CI）**：內建 `scripts/validate_repo.py` 與 GitHub Actions，防止誤推私密檔、本機絕對路徑、`node_modules` 或缺漏 `SOURCE.md`。
 
 ---
@@ -71,6 +72,7 @@ CapaRepo/
 ├── .github/workflows/validate.yml  # GitHub Actions 自動化規範檢查
 └── scripts/
     ├── capa_core.py                # 共用核心（設定自動遷移、平放掃描、bundles.json 與更新日期）
+    ├── local_audit.py              # 母目錄專案批次掃描與本機舊 Skills 盤點／納管／安全清理
     ├── plugin_manager.py           # 三家工具官方 Plugin CLI 橋接模組（claude / agy / codex）
     ├── project-hub.py / .html      # 專案掛載、Skills／Bundles 與 Plugins 管理面板（port 8766）
     ├── setup_links.py              # 跨平台核心掛載腳本（依 bundles.json 展開建 symlink）
@@ -91,10 +93,10 @@ CapaRepo/
    * **macOS**：雙擊 `開啟專案掛載管理.command`
    * **Windows**：雙擊 `開啟專案掛載管理.bat`
    * **Linux / 終端機**：`python3 scripts/project-hub.py`
-3. 在瀏覽器完成掛載與管理：
-   * **`🔗 專案掛載`**：點 **「📂 選擇資料夾」** 加入專案、勾選需要的 **Bundles**，撥動 **Link** 開關即可完成掛載。
-   * **`🧩 Skills 與 Bundles`**：自由拖拉調整 Bundles、貼上 GitHub 連結匯入外部 Skills 或檢查上游更新。
-   * **`🔌 Plugins 管理`**：直接開關、安裝或更新各家工具原生 Plugins。
+3. 依畫面 3 步驟完成收編與掛載：
+   * **① 批次建立專案清單**：點 **「🔎 掃描母資料夾加入專案」** 選你的開發總目錄，自動找出全部 Git 專案（並標註內含多少本地 Skills），勾選一次加入。
+   * **② 盤點與整理舊 Skills**：點 **「🧹 整理本機 Skills」** 盤點五大工具全域與已加入專案內的舊副本——重複項一鍵安全移至垃圾桶、獨有項一鍵納管至 `.local-skills/`，並標示是否與啟用中 Plugin 撞名。
+   * **③ 勾選 Bundles 一鍵 Link**：在 **`🔗 專案掛載`** 為專案勾選 Bundles 並撥動開關至 **ON**；需要微調分組或管理三家工具 Plugins 時，切到 **`🧩 Skills 與 Bundles`** 或 **`🔌 Plugins 管理`** 即可。
    * *(本機清單預設存於未版控的 `.local-projects.json`、`.local-bundles.json`、`.local-external-skills.json`，絕不會混入 Public Git。)*
 
 > **使用小提醒**：只要在面板進行「掛載／切換 Bundle、增刪 Skill、或 Plugin ON／OFF 開關」，回到對應 Coding Agent **開一個新 Session** 即可完整生效。

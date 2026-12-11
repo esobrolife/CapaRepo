@@ -35,6 +35,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import capa_core as core
+import local_audit
 import plugin_manager as pm
 
 HTML_FILE = SCRIPT_DIR / "project-hub.html"
@@ -952,6 +953,9 @@ class HubHandler(BaseHTTPRequestHandler):
         # 保留 default 排第一位
         ordered_bundle_ids = ["default"] + [b for b in bundles_cfg if b != "default"]
 
+        # 極速純目錄名盤點（~5ms），讓首頁與按鈕即時顯示待整理徽章
+        audit_quick = local_audit.audit_local_skills_summary()
+
         state = {
             "ok": True,
             "configPath": str(core.get_projects_config_path()),
@@ -964,6 +968,7 @@ class HubHandler(BaseHTTPRequestHandler):
             "skills": skills,
             "missingExternalCount": len(missing_external),
             "missingExternalIds": sorted(missing_external),
+            "localAuditSummary": audit_quick,
             "projects": enrich_projects(items),
         }
         notices = core.consume_migration_notices()
@@ -1049,10 +1054,34 @@ class HubHandler(BaseHTTPRequestHandler):
         if url_path == "/api/plugins":
             qs = urllib.parse.parse_qs(parsed.query)
             tool = (qs.get("tool") or [""])[0].strip() or None
+            force = (qs.get("force") or ["0"])[0] == "1"
             try:
-                self.send_json(200, pm.list_plugins(tool))
+                self.send_json(200, pm.list_plugins(tool, force=force))
             except Exception as exc:
                 self.send_json(400 if isinstance(exc, ValueError) else 500, {"ok": False, "error": str(exc)})
+            return
+
+        if url_path == "/api/audit/local-skills":
+            qs = urllib.parse.parse_qs(parsed.query)
+            with_plugins = (qs.get("withPlugins") or ["0"])[0] == "1"
+            plugin_skill_map: dict[str, list[str]] | None = None
+            if with_plugins:
+                plugin_skill_map = {}
+                try:
+                    p_res = pm.list_plugins()
+                    for st in (p_res.get("tools") or {}).values():
+                        if not st.get("available"):
+                            continue
+                        tlabel = st.get("label") or st.get("tool")
+                        for pl in st.get("plugins") or []:
+                            if not pl.get("enabled"):
+                                continue
+                            pname = pl.get("name") or pl.get("id")
+                            for sk in pl.get("skills") or []:
+                                plugin_skill_map.setdefault(sk, []).append(f"{tlabel}: {pname}")
+                except Exception:
+                    plugin_skill_map = {}
+            self.send_json(200, local_audit.audit_local_skills(plugin_skill_map))
             return
 
         if url_path == "/knowledge" or url_path.startswith("/knowledge/"):
@@ -1094,6 +1123,49 @@ class HubHandler(BaseHTTPRequestHandler):
                 items.append({"name": p.name, "path": str(p), "bundles": bundles})
                 core.save_projects(items)
                 self.send_json(200, self.build_state())
+                return
+
+            if url_path == "/api/projects/scan-parent":
+                parent = str(data.get("parent") or "").strip()
+                self.send_json(200, local_audit.scan_parent_for_projects(parent))
+                return
+
+            if url_path == "/api/projects/add-batch":
+                raw_paths = data.get("paths") or []
+                if not isinstance(raw_paths, list) or not raw_paths:
+                    raise ValueError("請至少勾選一個專案")
+                bundles = core.normalize_bundles(data.get("bundles"))
+                items = core.read_projects()
+                existing_resolved = {Path(x["path"]).expanduser().resolve() for x in items}
+                added = 0
+                for rp in raw_paths:
+                    s = str(rp or "").strip().rstrip("/")
+                    if not s:
+                        continue
+                    p = Path(s).expanduser().resolve()
+                    if not p.is_dir() or p in existing_resolved:
+                        continue
+                    existing_resolved.add(p)
+                    items.append({"name": p.name, "path": str(p), "bundles": bundles})
+                    added += 1
+                if added:
+                    core.save_projects(items)
+                res = self.build_state()
+                res["addedCount"] = added
+                self.send_json(200, res)
+                return
+
+            if url_path == "/api/audit/apply":
+                trash_paths = data.get("trashPaths") or []
+                import_items = data.get("importItems") or []
+                target_bundles = data.get("targetBundles") or []
+                audit_res = local_audit.apply_local_audit_actions(trash_paths, import_items, target_bundles)
+                affected = set(audit_res.get("affectedBundles") or [])
+                synced = resync_linked_projects(affected) if affected else []
+                audit_res["syncedProjects"] = synced
+                res = self.build_state()
+                res["auditResult"] = audit_res
+                self.send_json(200, res)
                 return
 
             if url_path == "/api/projects/remove":
