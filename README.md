@@ -8,7 +8,7 @@
 
 ## 核心特色
 
-- **專案級掛載、零污染 Git**：透過軟連結（symlink）將規則與勾選的 Bundles 同時掛載至 `.agents/`、`.claude/`、`.gemini/`，只寫入目標專案的 `.git/info/exclude`，絕不修改 `.gitignore` 也不覆蓋既有 `AGENTS.md`。
+- **專案級掛載、零污染 Git**：維持 Codex（`.agents/skills/`）、Claude Code（`.claude/skills/`）、Gemini CLI（`.gemini/skills/`）的軟連結（symlink）掛載，並針對 Antigravity（`agy`）於 `.agent/skills/` 採跨平台受管實體同步（macOS APFS CoW Clone／Linux Reflink／Windows 複製，附 `.capa-managed` 防誤刪與指紋差量更新），避開 `agy` 拒讀外部 symlink 的邊界限制；全數只寫入目標專案的 `.git/info/exclude`，絕不修改 `.gitignore` 也不覆蓋既有 `AGENTS.md`。
 - **平放 Skill 總庫 ＋ `bundles.json` 單一分組來源**：檔案存放與邏輯分組徹底解耦，同一支 Skill 可跨多個 Bundle 複用，不會出現目錄與介面不同步的問題。
 - **外部 GitHub Skill 展開、更新與升格**：貼上任一 GitHub Repo URL（含子路徑）即可展開所有 `SKILL.md` 預覽並勾選安裝至本機外部快取區（`.local-skills/`，不進 Git）；支援子路徑精準比對上游新版一鍵更新，常用時一鍵升格收錄至 Repo 並自動產生 `SOURCE.md`。
 - **三家工具原生 Plugins 管理**：透過 `claude plugin`、`agy plugin`、`codex plugin` 官方 CLI（及 `~/.codex/config.toml` 原子更新）在同一頁集中管理各工具 Plugins，不改寫內部資料庫、零衝突。
@@ -83,7 +83,7 @@ CapaRepo/
     ├── local_audit.py              # 母目錄專案批次掃描與本機舊 Skills 盤點／納管／安全清理
     ├── plugin_manager.py           # 三家工具官方 Plugin CLI 橋接模組（claude / agy / codex）
     ├── project-hub.py / .html      # 專案掛載、Skills／Bundles 與 Plugins 管理面板（port 8766）
-    ├── setup_links.py              # 跨平台核心掛載腳本（依 bundles.json 展開建 symlink）
+    ├── setup_links.py              # 跨平台核心掛載腳本（symlink + agy .agent/skills 實體同步）
     ├── validate_repo.py            # 本機與 CI 規範驗證腳本
     └── setup-links.sh              # Shell 薄外殼
 ```
@@ -132,8 +132,9 @@ python3 scripts/setup_links.py link /path/to/your-project default,marketing,blen
 # 公司專案（額外掛載 company 規則與技能）
 python3 scripts/setup_links.py link /path/to/company-project company
 
-# 檢視狀態 / 乾淨移除
+# 檢視狀態 / 全部重同步 / 乾淨移除
 python3 scripts/setup_links.py status /path/to/your-project
+python3 scripts/setup_links.py resync-all
 python3 scripts/setup_links.py unlink /path/to/your-project
 
 # 本機執行 CI 規範檢查

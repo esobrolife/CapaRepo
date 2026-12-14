@@ -41,8 +41,11 @@ PROJECT_SCAN_SKIP_DIRS = {
 PROJECT_TOOL_DIRS = (
     (".claude/skills", "Claude"),
     (".agents/skills", "Agents/Codex"),
-    (".gemini/skills", "Gemini/agy"),
+    (".agent/skills", "Antigravity (agy)"),
+    (".gemini/skills", "Gemini"),
 )
+
+CAPA_MANAGED_MARKER = ".capa-managed"
 
 COPY_IGNORE = shutil.ignore_patterns(".git", "node_modules", "__pycache__", ".DS_Store", "*.pyc")
 
@@ -79,6 +82,14 @@ def _is_capa_managed_symlink(entry: Path, managed_roots: list[Path]) -> bool:
     return any(resolved.is_relative_to(r) for r in managed_roots)
 
 
+def _is_capa_managed_copy(entry: Path) -> bool:
+    return entry.is_dir() and not entry.is_symlink() and (entry / CAPA_MANAGED_MARKER).is_file()
+
+
+def _is_capa_managed_entry(entry: Path, managed_roots: list[Path]) -> bool:
+    return _is_capa_managed_symlink(entry, managed_roots) or _is_capa_managed_copy(entry)
+
+
 def _get_git_tracked_skill_dirs(project_dir: Path) -> set[Path]:
     """
     找出專案內已被 Git 版控追蹤的 skill 子目錄（如專案自帶的 BMAD／團隊規則），
@@ -88,7 +99,7 @@ def _get_git_tracked_skill_dirs(project_dir: Path) -> set[Path]:
         return set()
     try:
         proc = subprocess.run(
-            ["git", "-C", str(project_dir), "ls-files", "-z", "--", ".claude/skills", ".agents/skills", ".gemini/skills"],
+            ["git", "-C", str(project_dir), "ls-files", "-z", "--", ".claude/skills", ".agents/skills", ".agent/skills", ".gemini/skills"],
             capture_output=True,
             timeout=5,
         )
@@ -151,7 +162,7 @@ def _count_unmanaged_project_skills(project_dir: Path, managed_roots: list[Path]
             for item in d.iterdir():
                 if item.name.startswith("."):
                     continue
-                if _is_capa_managed_symlink(item, managed_roots) or _is_plugin_cache_symlink(item):
+                if _is_capa_managed_entry(item, managed_roots) or _is_plugin_cache_symlink(item):
                     continue
                 if (parent_res / item.name) in git_tracked:
                     continue
@@ -273,7 +284,7 @@ def audit_local_skills_summary() -> dict:
         for entry in children:
             if entry.name.startswith("."):
                 continue
-            if _is_capa_managed_symlink(entry, managed_roots) or _is_plugin_cache_symlink(entry):
+            if _is_capa_managed_entry(entry, managed_roots) or _is_plugin_cache_symlink(entry):
                 continue
             if (parent_res / entry.name) in git_tracked:
                 continue
@@ -323,7 +334,7 @@ def audit_local_skills(plugin_skill_map: dict[str, list[str]] | None = None) -> 
         for entry in children:
             if entry.name.startswith("."):
                 continue
-            if _is_capa_managed_symlink(entry, managed_roots) or _is_plugin_cache_symlink(entry):
+            if _is_capa_managed_entry(entry, managed_roots) or _is_plugin_cache_symlink(entry):
                 continue
 
             if (parent_res / entry.name) in git_tracked:
@@ -439,6 +450,8 @@ def _safe_trash_entry(target: Path, allowed_parents: set[Path], protected_git_di
         raise ValueError(f"安全檢查失敗：不允許清理不在掃描範圍內的路徑 {target}")
     if (parent_resolved / target.name) in protected_git_dirs:
         raise ValueError(f"安全保護：拒絕清理專案 Git 已版控的 Skill 目錄 {target}")
+    if _is_capa_managed_copy(target):
+        raise ValueError(f"安全保護：拒絕透過清理工具刪除 CapaRepo 受管同步目錄 {target}（請改用 unlink）")
 
     if not target.exists() and not target.is_symlink():
         return "already_gone"

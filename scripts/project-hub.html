@@ -1509,6 +1509,7 @@
           <p class="subtitle">勾選專案需要的 Skill Bundles，撥動右側開關即可一鍵 Link / Unlink</p>
         </div>
         <div class="head-actions">
+          <button id="resyncAllProjectsBtn" class="btn" type="button">🔄 同步已掛載專案</button>
           <button id="openScanProjectsBtn" class="btn" type="button">🔎 掃描母資料夾加入專案</button>
           <button id="openAuditBtnProjects" class="btn" type="button">🧹 整理本機 Skills</button>
         </div>
@@ -1601,8 +1602,8 @@
               </ul>
               <h4>Link / Unlink 動作</h4>
               <ul>
-                <li><strong>Link</strong>：依勾選的 Bundles 展開對應 Skills，建立 <code>.capa/rules/</code> 與三家工具軟連結（<code>.agents/</code>、<code>.claude/</code>、<code>.gemini/</code>），並只寫入 <code>.git/info/exclude</code>（不動 <code>.gitignore</code>）。</li>
-                <li><strong>Unlink</strong>：乾淨移除所有軟連結、<code>.capa/</code> 與 exclude 紀錄。</li>
+                <li><strong>Link</strong>：依勾選的 Bundles 展開對應 Skills，建立 <code>.capa/rules/</code>，維持 Codex／Claude／Gemini 軟連結（<code>.agents/</code>、<code>.claude/</code>、<code>.gemini/</code>），並於 <code>.agent/skills/</code> 為 Antigravity (<code>agy</code>) 進行受管實體同步（macOS APFS CoW Clone／Linux Reflink／Windows 複製），全數僅寫入 <code>.git/info/exclude</code>（不動 <code>.gitignore</code>）。</li>
+                <li><strong>Unlink</strong>：乾淨移除所有受管軟連結、<code>.agent/skills/</code> 受管同步副本、<code>.capa/</code> 與 exclude 紀錄（保留專案自建實體 Skills）。</li>
               </ul>
             </div>
           </details>
@@ -2043,6 +2044,7 @@
       const pickBtn = document.getElementById("pickBtn");
       const pathInput = document.getElementById("pathInput");
       const addBtn = document.getElementById("addBtn");
+      const resyncAllProjectsBtn = document.getElementById("resyncAllProjectsBtn");
       const openScanProjectsBtn = document.getElementById("openScanProjectsBtn");
       const openAuditBtnProjects = document.getElementById("openAuditBtnProjects");
       const openAuditBtnSkills = document.getElementById("openAuditBtnSkills");
@@ -4491,6 +4493,21 @@
       });
 
       // ==================== OTHER EVENTS ====================
+      resyncAllProjectsBtn.addEventListener("click", async () => {
+        resyncAllProjectsBtn.disabled = true;
+        resyncAllProjectsBtn.textContent = "⏳ 同步中…";
+        try {
+          const res = await api("/api/projects/resync-all", "POST", {});
+          applyState(res);
+          const count = (res.syncedProjects || []).length;
+          showToast(count > 0 ? `✓ 已同步 ${count} 個已掛載專案（含 agy .agent/skills）` : "目前沒有已掛載的專案需要同步");
+        } catch (err) {
+          showToast("同步失敗：" + err.message);
+        } finally {
+          resyncAllProjectsBtn.disabled = false;
+          resyncAllProjectsBtn.textContent = "🔄 同步已掛載專案";
+        }
+      });
       sideSkillSearchInput.addEventListener("input", () => {
         sideSkillSearchQuery = sideSkillSearchInput.value;
         renderSkillsAccordion();

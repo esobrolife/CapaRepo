@@ -1201,6 +1201,13 @@ class HubHandler(BaseHTTPRequestHandler):
                 self.send_json(200, res)
                 return
 
+            if url_path == "/api/projects/resync-all":
+                synced = resync_linked_projects(None)
+                res = self.build_state()
+                res["syncedProjects"] = synced
+                self.send_json(200, res)
+                return
+
             # --- Bundles 管理與拖拉異動 ---
             if url_path == "/api/bundles/create":
                 bid = str(data.get("id") or "").strip().lower()
