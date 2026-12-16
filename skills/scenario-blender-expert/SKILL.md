@@ -4,11 +4,6 @@ description: "Use when doing any 3D work in Blender through Python or an MCP bri
 license: MIT
 ---
 
-## 本機整合規則（2026-11-05）
-
-先讀 [自主執行與精修分工](../art-production/references/companion-skills.md)。由代理完成操作與儲存；無參考時先建立設計基準；遵守 art-production 的階段外觀驗收及既有成本授權。下列上游流程如要求使用者操作軟體，改由代理使用可用工具執行，無法執行時如實回報。作者的測試結果不是本機驗證結果。
-
-
 # Blender expert (router and agent protocol)
 
 Expert-level Blender work is a loop, not a script: build big to small, and at every stage turn the
@@ -23,9 +18,9 @@ the gap.
 
 - **Live GUI Blender** (user's session over the MCP bridge), for anything interactive: real
   sculpt/paint brushes, weight painting, viewport screenshots. One short, idempotent script per call
-  returning a compact result dict. Get-or-create by name. Modify only task-authorized objects, preferably in a saved working copy; preserve unrelated scene content.
+  returning a compact result dict. Get-or-create by name. Never touch objects you did not create.
   Save a stage backup `bpy.ops.wm.save_as_mainfile(filepath=..., copy=True)` after each stage.
-- **Headless helper** `blender --background --factory-startup [file] --python-exit-code 1 -P x.py -- args`,
+- **Headless helper** `blender -b [file] --factory-startup --python-exit-code 1 -P x.py -- args`,
   for renders, audits, batch ops, anything when no bridge is up. Use `--factory-startup` so the
   user's add-ons and preferences stay out of the run (an add-on can call the network or change
   defaults); the Scenario Blender Plugin's headless server,
@@ -33,14 +28,17 @@ the gap.
   the extension loaded. Without `--python-exit-code` a failing script still exits 0. Print a final
   machine-readable result line.
 
-Prefer background work on saved copies. If a required interactive operation is supported by the agent's available UI tools or a connected bridge, the agent may operate Blender directly without asking the user to open, click or save it. Preserve unrelated sessions and use one Blender process per task at a time. If no agent-controlled channel supports the operation, report the missing capability rather than handing it to the user.
+Never open your own GUI Blender window to test things on the user's machine: windows steal focus and
+pile up. Live work goes through the user's already-running Blender; everything else runs headless,
+one Blender process at a time per agent (other sessions may be rendering on the same machine).
 
 **Live channel: the Scenario Blender Plugin.** When the user's Blender runs the Scenario Blender
 Plugin, its local MCP server `scenario-blender` is the bridge. Setup, quotes, generation and placing
-results are the `scenario-blender` skill's work; this section covers the bpy side (guide at
-[blender.scenario.com](https://blender.scenario.com/)). Its tool names differ from other Blender MCP
-servers: there is no `execute_blender_code`, `get_scene_info`, `get_viewport_screenshot` or
-`import_asset`.
+results are the `scenario-blender` skill's work (it installs from the plugin's
+[repository](https://github.com/scenario-labs/blender-plugin), so `skill_get` cannot fetch it); this
+section covers the bpy side (guide at [blender.scenario.com](https://blender.scenario.com/)). Its
+tool names differ from other Blender MCP servers: there is no `execute_blender_code`,
+`get_scene_info`, `get_viewport_screenshot` or `import_asset`.
 
 | Step                          | Plugin tool and main arguments                                                                                                                 |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -54,7 +52,8 @@ Read each tool's input schema from the server before its first call: it is the r
 optional arguments.
 
 - `execute_python` stays off until the user enables **Allow connected agents to run Python** in the
-  plugin preferences. A `PermissionError` means ask for it or stay on the specific tools. A rejected action must not be retried under another spelling. Respect the permission boundary and use only a materially safer permitted alternative.
+  plugin preferences. A `PermissionError` means ask for it or stay on the specific tools. A refused
+  spelling (quit, factory reset, file deletion) changed nothing: rewrite the call.
 - Budget every call: the plugin stops a call after 120 s and some agent clients stop waiting after
   60 s. Make one logical change per call, so one Undo reverts it, and send bakes, QuadriFlow on
   dense meshes, turntables, playblasts and final renders to a headless Blender working on a saved
@@ -64,7 +63,8 @@ optional arguments.
 - The plugin's tools never save the user's own file. The live channel's stage backup
   (`save_as_mainfile(..., copy=True)` through `execute_python`) writes a separate file and leaves
   the open file and its unsaved state alone: it is also the saved copy that headless work starts
-  from. Save the authorized working copy yourself at milestones and verify it reopens. Do not make user-operated saving part of the production workflow.
+  from. Ask the user to save their own file at milestones; with no one to ask, keep working from the
+  copies and say in the report that the open file is still unsaved.
 
 Check `bpy.app.version` first; this skill set targets 5.2 LTS, while the Scenario Blender Plugin
 also runs on 5.0 and 5.1 (`scene_summary` reports the version), so check the version timeline in the
@@ -138,22 +138,28 @@ textures).
     `print`, the Roblox 20,000-triangle mesh limit (checked 2026-10-18).
   - Returns `{pass, errors, warnings, per_object}`. Tolerances scale with the asset's diagonal.
     UV-seam splits from a glTF import are welded for the checks, so seams never read as holes.
-  - Gate separate props one by one: every prop but the largest reads as floating.
+  - Gate separate props one by one: every prop but the largest reads as floating. Pieces that each
+    rest on the floor (a rack's hoops, a scatter of stones) are one asset: pass `ground=0.0` (the
+    floor's z), and any part not connected to the floor group floats, however large.
   - CLI, exit code 2 on failure:
-    `blender -b --factory-startup --python-exit-code 1 -P bx_audit.py -- --deliverable [--import model.glb | --objects A B] --profile game [--json out.json]`.
+    `blender -b --factory-startup --python-exit-code 1 -P bx_audit.py -- --deliverable [--import model.glb | --objects A B] --profile game [--ground 0] [--json out.json]`.
   - Fixes: apply scale (`obj.data.transform(Matrix.Diagonal(obj.scale).to_4x4())`, then
     `obj.scale = (1, 1, 1)`; a scale the message puts on a parent: select the parent and its
     children, `bpy.ops.object.transform_apply(scale=True)`), `bmesh.ops.recalc_face_normals` for
     inside-out parts, `bmesh.ops.reverse_faces` for faces pointing inward
     (`per_object[name]["inward_faces_at"]`), delete or offset the hidden face of a z-fighting pair,
-    join or move floating parts, delete fragments.
+    move floating parts until they touch, delete fragments. A floating error names the nearest part:
+    `Sign: floating, 0.15 from Hoop_2`. Joining objects does not connect them: the gate then reports
+    a floating fragment.
   - Engines cull back faces: to see what they draw, render
     `bx_review.review(parts, out, culling=True)` (magenta shows through a face pointing inward) and
     compare with a sheet without.
 - `bx_review.py`: `review(objs, out_dir, views, modes, culling=False)` takes objects or names and
   writes one contact sheet (rows = modes, cols = views) in a temporary scene, user settings
   untouched; `playblast(out_path, res_pct=50)`; `turntable(obj, out_path, frames=72, res=720)`. Only
-  `review` has a command line: call the others from a short wrapper script.
+  `review` has a command line, with names comma-separated (unlike `bx_audit`'s):
+  `blender -b f.blend --factory-startup --python-exit-code 1 -P bx_review.py -- --objects A,B --out review_dir --res 400 [--culling 1]`.
+  Call the others from a short wrapper script.
 - `bx_gui.py`: real brushes in a live session: `set_view`, `activate_brush(mode, name)`,
   `stroke(mode, world_points, size, strength)`, `run(op, **kw)`, `set_paint_color`, `screenshot`.
 
@@ -189,6 +195,3 @@ Blender. Check the path in the first call (`result["ok"] = os.path.isdir(path)`)
   script.
 - `references/blender-5.2-deltas.md`: full, cited list of what changed from 2.8x to 5.2 per domain
   (load before writing code from memory or following an old tutorial).
-
-
-來源：https://github.com/scenario-labs/skills/tree/main/skills/dcc/blender/scenario-blender-expert 。2026-11-05 安裝前已適配本機自主操作規則；保留上游輔助檔案，未宣稱本機 Blender runtime 已通過驗證。
