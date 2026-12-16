@@ -1359,6 +1359,28 @@
       font-size: 0.76rem;
     }
 
+    /* User-level entry points are separate from project-specific bundles. */
+    .rule-entry {
+      background: var(--surface);
+      border-block: 1px solid var(--border);
+      margin-bottom: 14px;
+      padding: 12px 16px;
+      font-size: 0.88rem;
+    }
+    .rule-entry summary { cursor: pointer; font-weight: 700; }
+    .rule-entry summary span { margin-left: 8px; font-weight: 500; color: var(--text-muted); }
+    .rule-entry summary:focus-visible, .rule-entry button:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 3px;
+    }
+    .rule-entry p { margin: 8px 0 12px; color: var(--text-muted); max-width: 78ch; }
+    .rule-target {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border);
+    }
+    .rule-target button { min-height: 36px; scroll-margin-block: 180px 80px; }
+    .rule-target small { display: block; overflow-wrap: anywhere; color: var(--text-muted); }
+    .rule-target:last-child { padding-bottom: 0; }
+
     /* Onboarding & Local Audit */
     .onboarding-card {
       background: linear-gradient(135deg, color-mix(in srgb, var(--accent-soft) 55%, var(--surface)), var(--surface));
@@ -1515,6 +1537,12 @@
         </div>
       </div>
 
+      <details id="ruleEntry" class="rule-entry" hidden>
+        <summary>AI 共用規則<span id="ruleSummary" aria-live="polite"></span></summary>
+        <p>未掛載的專案也能讀取通用規則。啟用只會在使用者檔案加入指令，保留原文。請開新對話套用。</p>
+        <div id="ruleTargets"></div>
+      </details>
+
       <!-- 首次起步 3 步驟引導（清單為空時自動出現） -->
       <section id="onboardingCard" class="onboarding-card" hidden>
         <div class="onboarding-head">
@@ -1532,7 +1560,7 @@
           </div>
           <div class="ob-step">
             <div class="ob-step-num">③ 勾選 Bundles 一鍵 Link</div>
-            <div style="color:var(--text-muted);">為每個專案勾選需要的 Bundles 並撥動右側開關至 ON，三家工具立即同步生效（重開新 Session 即可讀取）。</div>
+            <div style="color:var(--text-muted);">為每個專案勾選需要的 Bundles 並撥動右側開關至 ON，四種工具同步掛載，開新對話後生效。</div>
           </div>
         </div>
       </section>
@@ -2294,7 +2322,58 @@
         }
       }
 
+      const ruleEntry = document.getElementById("ruleEntry");
+      const ruleTargets = document.getElementById("ruleTargets");
+
+      function renderRules(rows) {
+        if (!rows) return;
+        const active = rows.filter(r => r.state === "on").length;
+        if (ruleEntry.hidden) ruleEntry.open = active === 0 || rows.some(r => r.state === "moved");
+        ruleEntry.hidden = false;
+        document.getElementById("ruleSummary").textContent =
+          active === 0 ? "設定新專案的讀取入口" : `已啟用 ${active} / ${rows.length} 個入口`;
+        ruleTargets.replaceChildren();
+        for (const item of rows) {
+          const row = document.createElement("div");
+          row.className = "rule-target";
+          const info = document.createElement("div");
+          const title = document.createElement("strong");
+          const detail = document.createElement("small");
+          title.textContent = item.label;
+          detail.textContent = item.message || item.path;
+          info.append(title, detail);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.dataset.tool = item.id;
+          const enabled = item.state === "on";
+          btn.className = enabled ? "btn btn-sm" : "btn btn-sm btn-primary";
+          btn.disabled = item.state === "blocked";
+          btn.textContent = ({on: "停用", off: "啟用", moved: "更新路徑", blocked: "需檢查"})[item.state];
+          btn.setAttribute("aria-label", btn.textContent + " " + item.label + " 共用規則");
+          btn.addEventListener("click", async () => {
+            const msg = enabled ? "只會移除 CapaRepo 管理的讀取指令。" :
+              "會加入或更新讀取指令，所有使用此檔案的新對話都會受影響。";
+            if (!confirm(`${btn.textContent} ${item.label} 共用規則？\n${msg}\n\n${item.path}`)) return;
+            btn.disabled = true;
+            try {
+              const updated = await api("/api/ai-rules", "POST", {
+                tool: item.id, action: enabled ? "disable" : "enable"
+              });
+              renderRules(updated.aiRules);
+              ruleTargets.querySelector(`button[data-tool="${item.id}"]`)?.focus();
+              document.getElementById("ruleSummary").textContent += " · 已儲存";
+            } catch (err) {
+              btn.disabled = false;
+              showToast("未能更新共用規則。" + err.message);
+            }
+          });
+          row.append(info, btn);
+          ruleTargets.append(row);
+        }
+      }
+
       function applyState(res) {
+        renderRules(res.aiRules);
         projects = res.projects || [];
         bundles = res.bundles || ["default"];
         bundlesDetail = res.bundlesDetail || {};

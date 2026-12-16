@@ -2,9 +2,23 @@
 
 > 📚 **線上閱讀公開知識庫**：[https://esobrolife.github.io/CapaRepo/knowledge/](https://esobrolife.github.io/CapaRepo/knowledge/)
 
-基於 **Home Repo Pattern 改進版（混合架構）** 的個人公開共用設定、Skills／Bundles 與 Plugins 管理系統，支援 **Codex**、**Antigravity (agy)** 與 **Claude Code**，並支援 **macOS / Windows / Linux** 跨平台運作。
+基於 **Home Repo Pattern 改進版（混合架構）** 的個人公開共用設定、Skills／Bundles 與 Plugins 管理系統，支援 **Codex**、**Claude Code**、**Gemini CLI** 與 **Antigravity (agy)**，並支援 **macOS / Windows / Linux** 跨平台運作。
 
 ---
+
+## 讓新專案讀到共用規則
+
+開啟「專案掛載管理」→「專案掛載」→「AI 共用規則」，確認路徑後為使用的工具啟用一次，再開新對話。下載及開啟面板不會自行修改 AI 設定。入口會指示助手在新專案讀取 [通用規則](docs/rules/base.md) 和 [編碼慣例](docs/coding-standards.md)，即使專案尚未掛載也適用。建立技能或寫入知識前再核對最新歸位規則。
+
+| 工具 | 預設使用者指令檔 |
+| --- | --- |
+| [Codex](https://developers.openai.com/codex/guides/agents-md/) | `~/.codex/AGENTS.md`，支援 `CODEX_HOME` |
+| [Claude Code](https://code.claude.com/docs/en/memory) | `~/.claude/CLAUDE.md`，支援 `CLAUDE_CONFIG_DIR` |
+| [Gemini CLI](https://google-gemini.github.io/gemini-cli/docs/cli/gemini-md.html) 與 [Antigravity](https://antigravity.google/docs/rules/) | 共用 `~/.gemini/GEMINI.md`，一次啟用或停用 |
+
+每個入口只附加一段帶標記的讀取指令，總庫需保持可讀。移動總庫後在新位置開面板更新路徑。停用只移除這段，手改過的區塊須先核對。面板狀態表示本機入口已設定，工具的自訂檔名、優先指令、讀取限制與工作區授權仍會影響實際載入。可在全新專案詢問「你讀到哪份 CapaRepo 規則？自製技能要放哪裡？」並核對實際讀檔紀錄。
+
+要使用技能選單或公司補充規則，仍依專案選擇掛載。通用分組含 [eso-architect](skills/eso-architect/SKILL.md)，可用於系統設計、辨識過度設計與交付風險。已自訂分組時請核對個人設定。知識頁由 [eso-knowledge-author](skills/eso-knowledge-author/SKILL.md) 製作，新增預設私人。
 
 ## 核心特色
 
@@ -79,6 +93,8 @@ CapaRepo/
 ├── knowledge/                      # 公開知識庫同步區（開啟 index.html 可離線閱讀）
 ├── .github/workflows/validate.yml  # GitHub Actions 自動化規範檢查
 └── scripts/
+    ├── ai_rules.py                 # 使用者層級規則入口，支援啟用、檢視及停用
+    ├── read_rules.py               # 唯讀核對總庫與專案掛載規則
     ├── capa_core.py                # 共用核心（設定自動遷移、平放掃描、bundles.json 與更新日期）
     ├── local_audit.py              # 母目錄專案批次掃描與本機舊 Skills 盤點／納管／安全清理
     ├── plugin_manager.py           # 三家工具官方 Plugin CLI 橋接模組（claude / agy / codex）
@@ -101,7 +117,8 @@ CapaRepo/
    * **macOS**：雙擊 `開啟專案掛載管理.command`
    * **Windows**：雙擊 `開啟專案掛載管理.bat`
    * **Linux / 終端機**：`python3 scripts/project-hub.py`
-3. 依畫面 3 步驟完成收編與掛載：
+3. 在「AI 共用規則」為常用工具啟用讀取入口。若只需要通用規則，開新對話即可。
+4. 需要各專案的技能與補充規則時，依畫面 3 步驟完成收編與掛載。
    * **① 批次建立專案清單**：點 **「🔎 掃描母資料夾加入專案」** 選你的開發總目錄，自動找出全部 Git 專案（並標註內含多少本地 Skills），勾選一次加入。
    * **② 盤點與整理舊 Skills**：點 **「🧹 整理本機 Skills」** 盤點五大工具全域與已加入專案內的舊副本（自動保護專案 Git 已版控 Skills，並自動分離已由啟用中 Plugin 提供的舊副本）——重複項一鍵安全移至垃圾桶、獨立本機獨有項自主勾選納管至 `.local-skills/`。
    * **③ 勾選 Bundles 一鍵 Link**：在 **`🔗 專案掛載`** 為專案勾選 Bundles 並撥動開關至 **ON**；需要微調分組或管理三家工具 Plugins 時，切到 **`🧩 Skills 與 Bundles`** 或 **`🔌 Plugins 管理`** 即可。
@@ -123,6 +140,14 @@ CapaRepo/
 若習慣用 CLI 操作，也可直接呼叫 `setup_links.py` 與 `validate_repo.py`：
 
 ```bash
+# 唯讀檢視入口，按需針對 codex、claude、gemini 或 all 啟用及停用
+python3 scripts/ai_rules.py status
+python3 scripts/ai_rules.py enable codex
+# 若要撤回，執行 python3 scripts/ai_rules.py disable codex
+
+# 唯讀核對規則，未掛載的專案也可用
+python3 -B scripts/read_rules.py /path/to/your-project
+
 # 預設只掛載 default bundle
 python3 scripts/setup_links.py link /path/to/your-project
 

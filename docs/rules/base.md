@@ -1,6 +1,6 @@
 # 通用核心規則（Base Rules）
 
-本文件為所有專案通用的核心工作規範，適用於 **Codex**、**Antigravity (agy)** 與 **Claude Code**。
+本文件為所有專案通用的核心工作規範，適用於 **Codex**、**Antigravity (agy)**、**Gemini CLI** 與 **Claude Code**。
 
 ---
 
@@ -10,7 +10,11 @@
 - `CLAUDE.md` 僅使用 `@AGENTS.md` 引入，避免維護兩份重複規則。
 - 新增或修改通用規則時，只需更新 `docs/rules/base.md`（或對應模組規則檔）。
 
----
+### 跨專案讀取入口
+
+使用者可在掛載管理面板按工具啟用共用規則。僅在本機使用者指令檔中保留總庫位置與讀取指令。專案設定、私人規則、憑證及技能內容不寫入全域檔。未掛載的新專案也可讀通用規則，只有已掛載的專案才套用該專案選取的補充規則。這不授權自動掛載、擴權或改寫專案檔案。
+
+每次建立、引入或更新 Skill 及寫入知識庫前，先讀本檔最新的對應章節，再決定落點。可用 `python3 -B scripts/read_rules.py <目標專案>` 唯讀查核，或手動核對主檔與設定中的必要目錄欄位。不要執行環境設定檔。掛載失效或來源矛盾時，先定位正確主檔，勿退回工具的全域安裝預設或將私有資料暫放公開位置。
 
 ## 2. 混合啟動原則（Home Repo Pattern 改進版）
 
@@ -89,12 +93,12 @@
 - **互動元件**：遇到適合參數試算或情境模擬的主題（例如 EPS × PE 試算股價、報酬率試算、方案比較），主動在 `index.html` 加入原生 HTML/JS 互動元件（如 `<input type="range">` 滑桿即時連動計算結果），並於 Frontmatter 標記 `interactive: true`。
 
 ### 5.4 自動更新總覽入口、公開同步與漸進式揭露
-- 每次新增、修改、搬移或刪除知識後，Agent **必須執行**：
+- 每次新增、修改、搬移或刪除知識後，確認知識庫與公庫目錄均有效。匯出會重建目的分類目錄，先保護未保存的更動，必要時用全新隔離目錄預演。確認後執行下列命令。
   ```bash
-  python3 "${KNOWLEDGE_DIR}/scripts/build-index.py"
-  python3 "${KNOWLEDGE_DIR}/scripts/export-public.py"
+  python3 "${KNOWLEDGE_DIR:?}/scripts/build-index.py" &&
+  python3 "${KNOWLEDGE_DIR:?}/scripts/export-public.py" "${CAPA_REPO_DIR:?}/knowledge"
   ```
-  以自動同步更新總覽入口資料 `manifest.js`、純文字索引 `_index.md`，以及將標記 `visibility: public` 的知識同步至 `CapaRepo/knowledge/`。
+  核對總覽入口資料 `manifest.js`、純文字索引 `_index.md`，以及將標記 `visibility: public` 的知識同步至 `CapaRepo/knowledge/`。
 - 使用者亦可在瀏覽器透過 `開啟知識庫.command` 打開總覽頁，直接點擊卡片上的「公開／私人」開關一鍵切換並自動同步。
 - **漸進式檢索**：日常寫程式不預設載入整個知識庫；需要查詢知識時，先讀 `${KNOWLEDGE_DIR}/_index.md` 定位，再只讀取需要的 `note.md`。
 
@@ -102,22 +106,23 @@
 
 ## 6. Skill 尋找、安裝與自動歸位規範（所有 Agent 自動遵守）
 
-當使用者要求「尋找並安裝某個方面的 Skill」或「建立新 Skill」時，任何 Agent（Codex / agy / Claude Code）**必須**依以下 4 步自動歸位，避免 Skill 四散且不同步：
+當使用者要求「尋找並安裝某個方面的 Skill」或「建立新 Skill」時，任何 Agent（Codex / Claude Code / Gemini CLI / Antigravity）**必須**依以下 4 步自動歸位，避免 Skill 四散且不同步：
 
 1. **禁止散裝至單一工具全域目錄**：
    - 除非使用者明確指定，否則**不要**直接把新 Skill 塞進 `~/.codex/skills/`、`~/.claude/skills/` 或 `~/.gemini/skills/`。
-   - 先讀取 `.capa/.local.env` 或 `CapaRepo/.local.env` 定位 `CAPA_REPO_DIR` 與 `PRIVATE_REPO_DIR`。
+   - 只讀取 `.capa/.local.env` 或 `CapaRepo/.local.env` 的必要目錄欄位。純公版未設定時，以讀到本檔的總庫為公庫根目錄。沒有私人庫時，不把私人技能或知識改存到公庫。
 2. **自動判斷落點（平放總庫 ＋ `bundles.json` 分組）**：
    - **公開可分享的外部／自製 Skill** → 放入 `${CAPA_REPO_DIR}/skills/<skill-name>/`，並依領域加入 `bundles.json` 對應的 Bundle（公版預設加入 `${CAPA_REPO_DIR}/bundles.json`，個人使用加入個人 `bundles.json`）。
    - **含個人私密語料、個人風格或公司機密的 Skill** → 放入 `${PRIVATE_REPO_DIR}/private-skills/<skill-name>/`，並加入 `${PRIVATE_REPO_DIR}/private-config/bundles.json` 對應的 Bundle。
    - **僅本機試用的外部 Skill** → 可直接於專案掛載管理面板「🧩 Skills 與 Bundles → ➕ 從 GitHub 匯入」裝入 `.local-skills/<skill-name>/`（不進 Git）。
+   - 安裝或更新前查重三層來源，修改主檔，保留原有變更。個人分組檔存在時會優先於公版整份生效，分開核對公版與實際生效的分組，勿用公版覆寫個人選擇。
    - 若歸屬哪個 Bundle 不明確，先簡短向使用者確認一次再更新 `bundles.json`。
 3. **套用命名與衛生標準**：
    - **自製 Skill**：資料夾名與 `SKILL.md` 的 `name` 一律加 `eso-` 前綴。
    - **外部引入 Skill**：保留原名、附帶 `SOURCE.md`（記錄來源網址、安裝日期、授權與有無微調）並保留原 `LICENSE`。
    - **清理雜檔**：嚴禁將 `node_modules/`、`.git/`、`__pycache__/` 或巢狀重複的 Skill 目錄納入倉庫。
 4. **即時同步生效**：
-   - 若當前工作目錄為已掛載 CapaRepo 的專案（存在 `.capa/linked-manifest.txt`），安裝後依該專案既有 Bundles 重跑一次 `setup_links.py`（或提示使用者於專案掛載管理面板勾選對應 Bundle），讓三家工具立即同步生效。
+   - 若當前工作目錄為已掛載 CapaRepo 的專案（存在 `.capa/linked-manifest.txt`），安裝後依該專案既有 Bundles 重跑一次 `setup_links.py`（或提示使用者於專案掛載管理面板勾選對應 Bundle），同步四種工具。檢查 manifest、三組連結與受管實體副本。未選該組或尚未重開對話時如實說明。
 
 ---
 

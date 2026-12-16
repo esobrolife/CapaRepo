@@ -9,6 +9,8 @@
 - 編碼與開發慣例：`docs/coding-standards.md`
 - 術語表：`docs/glossary.md`
 
+建立、收錄、更新技能或寫入知識庫前，先重讀現行 [通用規則](docs/rules/base.md) 對應章節並確認實際落點。可從總庫執行 `python3 -B scripts/read_rules.py <目標專案>` 核對來源。製作工具的預設輸出目錄不取代規則。
+
 ## 本機私有擴充（可選）
 
 若本機存在未版控的 `.local.env`：

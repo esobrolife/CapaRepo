@@ -34,6 +34,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+import ai_rules
 import capa_core as core
 import local_audit
 import plugin_manager as pm
@@ -970,6 +971,7 @@ class HubHandler(BaseHTTPRequestHandler):
             "missingExternalIds": sorted(missing_external),
             "localAuditSummary": audit_quick,
             "projects": enrich_projects(items),
+            "aiRules": ai_rules.status(),
         }
         notices = core.consume_migration_notices()
         if notices:
@@ -1029,6 +1031,7 @@ class HubHandler(BaseHTTPRequestHandler):
             raw = HTML_FILE.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("X-Frame-Options", "DENY")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
@@ -1091,6 +1094,20 @@ class HubHandler(BaseHTTPRequestHandler):
         url_path = urllib.parse.urlsplit(self.path).path
 
         try:
+            if url_path == "/api/ai-rules":
+                host = self.headers.get("Host", "")
+                port = self.server.server_port
+                if (host not in (f"127.0.0.1:{port}", f"localhost:{port}")
+                        or self.headers.get("Origin") != f"http://{host}"
+                        or self.headers.get_content_type() != "application/json"):
+                    self.send_json(403, {"ok": False, "error": "請從本機管理面板操作。"})
+                    return
+                if not isinstance(data, dict) or set(data) != {"tool", "action"}:
+                    raise ValueError("請指定工具及操作。")
+                ai_rules.update(data["tool"], data["action"])
+                self.send_json(200, {"ok": True, "aiRules": ai_rules.status()})
+                return
+
             # --- 專案掛載管理 ---
             if url_path == "/api/pick-folder":
                 selected = pick_folder_cross_platform()
