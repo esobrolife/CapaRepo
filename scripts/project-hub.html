@@ -1368,7 +1368,7 @@
       font-size: 0.88rem;
     }
     .rule-entry summary { cursor: pointer; font-weight: 700; }
-    .rule-entry summary span { margin-left: 8px; font-weight: 500; color: var(--text-muted); }
+    .rule-entry summary span { display: inline-block; margin-left: 8px; font-weight: 500; color: var(--text-muted); }
     .rule-entry summary:focus-visible, .rule-entry button:focus-visible {
       outline: 2px solid var(--accent); outline-offset: 3px;
     }
@@ -1538,8 +1538,8 @@
       </div>
 
       <details id="ruleEntry" class="rule-entry" hidden>
-        <summary>AI 共用規則<span id="ruleSummary" aria-live="polite"></span></summary>
-        <p>未掛載的專案也能讀取通用規則。啟用只會在使用者檔案加入指令，保留原文。請開新對話套用。</p>
+        <summary>AI 自動讀取 CapaRepo 規則<span id="ruleSummary" aria-live="polite"></span></summary>
+        <p>啟用後，AI 會在新對話中收到讀取通用規則的指令，尚未掛載的專案也適用。<br>停用只會移除自動讀取指令，<strong>規則檔、Skills 和既有專案掛載都會保留。</strong></p>
         <div id="ruleTargets"></div>
       </details>
 
@@ -1649,6 +1649,7 @@
         <div class="head-actions">
           <button id="openImportBtn" class="btn btn-primary" type="button">➕ 從 GitHub 匯入</button>
           <button id="openAuditBtnSkills" class="btn" type="button">🧹 整理本機 Skills</button>
+          <button id="updateAllBtn" class="btn" type="button">⬆️ 全部更新</button>
           <button id="checkUpdatesBtn" class="btn" type="button">🔍 檢查更新</button>
           <button id="restoreExternalBtn" class="btn" type="button">↻ 還原外部清單</button>
           <a class="btn" href="https://skills.sh/" target="_blank" rel="noopener noreferrer">🌐 逛逛外部市集</a>
@@ -2044,7 +2045,7 @@
       let bundleDialogMode = "create"; // 'create' | 'edit'
       let promotingSkillId = null;
       let deletingSkillId = null;
-      let updatingSkillId = null;
+      let updatingSkillIds = [];
 
       // Elements
       const tabBtnProjects = document.getElementById("tabBtnProjects");
@@ -2118,6 +2119,7 @@
       const goManageSkillsBtn = document.getElementById("goManageSkillsBtn");
 
       const openImportBtn = document.getElementById("openImportBtn");
+      const updateAllBtn = document.getElementById("updateAllBtn");
       const checkUpdatesBtn = document.getElementById("checkUpdatesBtn");
       const restoreExternalBtn = document.getElementById("restoreExternalBtn");
       const openCreateBundleBtn = document.getElementById("openCreateBundleBtn");
@@ -2331,7 +2333,9 @@
         if (ruleEntry.hidden) ruleEntry.open = active === 0 || rows.some(r => r.state === "moved");
         ruleEntry.hidden = false;
         document.getElementById("ruleSummary").textContent =
-          active === 0 ? "設定新專案的讀取入口" : `已啟用 ${active} / ${rows.length} 個入口`;
+          active === rows.length && active > 0 ? "已設定全部 AI 讀取入口" :
+          rows.every(r => r.state === "off") ? "尚未設定自動讀取" :
+          `已設定 ${active} / ${rows.length} 個自動讀取入口`;
         ruleTargets.replaceChildren();
         for (const item of rows) {
           const row = document.createElement("div");
@@ -2348,12 +2352,12 @@
           const enabled = item.state === "on";
           btn.className = enabled ? "btn btn-sm" : "btn btn-sm btn-primary";
           btn.disabled = item.state === "blocked";
-          btn.textContent = ({on: "停用", off: "啟用", moved: "更新路徑", blocked: "需檢查"})[item.state];
-          btn.setAttribute("aria-label", btn.textContent + " " + item.label + " 共用規則");
+          btn.textContent = ({on: "停用自動讀取", off: "啟用自動讀取", moved: "更新讀取路徑", blocked: "需檢查"})[item.state];
+          btn.setAttribute("aria-label", item.label + "，" + btn.textContent);
           btn.addEventListener("click", async () => {
-            const msg = enabled ? "只會移除 CapaRepo 管理的讀取指令。" :
-              "會加入或更新讀取指令，所有使用此檔案的新對話都會受影響。";
-            if (!confirm(`${btn.textContent} ${item.label} 共用規則？\n${msg}\n\n${item.path}`)) return;
+            const msg = enabled ? "只會移除 CapaRepo 的自動讀取指令。規則檔、Skills 和既有專案掛載都會保留。" :
+              "會在下方的使用者指令檔加入或更新 CapaRepo 讀取指令，保留其他內容。尚未掛載的專案也適用。";
+            if (!confirm(`要為 ${item.label} ${btn.textContent}嗎？\n${msg}\n變更會從新對話開始生效。\n\n${item.path}`)) return;
             btn.disabled = true;
             try {
               const updated = await api("/api/ai-rules", "POST", {
@@ -2361,10 +2365,10 @@
               });
               renderRules(updated.aiRules);
               ruleTargets.querySelector(`button[data-tool="${item.id}"]`)?.focus();
-              document.getElementById("ruleSummary").textContent += " · 已儲存";
+              document.getElementById("ruleSummary").textContent += " · 新對話生效";
             } catch (err) {
               btn.disabled = false;
-              showToast("未能更新共用規則。" + err.message);
+              showToast("未能更新自動讀取設定。" + err.message);
             }
           });
           row.append(info, btn);
@@ -3582,7 +3586,9 @@
       });
 
       // ==================== CHECK & UPDATE FROM UPSTREAM ====================
-      checkUpdatesBtn.addEventListener("click", async () => {
+      checkUpdatesBtn.addEventListener("click", checkUpdates);
+      async function checkUpdates() {
+        updateAllBtn.disabled = true;
         checkUpdatesBtn.disabled = true;
         checkUpdatesBtn.textContent = "⏳ 檢查中...";
         try {
@@ -3608,21 +3614,45 @@
           checkUpdatesBtn.textContent = "🔍 檢查更新";
         } finally {
           checkUpdatesBtn.disabled = false;
+          updateAllBtn.disabled = false;
+        }
+      }
+
+      const updateNotice = "會覆蓋上游有新版的內容並同步掛載專案。每個儲存庫自動 commit、push 一次。外部快取只提交已納入版控的來源清單。";
+
+      updateAllBtn.addEventListener("click", async () => {
+        updateAllBtn.disabled = true;
+        try {
+          if (!skills.some(s => skillUpdatesMap[s.id]?.hasUpdate)) await checkUpdates();
+          const targets = skills.filter(s => skillUpdatesMap[s.id]?.hasUpdate);
+          if (!targets.length) return;
+          updatingSkillIds = targets.map(s => s.id);
+          const items = targets.map(s => {
+            const note = s.sourceInfo?.localModifications;
+            return `<li>${escapeHtml(s.id)}${note ? " — " + escapeHtml(note) : ""}</li>`;
+          });
+          updateSkillBody.innerHTML = `<strong>更新全部 ${targets.length} 個 Skills？</strong>
+            <ul>${items.join("")}</ul><div class="callout">${updateNotice}</div>`;
+          updateSkillDialog.showModal();
+        } finally {
+          updateAllBtn.disabled = false;
         }
       });
 
-      async function performUpstreamUpdate(skillId) {
-        const res = await api("/api/skills/update-from-upstream", "POST", { skillId });
-        const ur = res.updateResult || {};
-        skillUpdatesMap[skillId] = {
-          status: "up_to_date",
-          hasUpdate: false,
-          upstreamCommit: ur.commit || "",
-          upstreamDate: ur.date || "",
-        };
+      async function performUpstreamUpdate(skillIds) {
+        const res = await api("/api/skills/update-from-upstream", "POST", { skillIds });
+        const { updated, errors, pushed, syncedProjects } = res.updateResult;
+        for (const item of updated) {
+          skillUpdatesMap[item.skillId] = {
+            status: "up_to_date", hasUpdate: false,
+            upstreamCommit: item.commit, upstreamDate: item.date,
+          };
+        }
         applyState(res);
-        const repoTip = ur.source !== "external" ? "（在 Git Repo 內，建議用 git diff 確認變更）" : "";
-        showToast(`✓ 已更新「${skillId}」至最新（${ur.commit || "latest"}）${repoTip}${formatSyncedSuffix(ur.syncedProjects)}`);
+        const summary = `已更新 ${updated.length} 個 Skill${formatSyncedSuffix(syncedProjects)}` +
+          (pushed.length ? "，已推送至 " + pushed.join("、") : "");
+        if (errors.length) alert([summary, ...errors].join("\n"));
+        else showToast("✓ " + summary);
       }
 
       async function handleUpdateSkillClick(skill, btnEl) {
@@ -3630,7 +3660,7 @@
           btnEl.disabled = true;
           btnEl.textContent = "⏳ 更新中...";
           try {
-            await performUpstreamUpdate(skill.id);
+            await performUpstreamUpdate([skill.id]);
           } catch (err) {
             showToast("更新失敗：" + err.message);
             renderSkillLibrary();
@@ -3638,11 +3668,11 @@
           return;
         }
         // Repo 內的 Skill 顯示確認視窗，特別提醒 Local Modifications
-        updatingSkillId = skill.id;
+        updatingSkillIds = [skill.id];
         const info = skill.sourceInfo || {};
         const upd = skillUpdatesMap[skill.id];
         const modNote = info.localModifications && !info.localModifications.startsWith("無")
-          ? `<div class="callout callout-warn"><strong>⚠️ 注意本機適配紀錄：</strong>${escapeHtml(info.localModifications)}<br />直接從上游覆蓋將會還原為上游原版，更新後請用 <code>git diff</code> 檢查並視需要保留本機調整。</div>`
+          ? `<div class="callout callout-warn"><strong>⚠️ 注意本機適配紀錄：</strong>${escapeHtml(info.localModifications)}<br />直接從上游覆蓋將會還原為上游原版，請先確認可捨棄上述調整。</div>`
           : "";
         const upDetail = upd && upd.upstreamCommit
           ? `<div style="margin-top:4px;"><strong>上游最新提交：</strong><code>${escapeHtml(upd.upstreamCommit)}</code>（${escapeHtml(upd.upstreamDate || "")}）${upd.upstreamMessage ? " — " + escapeHtml(upd.upstreamMessage) : ""}</div>`
@@ -3655,18 +3685,17 @@
             <div style="margin-top:4px; word-break:break-all;"><strong>本機位置：</strong><code>${escapeHtml(skill.path)}</code></div>
             ${upDetail}
           </div>
-          <span class="form-hint">更新會自動保留並更新 <code>SOURCE.md</code>，且同步重刷已掛載專案；變更不會自動 commit，方便你先用 <code>git diff</code> 檢視。</span>
+          <span class="form-hint">${updateNotice}</span>
         `;
         updateSkillDialog.showModal();
       }
 
       confirmUpdateSkillBtn.addEventListener("click", async () => {
-        if (!updatingSkillId) return;
-        const sid = updatingSkillId;
+        if (!updatingSkillIds.length) return;
         confirmUpdateSkillBtn.disabled = true;
         confirmUpdateSkillBtn.textContent = "⏳ 更新中...";
         try {
-          await performUpstreamUpdate(sid);
+          await performUpstreamUpdate(updatingSkillIds);
           updateSkillDialog.close();
         } catch (err) {
           showToast("更新失敗：" + err.message);

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import atexit
 import concurrent.futures
+import filecmp
 import json
 import mimetypes
 import os
@@ -802,14 +803,135 @@ def check_skills_updates(skill_ids: list[str] | None = None) -> dict:
     }
 
 
-def update_skill_from_upstream(skill_id: str) -> dict:
-    """從上游 Git Repo 更新單支 Skill（支援外部快取與具 SOURCE.md 來源的 Repo Skill）。"""
-    if not SKILL_ID_RE.match(skill_id):
-        raise ValueError("不合法的 Skill 名稱")
-    all_skills, _ = core.collect_skills()
-    skill = next((s for s in all_skills if s["id"] == skill_id), None)
-    if not skill:
-        raise ValueError(f"找不到 Skill：{skill_id}")
+UPDATE_LOCK = threading.Lock()
+
+
+def update_git(root, *args):
+    proc = subprocess.run(
+        ["git", *args], cwd=root, capture_output=True, text=True, timeout=120,
+        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+    )
+    if proc.returncode:
+        raise RuntimeError(f"git {args[0]} 失敗，請檢查分支、遠端與權限")
+    return proc.stdout.strip()
+
+
+def update_target(skill):
+    if skill["source"] == "external":
+        manifest = core.get_external_manifest_path()
+        if manifest == core.get_local_external_file():
+            return None
+        root = manifest.parent.parent
+        path = manifest.relative_to(root).as_posix()
+        if not (root / ".git").exists() or not update_git(root, "ls-files", "--", path):
+            return None
+        return root, path
+    dest = Path(skill["path"])
+    return dest.parent.parent, dest.relative_to(dest.parent.parent).as_posix()
+
+
+def prepare_push(root):
+    if not (root / ".git").exists():
+        raise ValueError("找不到對應的 Git 儲存庫")
+    branch = update_git(root, "symbolic-ref", "--short", "HEAD")
+    remote = update_git(root, "config", "--get", f"branch.{branch}.remote")
+    ref = update_git(root, "config", "--get", f"branch.{branch}.merge")
+    head = update_git(root, "rev-parse", "HEAD")
+    if head != update_git(root, "rev-parse", "@{upstream}"):
+        raise ValueError("分支與上游不同步，請先處理尚未同步的提交")
+    return remote, ref, head
+
+
+def update_skills_from_upstream(ids):
+    if not isinstance(ids, list) or not ids or not all(isinstance(i, str) and SKILL_ID_RE.fullmatch(i) for i in ids):
+        raise ValueError("請指定有效的 Skill 名稱")
+    if not UPDATE_LOCK.acquire(blocking=False):
+        raise ValueError("已有更新正在進行")
+    try:
+        return run_skill_updates(list(dict.fromkeys(ids)))
+    finally:
+        UPDATE_LOCK.release()
+
+
+def run_skill_updates(ids):
+    skills = {s["id"]: s for s in core.collect_skills()[0]}
+    repos, updated, errors, pushed = {}, [], [], []
+    today = datetime.now().strftime("%Y-%m-%d")
+    for sid in ids:
+        try:
+            skill = skills.get(sid)
+            if not skill or not skill.get("hasUpstream"):
+                raise ValueError("找不到上游來源")
+            target = update_target(skill)
+            if target:
+                root, path = target
+                if root not in repos:
+                    repos[root] = (prepare_push(root), set(), set())
+                _, paths, dates = repos[root]
+                if path not in paths and update_git(root, "status", "--porcelain", "--untracked-files=all", "--", path):
+                    raise ValueError("有本機變更，已略過以免覆蓋")
+            info = skill["sourceInfo"]
+            before = (info.get("importedAt") or info.get("installedAt") or skill["updatedAt"])[:10]
+            result = update_skill_from_upstream(skill, today)
+            updated.append(result)
+            if target:
+                paths.add(path)
+                dates.add(f"{before} → {today}")
+        except Exception as exc:
+            errors.append(f"{sid}：{exc}")
+
+    for root, ((remote, ref, head), paths, dates) in repos.items():
+        if not paths:
+            continue
+        stage = "已更新本機，未提交"
+        try:
+            if update_git(root, "rev-parse", "HEAD") != head:
+                raise ValueError("更新期間分支已變動")
+            if not update_git(root, "status", "--porcelain", "--", *sorted(paths)):
+                continue
+            update_git(root, "add", "--intent-to-add", "--", *sorted(paths))
+            update_git(root, "commit", "--only", "-m", "\n".join(sorted(dates)), "--", *sorted(paths))
+            stage = "已提交，未確認推送成功"
+            commit = update_git(root, "rev-parse", "HEAD")
+            update_git(root, "push", "--", remote, f"{commit}:{ref}")
+            pushed.append(root.name)
+        except Exception as exc:
+            errors.append(f"{root.name} {stage}：{exc}")
+    synced = []
+    if updated:
+        try:
+            synced = resync_linked_projects(None)
+        except Exception as exc:
+            errors.append(f"掛載同步失敗：{exc}")
+    return {"updated": updated, "errors": errors, "pushed": pushed, "syncedProjects": synced}
+
+
+def ignore_other_skills(directory, names):
+    ignored = set(COPY_IGNORE(directory, names))
+    for name in names:
+        if (Path(directory) / name / "SKILL.md").is_file():
+            ignored.add(name)
+    return ignored
+
+
+def check_ignored_files(dest: Path, replacement: Path) -> None:
+    """只允許更新後仍會原樣保留的忽略檔，包含全域忽略的 .gitignore。"""
+    files = subprocess.check_output(
+        ["git", "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", "."],
+        cwd=dest, timeout=30,
+    )
+    for raw in files.split(b"\0"):
+        if not raw:
+            continue
+        name = os.fsdecode(raw)
+        local, incoming = dest / name, replacement / name
+        if (local.is_symlink() or not local.is_file() or not incoming.is_file()
+                or not filecmp.cmp(local, incoming, shallow=False)):
+            raise ValueError(f"更新會覆蓋或移除本機忽略檔 {name}，已略過")
+
+
+def update_skill_from_upstream(skill: dict, today: str) -> dict:
+    skill_id = skill["id"]
     info = skill.get("sourceInfo") or {}
     repo_url = str(info.get("repoUrl") or "").strip()
     if not repo_url:
@@ -821,7 +943,7 @@ def update_skill_from_upstream(skill_id: str) -> dict:
     priv_skills = core.get_private_skills_dir()
     if priv_skills:
         allowed_roots.append(priv_skills.resolve())
-    if not any(dest_dir.parent == root for root in allowed_roots):
+    if Path(skill["path"]).is_symlink() or dest_dir.parent not in allowed_roots:
         raise ValueError("安全檢查失敗：目標目錄不在合法總庫內")
 
     clone_url = str(info.get("cloneUrl") or (repo_url.rstrip("/") + ".git"))
@@ -842,49 +964,61 @@ def update_skill_from_upstream(skill_id: str) -> dict:
         new_commit = (up.get("commit") if up.get("ok") else "") or head_commit
         new_date = (up.get("date") if up.get("ok") else "") or datetime.now().strftime("%Y-%m-%d")
 
-        # 替換檔案內容
-        shutil.rmtree(dest_dir)
-        shutil.copytree(src_dir, dest_dir, ignore=COPY_IGNORE)
+        if any(p.is_symlink() for p in src_dir.rglob("*")):
+            raise ValueError("上游包含符號連結，已略過")
+        with tempfile.TemporaryDirectory(dir=dest_dir.parent, prefix=".update-") as work:
+            replacement = Path(work) / "new"
+            shutil.copytree(src_dir, replacement, ignore=ignore_other_skills)
+            now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+            if source == "external":
+                ext_manifest = core.load_external_manifest()
+                ext_manifest[skill_id] = {
+                    "repoUrl": repo_url,
+                    "cloneUrl": clone_url,
+                    "branch": actual_branch,
+                    "subpath": subpath,
+                    "commit": new_commit,
+                    "commitDate": new_date,
+                    "installedAt": now_str,
+                }
+            else:
+                # 更新或補回 SOURCE.md，保留原本的 Local Modifications 備註
+                lines = [
+                    f"# {skill_id} Source",
+                    "",
+                    f"- **Repository**: {repo_url}",
+                    f"- **Path**: `{subpath}`",
+                    f"- **Branch**: `{actual_branch}`",
+                    f"- **Commit**: `{new_commit}`",
+                    f"- **Updated**: {today}",
+                ]
+                if local_mod:
+                    lines.append(f"- **Local Modifications**: {local_mod}")
+                (replacement / "SOURCE.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+            if source != "external":
+                check_ignored_files(dest_dir, replacement)
+            backup = dest_dir.with_name(f".backup-{uuid.uuid4().hex}")
+            dest_dir.rename(backup)
+            try:
+                replacement.rename(dest_dir)
+                if source == "external":
+                    core.save_external_manifest(ext_manifest)
+            except Exception:
+                if dest_dir.exists():
+                    dest_dir.rename(replacement)
+                backup.rename(dest_dir)
+                raise
+            shutil.rmtree(backup, ignore_errors=True)
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    today = datetime.now().strftime("%Y-%m-%d")
-
-    if source == "external":
-        ext_manifest = core.load_external_manifest()
-        ext_manifest[skill_id] = {
-            "repoUrl": repo_url,
-            "cloneUrl": clone_url,
-            "branch": actual_branch,
-            "subpath": subpath,
-            "commit": new_commit,
-            "commitDate": new_date,
-            "installedAt": now_str,
-        }
-        core.save_external_manifest(ext_manifest)
-    else:
-        # 更新或補回 SOURCE.md，保留原本的 Local Modifications 備註
-        lines = [
-            f"# {skill_id} Source",
-            "",
-            f"- **Repository**: {repo_url}",
-            f"- **Path**: `{subpath}`",
-            f"- **Branch**: `{actual_branch}`",
-            f"- **Commit**: `{new_commit}`",
-            f"- **Updated**: {today}",
-        ]
-        if local_mod:
-            lines.append(f"- **Local Modifications**: {local_mod}")
-        (dest_dir / "SOURCE.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-    synced = resync_linked_projects(None)
     return {
         "skillId": skill_id,
         "source": source,
         "commit": new_commit,
         "date": new_date,
-        "syncedProjects": synced,
     }
 
 
@@ -1094,7 +1228,7 @@ class HubHandler(BaseHTTPRequestHandler):
         url_path = urllib.parse.urlsplit(self.path).path
 
         try:
-            if url_path == "/api/ai-rules":
+            if url_path in ("/api/ai-rules", "/api/skills/update-from-upstream"):
                 host = self.headers.get("Host", "")
                 port = self.server.server_port
                 if (host not in (f"127.0.0.1:{port}", f"localhost:{port}")
@@ -1102,6 +1236,7 @@ class HubHandler(BaseHTTPRequestHandler):
                         or self.headers.get_content_type() != "application/json"):
                     self.send_json(403, {"ok": False, "error": "請從本機管理面板操作。"})
                     return
+            if url_path == "/api/ai-rules":
                 if not isinstance(data, dict) or set(data) != {"tool", "action"}:
                     raise ValueError("請指定工具及操作。")
                 ai_rules.update(data["tool"], data["action"])
@@ -1386,8 +1521,7 @@ class HubHandler(BaseHTTPRequestHandler):
                 return
 
             if url_path == "/api/skills/update-from-upstream":
-                sid = str(data.get("skillId") or "").strip()
-                result = update_skill_from_upstream(sid)
+                result = update_skills_from_upstream(data.get("skillIds", [data.get("skillId")]))
                 res = self.build_state()
                 res["updateResult"] = result
                 self.send_json(200, res)

@@ -8,7 +8,7 @@
 
 ## 讓新專案讀到共用規則
 
-開啟「專案掛載管理」→「專案掛載」→「AI 共用規則」，確認路徑後為使用的工具啟用一次，再開新對話。下載及開啟面板不會自行修改 AI 設定。入口會指示助手在新專案讀取 [通用規則](docs/rules/base.md) 和 [編碼慣例](docs/coding-standards.md)，即使專案尚未掛載也適用。建立技能或寫入知識前再核對最新歸位規則。
+開啟「專案掛載管理」→「專案掛載」→「AI 自動讀取 CapaRepo 規則」，確認工具的指令檔路徑後按「啟用自動讀取」，再開新對話。下載及開啟面板不會自行修改 AI 設定。入口會指示助手在新專案讀取 [通用規則](docs/rules/base.md) 和 [編碼慣例](docs/coding-standards.md)，即使專案尚未掛載也適用。建立技能或寫入知識前再核對最新歸位規則。
 
 | 工具 | 預設使用者指令檔 |
 | --- | --- |
@@ -16,7 +16,7 @@
 | [Claude Code](https://code.claude.com/docs/en/memory) | `~/.claude/CLAUDE.md`，支援 `CLAUDE_CONFIG_DIR` |
 | [Gemini CLI](https://google-gemini.github.io/gemini-cli/docs/cli/gemini-md.html) 與 [Antigravity](https://antigravity.google/docs/rules/) | 共用 `~/.gemini/GEMINI.md`，一次啟用或停用 |
 
-每個入口只附加一段帶標記的讀取指令，總庫需保持可讀。移動總庫後在新位置開面板更新路徑。停用只移除這段，手改過的區塊須先核對。面板狀態表示本機入口已設定，工具的自訂檔名、優先指令、讀取限制與工作區授權仍會影響實際載入。可在全新專案詢問「你讀到哪份 CapaRepo 規則？自製技能要放哪裡？」並核對實際讀檔紀錄。
+每個入口只附加一段帶標記的讀取指令，總庫需保持可讀。移動總庫後在新位置開面板更新路徑。按「停用自動讀取」只會移除這段指令，規則檔、Skills 和既有專案掛載都會保留。手改過的區塊須先核對。面板狀態表示本機入口已設定，工具的自訂檔名、優先指令、讀取限制與工作區授權仍會影響實際載入。可在全新專案詢問「你讀到哪份 CapaRepo 規則？自製技能要放哪裡？」並核對實際讀檔紀錄。
 
 要使用技能選單或公司補充規則，仍依專案選擇掛載。通用分組含 [eso-architect](skills/eso-architect/SKILL.md)，可用於系統設計、辨識過度設計與交付風險。已自訂分組時請核對個人設定。知識頁由 [eso-knowledge-author](skills/eso-knowledge-author/SKILL.md) 製作，新增預設私人。
 
@@ -25,6 +25,7 @@
 - **專案級掛載、零污染 Git**：維持 Codex（`.agents/skills/`）、Claude Code（`.claude/skills/`）、Gemini CLI（`.gemini/skills/`）的軟連結（symlink）掛載，並針對 Antigravity（`agy`）於 `.agent/skills/` 採跨平台受管實體同步（macOS APFS CoW Clone／Linux Reflink／Windows 複製，附 `.capa-managed` 防誤刪與指紋差量更新），避開 `agy` 拒讀外部 symlink 的邊界限制；全數只寫入目標專案的 `.git/info/exclude`，絕不修改 `.gitignore` 也不覆蓋既有 `AGENTS.md`。
 - **平放 Skill 總庫 ＋ `bundles.json` 單一分組來源**：檔案存放與邏輯分組徹底解耦，同一支 Skill 可跨多個 Bundle 複用，不會出現目錄與介面不同步的問題。
 - **外部 GitHub Skill 展開、更新與升格**：貼上任一 GitHub Repo URL（含子路徑）即可展開所有 `SKILL.md` 預覽並勾選安裝至本機外部快取區（`.local-skills/`，不進 Git）；支援子路徑精準比對上游新版一鍵更新，常用時一鍵升格收錄至 Repo 並自動產生 `SOURCE.md`。
+- **單筆與全部更新**：按「全部更新」可一次確認所有檢查到的新版。成功更新後統一同步掛載，依儲存庫各自 commit、push 到目前分支的追蹤上游。訊息只列出收錄或上次更新日期 → 本次更新日期，相同日期組合合併。外部快取只提交已版控的來源清單。忽略檔若與更新後的檔案內容完全相同可正常更新。更新會覆蓋或移除本機檔案、目標有未提交變更或分支尚未同步時會略過，推送失敗會保留本機提交並顯示結果。
 - **三家工具原生 Plugins 管理**：透過 `claude plugin`、`agy plugin`、`codex plugin` 官方 CLI（及 `~/.codex/config.toml` 原子更新）在同一頁集中管理各工具 Plugins，不改寫內部資料庫、零衝突。
 - **純 `CapaRepo` 獨立開箱 ＋ `KnowRepo` 無痛升級**：沒有私人知識庫也能獨立運作（本機清單自動存於 `.local-*.json`，絕不進 Public Git）；日後補建 `KnowRepo` 並設定 `.local.env` 時，既有本機設定會**自動合併繼承並備份**，不遺失任何資料。
 - **本機專案批次掃描與舊 Skills 一鍵整理**：剛 clone 下來可選開發總目錄自動掃描所有 Git 專案批次加入；內建「🧹 整理本機 Skills」盤點五大工具全域目錄與專案內舊副本，**自動保護專案 Git 版控 Skills（如 BMAD）**、區分獨立 Skill 與已由 Plugin 提供的舊副本，重複項一鍵安全移至垃圾桶（絕不永久刪除）。
@@ -117,7 +118,7 @@ CapaRepo/
    * **macOS**：雙擊 `開啟專案掛載管理.command`
    * **Windows**：雙擊 `開啟專案掛載管理.bat`
    * **Linux / 終端機**：`python3 scripts/project-hub.py`
-3. 在「AI 共用規則」為常用工具啟用讀取入口。若只需要通用規則，開新對話即可。
+3. 在「AI 自動讀取 CapaRepo 規則」中，為常用工具按「啟用自動讀取」。若只需要通用規則，開新對話即可。
 4. 需要各專案的技能與補充規則時，依畫面 3 步驟完成收編與掛載。
    * **① 批次建立專案清單**：點 **「🔎 掃描母資料夾加入專案」** 選你的開發總目錄，自動找出全部 Git 專案（並標註內含多少本地 Skills），勾選一次加入。
    * **② 盤點與整理舊 Skills**：點 **「🧹 整理本機 Skills」** 盤點五大工具全域與已加入專案內的舊副本（自動保護專案 Git 已版控 Skills，並自動分離已由啟用中 Plugin 提供的舊副本）——重複項一鍵安全移至垃圾桶、獨立本機獨有項自主勾選納管至 `.local-skills/`。
