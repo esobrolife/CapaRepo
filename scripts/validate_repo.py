@@ -35,24 +35,29 @@ FORBIDDEN_FILENAMES = {
     ".local-external-skills.json.migrated",
     ".DS_Store",
 }
+LOCAL_PHOTO_CONFIGS = {
+    "skills/config.toml",
+    "skills/photo-grader/config.toml",
+    "skills/photo-toolkit/config.toml",
+}
 LOCAL_PATH_PATTERNS = [
     re.compile(r"/Volumes/(?!<)[^\s\"'`]+"),
     re.compile(r"/Users/(?!<|username|your[-_]?user)[^\s\"'`]+", re.IGNORECASE),
     re.compile(r"[A-Za-z]:\\Users\\(?!<|username|your[-_]?user)[^\s\"'`]+", re.IGNORECASE),
 ]
 TEXT_EXTENSIONS = {
-    ".md", ".py", ".sh", ".bat", ".command", ".html", ".css", ".js", ".json", ".yml", ".yaml", ".txt", ".example"
+    ".md", ".py", ".sh", ".bat", ".command", ".html", ".css", ".js", ".json", ".yml", ".yaml", ".txt", ".example", ".toml"
 }
 
 
 def get_tracked_files() -> list[Path]:
     proc = subprocess.run(
-        ["git", "-C", str(ROOT), "ls-files"],
+        ["git", "-C", str(ROOT), "ls-files", "-z"],
         capture_output=True,
         text=True,
         check=True,
     )
-    return [ROOT / line.strip() for line in proc.stdout.splitlines() if line.strip()]
+    return [ROOT / name for name in proc.stdout.split("\0") if name]
 
 
 def parse_frontmatter(md_text: str) -> dict[str, str]:
@@ -90,7 +95,7 @@ def check_tracked_hygiene(tracked: list[Path], errors: list[str]) -> None:
         parts = set(rel.parts)
         if parts & FORBIDDEN_PATH_PARTS:
             errors.append(f"[禁推目錄] {rel.as_posix()}")
-        if rel.name in FORBIDDEN_FILENAMES:
+        if rel.name in FORBIDDEN_FILENAMES or rel.as_posix() in LOCAL_PHOTO_CONFIGS:
             errors.append(f"[禁推檔案] {rel.as_posix()}")
 
 
@@ -108,10 +113,13 @@ def check_local_paths(tracked: list[Path], errors: list[str]) -> None:
         except UnicodeDecodeError:
             continue
         rel = p.relative_to(ROOT).as_posix()
+        # TOML 與 JSON 字串可用雙反斜線表示 Windows 路徑。
+        text = text.replace("\\\\", "\\")
         for pat in LOCAL_PATH_PATTERNS:
             m = pat.search(text)
             if m:
-                errors.append(f"[本機絕對路徑外洩] {rel} 包含 '{m.group(0)}'")
+                line_no = text.count("\n", 0, m.start()) + 1
+                errors.append(f"[本機絕對路徑外洩] {rel} 第 {line_no} 行")
                 break
 
 

@@ -12,6 +12,9 @@ Thumbs.db
 .local-external-skills.json.migrated
 .local-skills/
 AGENTS.local.md
+/skills/config.toml
+/skills/photo-grader/config.toml
+/skills/photo-toolkit/config.toml
 __pycache__/
 
 # Editor & temp files

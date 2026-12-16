@@ -135,6 +135,12 @@ CapaRepo/
 
 ---
 
+## 照片工具的本機設定
+
+`photo-grader` 會從 `PATH` 尋找 `rawtherapee-cli`。若要指定執行檔或照片目錄，可將技能目錄中的 `config.example.toml` 複製為 `config.toml` 後修改。已有個人設定時請保留原檔。
+
+`photo-grader` 與 `photo-toolkit` 各自的 `config.toml` 和共用的 `skills/config.toml` 僅供本機使用。公版只收錄範本。
+
 ## 終端機掛載與驗證指令（選用）
 
 若習慣用 CLI 操作，也可直接呼叫 `setup_links.py` 與 `validate_repo.py`：
