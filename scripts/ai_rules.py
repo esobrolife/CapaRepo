@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import stat
 import tempfile
 import threading
@@ -13,23 +14,44 @@ TOOLS = {"codex": "Codex", "claude": "Claude Code", "gemini": "Gemini CLI / Anti
 START = "<!-- CapaRepo:rules:start -->"
 END = "<!-- CapaRepo:rules:end -->"
 LOCK = threading.Lock()
+FILENAMES = {"codex": "AGENTS.md", "claude": "CLAUDE.md", "gemini": "GEMINI.md"}
+CONFIG_DIRS = {"codex": "CODEX_HOME", "claude": "CLAUDE_CONFIG_DIR"}
 
 
-def target(tool: str) -> Path:
+def profiles() -> dict[str, Path]:
+    """Keep the CLI tool alias for the configured home, plus independent local profiles."""
     home = Path.home()
-    if tool == "codex":
-        directory = Path(os.getenv("CODEX_HOME") or home / ".codex")
-        path = directory / "AGENTS.md"
-    elif tool == "claude":
-        directory = Path(os.getenv("CLAUDE_CONFIG_DIR") or home / ".claude")
-        path = directory / "CLAUDE.md"
-    elif tool == "gemini":
-        path = home / ".gemini/GEMINI.md"
-    else:
-        raise ValueError("不支援的工具")
-    if not path.is_absolute():
-        raise ValueError("工具設定目錄必須為絕對路徑")
-    return path
+    result = {}
+    for tool, filename in FILENAMES.items():
+        default = home / f".{tool}"
+        env = CONFIG_DIRS.get(tool)
+        directory = Path(os.getenv(env) or default) if env else default
+        result[tool] = directory / filename
+        if directory != default:
+            result[f"{tool}:{default.name}"] = default / filename
+
+    # Only direct children with a profile separator, never helper apps like .codexbar.
+    try:
+        folders = sorted(home.iterdir())
+    except OSError:
+        return result
+    for folder in folders:
+        match = re.fullmatch(r"\.(codex|claude|gemini)[-_. ]+[^/\r\n]+", folder.name, re.I)
+        if not match or folder.is_symlink() or not folder.is_dir():
+            continue
+        tool = match[1].lower()
+        path = folder / FILENAMES[tool]
+        if path != result[tool]:
+            result[f"{tool}:{folder.name}"] = path
+    return result
+
+
+def target(key: str) -> Path:
+    # Web requests only select IDs from the current allowlist, never arbitrary file paths.
+    paths = profiles()
+    if not isinstance(key, str) or key not in paths:
+        raise ValueError("不支援的工具或設定目錄已變更，請重新整理。")
+    return paths[key]
 
 
 def pointer(root: str) -> str:
@@ -63,8 +85,16 @@ def split(data: bytes) -> tuple[bytes, bytes, bytes]:
     raise ValueError("管理段落不完整或已被手動修改，請先核對原文。")
 
 
-def inspect(tool: str):
-    path = target(tool)
+def inspect(key: str):
+    path = target(key)
+    return inspect_path(key.partition(":")[0], path)
+
+
+def inspect_path(tool: str, path: Path):
+    if not path.is_absolute():
+        raise ValueError("工具設定目錄必須為絕對路徑")
+    if path.parent.is_symlink() or (hasattr(path.parent, "is_junction") and path.parent.is_junction()):
+        raise ValueError("設定目錄為連結，請手動核對。")
     if path.is_symlink() or (path.exists() and (not path.is_file() or path.stat().st_nlink > 1)):
         raise ValueError("指令檔是連結或非一般檔案，請手動核對。")
     if tool == "codex":
@@ -80,12 +110,17 @@ def inspect(tool: str):
 
 def status() -> list[dict]:
     rows = []
+    paths = profiles()
     for tool, label in TOOLS.items():
-        try:
-            path, *_, state = inspect(tool)
-            rows.append(dict(id=tool, label=label, path=str(path), state=state))
-        except (ValueError, OSError) as exc:
-            rows.append(dict(id=tool, label=label, state="blocked", message=str(exc)))
+        entries = [(key, path) for key, path in paths.items() if key.partition(":")[0] == tool]
+        for key, path in sorted(entries, key=lambda item: item[1]):
+            title = label if len(entries) == 1 else f"{label} · {path.parent.name}"
+            row = dict(id=key, label=title, path=str(path))
+            try:
+                row["state"] = inspect_path(tool, path)[-1]
+            except (ValueError, OSError) as exc:
+                row.update(state="blocked", message=str(exc))
+            rows.append(row)
     return rows
 
 
@@ -123,15 +158,15 @@ def update(tool: str, action: str) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["status", "enable", "disable"])
-    parser.add_argument("tool", nargs="?", choices=[*TOOLS, "all"])
+    parser.add_argument("tool", nargs="?", choices=[*profiles(), "all"])
     args = parser.parse_args()
     if args.action != "status":
         if not args.tool:
             parser.error("請指定工具或 all")
-        for name in TOOLS if args.tool == "all" else [args.tool]:
+        for name in profiles() if args.tool == "all" else [args.tool]:
             try:
                 update(name, args.action)
             except (ValueError, OSError) as exc:
                 parser.exit(1, f"{name} {exc}\n")
     for row in status():
-        print(row["label"], row["state"], row.get("path", row.get("message")))
+        print(row["label"], row["state"], row["path"], row.get("message", ""), f'[{row["id"]}]')

@@ -16,6 +16,8 @@
 | [Claude Code](https://code.claude.com/docs/en/memory) | `~/.claude/CLAUDE.md`，支援 `CLAUDE_CONFIG_DIR` |
 | [Gemini CLI](https://google-gemini.github.io/gemini-cli/docs/cli/gemini-md.html) 與 [Antigravity](https://antigravity.google/docs/rules/) | 共用 `~/.gemini/GEMINI.md`，一次啟用或停用 |
 
+面板會同時列出預設目錄、環境變數指定的設定目錄，以及家目錄第一層以 `.codex`、`.claude` 或 `.gemini` 加上連字號、底線、句點或空格區分的設定檔目錄（例如 `.codex-work`、`.claude_personal`、`.gemini.dev`）。重新整理即可偵測新增的目錄。每個入口獨立啟停，不會掃描子目錄或跟隨目錄連結。請核對各工具實際使用的設定目錄。
+
 每個入口只附加一段帶標記的讀取指令，總庫需保持可讀。移動總庫後在新位置開面板更新路徑。按「停用自動讀取」只會移除這段指令，規則檔、Skills 和既有專案掛載都會保留。手改過的區塊須先核對。面板狀態表示本機入口已設定，工具的自訂檔名、優先指令、讀取限制與工作區授權仍會影響實際載入。可在全新專案詢問「你讀到哪份 CapaRepo 規則？自製技能要放哪裡？」並核對實際讀檔紀錄。
 
 要使用技能選單或公司補充規則，仍依專案選擇掛載。通用分組含 [eso-architect](skills/eso-architect/SKILL.md)，可用於系統設計、辨識過度設計與交付風險。已自訂分組時請核對個人設定。知識頁由 [eso-knowledge-author](skills/eso-knowledge-author/SKILL.md) 製作，新增預設私人。
@@ -149,6 +151,7 @@ CapaRepo/
 ```bash
 # 唯讀檢視入口，按需針對 codex、claude、gemini 或 all 啟用及停用
 python3 scripts/ai_rules.py status
+# 多組設定可指定 status 末尾列出的 ID，例如 codex:.codex-work。codex 本身依 CODEX_HOME 選定。
 python3 scripts/ai_rules.py enable codex
 # 若要撤回，執行 python3 scripts/ai_rules.py disable codex
 

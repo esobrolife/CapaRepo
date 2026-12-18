@@ -1539,7 +1539,7 @@
 
       <details id="ruleEntry" class="rule-entry" hidden>
         <summary>AI 自動讀取 CapaRepo 規則<span id="ruleSummary" aria-live="polite"></span></summary>
-        <p>啟用後，AI 會在新對話中收到讀取通用規則的指令，尚未掛載的專案也適用。<br>停用只會移除自動讀取指令，<strong>規則檔、Skills 和既有專案掛載都會保留。</strong></p>
+        <p>自動列出預設路徑、環境變數指定的路徑，以及家目錄下的多組設定（例如 <code>.codex-work</code>）。新增資料夾後重新整理，逐一啟用，新對話生效。<br>停用只會移除自動讀取指令，<strong>規則檔、Skills 和既有專案掛載都會保留。</strong></p>
         <div id="ruleTargets"></div>
       </details>
 
@@ -2330,10 +2330,10 @@
       function renderRules(rows) {
         if (!rows) return;
         const active = rows.filter(r => r.state === "on").length;
-        if (ruleEntry.hidden) ruleEntry.open = active === 0 || rows.some(r => r.state === "moved");
+        if (ruleEntry.hidden) ruleEntry.open = active < rows.length;
         ruleEntry.hidden = false;
         document.getElementById("ruleSummary").textContent =
-          active === rows.length && active > 0 ? "已設定全部 AI 讀取入口" :
+          active === rows.length && active > 0 ? `已設定全部 ${active} 個 AI 讀取入口` :
           rows.every(r => r.state === "off") ? "尚未設定自動讀取" :
           `已設定 ${active} / ${rows.length} 個自動讀取入口`;
         ruleTargets.replaceChildren();
@@ -2344,7 +2344,7 @@
           const title = document.createElement("strong");
           const detail = document.createElement("small");
           title.textContent = item.label;
-          detail.textContent = item.message || item.path;
+          detail.textContent = [item.path, item.message].filter(Boolean).join(" · ");
           info.append(title, detail);
           const btn = document.createElement("button");
           btn.type = "button";
@@ -2364,7 +2364,7 @@
                 tool: item.id, action: enabled ? "disable" : "enable"
               });
               renderRules(updated.aiRules);
-              ruleTargets.querySelector(`button[data-tool="${item.id}"]`)?.focus();
+              ruleTargets.querySelector(`button[data-tool="${CSS.escape(item.id)}"]`)?.focus();
               document.getElementById("ruleSummary").textContent += " · 新對話生效";
             } catch (err) {
               btn.disabled = false;

@@ -42,6 +42,51 @@ class EntryTests(unittest.TestCase):
             ai_rules.update(key, "disable")
             self.assertEqual(dest.read_bytes(), original + b"\nnew content")
 
+    def test_profiles_are_discovered_without_writes_and_toggle_independently(self):
+        for name in (".codex-work", ".codex-personal", ".claude_alt", ".gemini.demo", ".codexbar"):
+            (self.home / name).mkdir()
+        (self.home / ".claude.json").touch()
+        with patch.dict(os.environ, {"CODEX_HOME": str(self.home / ".codex-work")}):
+            rows = ai_rules.status()
+            paths = {Path(row["path"]).relative_to(self.home).as_posix(): row["id"] for row in rows}
+            self.assertEqual(len(rows), 7)
+            self.assertEqual(set(paths), {
+                ".codex/AGENTS.md", ".codex-work/AGENTS.md", ".codex-personal/AGENTS.md",
+                ".claude/CLAUDE.md", ".claude_alt/CLAUDE.md", ".gemini/GEMINI.md", ".gemini.demo/GEMINI.md",
+            })
+            self.assertFalse(list(self.home.rglob("*.md")))
+            self.assertEqual(ai_rules.target("codex"), self.home / ".codex-work/AGENTS.md")
+            for name, key in paths.items():
+                ai_rules.update(key, "enable")
+                self.assertIn(ai_rules.START, (self.home / name).read_text(encoding="utf-8"))
+            ai_rules.update(paths[".codex-personal/AGENTS.md"], "disable")
+            self.assertEqual([row["id"] for row in ai_rules.status() if row["state"] != "on"],
+                             [paths[".codex-personal/AGENTS.md"]])
+
+    def test_profiles_reject_override_removed_folder_and_unknown_targets(self):
+        folder = self.home / ".codex-work"
+        folder.mkdir()
+        key = next(row["id"] for row in ai_rules.status() if row["path"] == str(folder / "AGENTS.md"))
+        override = folder / "AGENTS.override.md"
+        override.write_bytes(b"existing")
+        self.assertEqual(next(row["state"] for row in ai_rules.status() if row["id"] == key), "blocked")
+        override.unlink()
+        folder.rmdir()
+        for value in (key, "codex:../other", "codex:.codexbar", str(self.home), None):
+            with self.assertRaises(ValueError):
+                ai_rules.update(value, "enable")
+        self.assertFalse(folder.exists())
+
+    def test_linked_folder_does_not_expose_another_directory(self):
+        dest = self.home / "other"
+        dest.mkdir()
+        try:
+            (self.home / ".claude-test").symlink_to(dest, target_is_directory=True)
+        except OSError:
+            self.skipTest("Directory links unavailable")
+        self.assertEqual(len(ai_rules.status()), 3)
+        self.assertFalse(list(dest.iterdir()))
+
     def test_moved_repository_and_edited_marker(self):
         dest = ai_rules.target("claude")
         dest.parent.mkdir()
