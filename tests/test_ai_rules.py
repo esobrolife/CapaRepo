@@ -113,6 +113,29 @@ class EntryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ai_rules.update("unrecognized", "enable")
 
+    def test_rule_lookup_reports_private_default_without_public_fallback(self):
+        repo = self.home / "public"
+        private = self.home / "private"
+        for name in ("AGENTS.md", "docs/rules/base.md", "docs/coding-standards.md",
+                     "docs/glossary.md", "scripts/setup_links.py"):
+            path = repo / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("fixture", encoding="utf-8")
+        private.mkdir()
+        with patch.object(read_rules, "__file__", str(repo / "scripts/read_rules.py")):
+            for location in (None, repo, repo / "docs", self.home / "missing", private):
+                with self.subTest(location=location), contextlib.redirect_stdout(io.StringIO()) as buf:
+                    if location:
+                        (repo / ".local.env").write_text(f"PRIVATE_REPO_DIR={location}", encoding="utf-8")
+                    read_rules.show(repo)
+                    if location == private:
+                        self.assertIn(str(private / "private-skills"), buf.getvalue())
+                        self.assertIn(str(private / "private-config/bundles.json"), buf.getvalue())
+                        self.assertFalse(list(private.iterdir()))
+                    else:
+                        self.assertIn("勿自動改存公庫", buf.getvalue())
+                        self.assertNotIn(str(repo / "skills"), buf.getvalue())
+
     def test_rules_are_live_and_unrelated_config_is_ignored(self):
         project = self.home / "new"
         project.mkdir()

@@ -74,6 +74,14 @@ def show(start):
             print(key, "未設定")
         else:
             print(key, path if path.is_dir() else "目錄無法使用")
+    private = paths.get("PRIVATE_REPO_DIR")
+    if (private and private.is_dir() and private != repo and repo not in private.parents
+            and all(private in (private / rel).resolve().parents and repo not in (private / rel).resolve().parents
+                    for rel in ("private-skills", "private-config/bundles.json"))):
+        print("新建自製 Skill 預設私人（未指定公開）", private / "private-skills")
+        print("個人分組", private / "private-config/bundles.json")
+    else:
+        print("新建自製 Skill 尚無可用私人落點，勿自動改存公庫。")
     for name, body in docs:
         print(f"\n--- {name} ---\n{body}")
 

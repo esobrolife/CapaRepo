@@ -10,6 +10,8 @@
 - `CLAUDE.md` 僅使用 `@AGENTS.md` 引入，避免維護兩份重複規則。
 - 新增或修改通用規則時，只需更新 `docs/rules/base.md`（或對應模組規則檔）。
 
+**新建自製 Skill 預設私人。** 已設定可用的 `PRIVATE_REPO_DIR` 時，未明確指定公開就直接建立於 `private-skills/`，只更新個人分組。即使要求「跨專案共用」、「放 default」或「用 CapaRepo 管理」也一樣。先依第 6 節查重與判斷來源。
+
 ### 跨專案讀取入口
 
 使用者可在掛載管理面板的「AI 自動讀取 CapaRepo 規則」中，為各工具及各自的設定目錄獨立啟用或停用自動讀取。偵測到新目錄只列出入口，須經使用者選擇才寫入。停用只移除讀取指令，保留規則檔、Skills 和既有專案掛載。僅在本機使用者指令檔中保留總庫位置與讀取指令。專案設定、私人規則、憑證及技能內容不寫入全域檔。未掛載的新專案也可讀通用規則，只有已掛載的專案才套用該專案選取的補充規則。這不授權自動掛載、擴權或改寫專案檔案。
@@ -42,7 +44,7 @@
   - **自製 Skill**：統一加上 **`eso-` 前綴**（例如 `eso-knowledge-author`、`eso-writing`），避免與第三方撞名並方便搜尋。
   - **外部引入 Skill**：保留原名，並在資料夾內附帶 **`SOURCE.md`**（記錄來源網址、引入日期、授權與有無微調）與原 `LICENSE`。
 - **可見度與平放總庫分流**：
-  - `CapaRepo/skills/<skill>/`（Public）：可公開分享的自製與外部技能（平放，不建 bundle 子目錄）。
+  - `CapaRepo/skills/<skill>/`（Public）：經明確指定公開且適合公開的技能（平放，不建 bundle 子目錄）。
   - `KnowRepo/private-skills/<skill>/`（Private）：個人私有技能（例如 `eso-writing`）或公司內部機密技能（平放）。
   - `CapaRepo/.local-skills/<skill>/`（Local External Cache，不進 Git）：透過面板從外部 GitHub 連結展開安裝的試用技能，來源紀錄在 `external-skills.json`，可隨時升格收錄進 Public／Private Repo。
   - 分組統一由 `bundles.json` 管理（公版預設在 `CapaRepo/bundles.json`，個人調整在 `KnowRepo/private-config/bundles.json` 或本機 `.local-bundles.json`）。
@@ -111,12 +113,13 @@
 1. **禁止散裝至單一工具全域目錄**：
    - 除非使用者明確指定，否則**不要**直接把新 Skill 塞進 `~/.codex/skills/`、`~/.claude/skills/` 或 `~/.gemini/skills/`。
    - 只讀取 `.capa/.local.env` 或 `CapaRepo/.local.env` 的必要目錄欄位。純公版未設定時，以讀到本檔的總庫為公庫根目錄。沒有私人庫時，不把私人技能或知識改存到公庫。
-2. **自動判斷落點（平放總庫 ＋ `bundles.json` 分組）**：
-   - **公開可分享的外部／自製 Skill** → 放入 `${CAPA_REPO_DIR}/skills/<skill-name>/`，並依領域加入 `bundles.json` 對應的 Bundle（公版預設加入 `${CAPA_REPO_DIR}/bundles.json`，個人使用加入個人 `bundles.json`）。
-   - **含個人私密語料、個人風格或公司機密的 Skill** → 放入 `${PRIVATE_REPO_DIR}/private-skills/<skill-name>/`，並加入 `${PRIVATE_REPO_DIR}/private-config/bundles.json` 對應的 Bundle。
-   - **僅本機試用的外部 Skill** → 可直接於專案掛載管理面板「🧩 Skills 與 Bundles → ➕ 從 GitHub 匯入」裝入 `.local-skills/<skill-name>/`（不進 Git）。
-   - 安裝或更新前查重三層來源，修改主檔，保留原有變更。個人分組檔存在時會優先於公版整份生效，分開核對公版與實際生效的分組，勿用公版覆寫個人選擇。
-   - 若歸屬哪個 Bundle 不明確，先簡短向使用者確認一次再更新 `bundles.json`。
+2. **先判定來源及可見度，再選 Bundle**。在建立草稿、初始化目錄或調整分組前，依序處理：
+   - **先查重**。核對私庫、公庫及本機快取。更新既有 Skill 時修改原主檔，不因預設值遷移或另建同名副本。多個來源同名且目標不明時先問。載入優先順序只用於查找。
+   - **新建自製 Skill，未明確指定公開**。只要已設定且可用的 `PRIVATE_REPO_DIR`，直接建立於 `${PRIVATE_REPO_DIR}/private-skills/<skill-name>/`，只更新 `${PRIVATE_REPO_DIR}/private-config/bundles.json`。即使內容通用、已去識別化、要給多個 AI 使用或要求所有專案掛載，仍預設私人。無須再詢問可見度。
+   - **私庫未設定或無法使用**。缺少設定時先確認私人落點或是否允許公開。已設定但失效、無權限或來源衝突時，先處理缺口。不得自動改存公庫、公版分組、工具全域目錄或快取。
+   - **明確指定公開**。只有使用者明確要求公開收錄或指定公庫 `CapaRepo/skills/`，並確認內容符合第 4 節及專案保密規則時，才將新技能放入 `${CAPA_REPO_DIR}/skills/<skill-name>/`。個人掛載使用個人分組，指定公版預設才改公版 `bundles.json`。公開收錄不授權推送或對外發布。
+   - **外部技能**。試用沿用 `.local-skills/` 與來源清單，正式收錄依指定可見度與授權處理。不可將私人內容寫入公開來源清單。
+   - **獨立確認掛載範圍**。Bundle 決定哪些專案載入，與檔案可見度分開。個人分組整份優先，保留現有選擇。若歸屬不明，只詢問分組，不變更已確定的可見度。
 3. **套用命名與衛生標準**：
    - **自製 Skill**：資料夾名與 `SKILL.md` 的 `name` 一律加 `eso-` 前綴。
    - **外部引入 Skill**：保留原名、附帶 `SOURCE.md`（記錄來源網址、安裝日期、授權與有無微調）並保留原 `LICENSE`。
