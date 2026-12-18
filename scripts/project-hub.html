@@ -301,11 +301,11 @@
       gap: 6px;
       flex-wrap: wrap;
     }
-    .pill-group-compact {
-      gap: 4px;
+    .pill-group.pill-group-compact {
+      gap: 3px;
     }
     .pill-group-compact .pill {
-      padding: 3px 8px;
+      padding: 3px 4px;
       font-size: 0.73rem;
     }
     .lib-toggle-all-btn {
@@ -2721,6 +2721,7 @@
         }
         const counts = {
           all: skills.length,
+          custom: skills.filter((s) => s.origin === "custom").length,
           public: skills.filter((s) => s.source === "public").length,
           private: skills.filter((s) => s.source === "private").length,
           external: skills.filter((s) => s.source === "external").length,
@@ -2728,6 +2729,7 @@
         };
         const defs = [
           { key: "all", label: `全部 ${counts.all}` },
+          { key: "custom", label: `🛠️ 自製 ${counts.custom}` },
           { key: "public", label: `🌐 公開 ${counts.public}` },
           { key: "private", label: `🔒 私人 ${counts.private}` },
           { key: "external", label: `📦 外部 ${counts.external}` },
@@ -2741,6 +2743,7 @@
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "pill" + (skillSourceFilter === d.key ? " active" : "");
+          btn.setAttribute("aria-pressed", String(skillSourceFilter === d.key));
           btn.textContent = d.label;
           btn.addEventListener("click", () => {
             skillSourceFilter = d.key;
@@ -2895,6 +2898,7 @@
       function renderSkillLibrary() {
         const q = skillSearchQuery.trim().toLowerCase();
         const filtered = skills.filter((s) => {
+          if (skillSourceFilter === "custom" && s.origin !== "custom") return false;
           if (skillSourceFilter === "public" && s.source !== "public") return false;
           if (skillSourceFilter === "private" && s.source !== "private") return false;
           if (skillSourceFilter === "external" && s.source !== "external") return false;

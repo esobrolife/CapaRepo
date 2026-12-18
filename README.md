@@ -55,7 +55,7 @@
 ![盤點與整理本機舊 Skills](docs/screenshots/local-audit-dialog.png)
 
 ### 3. Skills 與 Bundles 拖拉管理（`🧩 Skills 與 Bundles`）
-- **左欄（Skill 總庫）**：預設**精簡清單**（一頁一次瀏覽 12+ 支 Skill），可一鍵切換 **☰ 精簡／▤ 詳細** 與 **⤢ 全寬多欄展開**（按 `Esc` 回雙欄）；支援按 `/` 快速搜尋名稱／描述／Bundle、來源與「⬆️ 有新版」篩選、**A–Z／最近更新／依 Bundle 分組摺疊**，點擊任一 Skill 直接開啟整合詳情視窗（即時勾選所屬 Bundles、預覽 `SKILL.md`、更新、收錄或刪除）。
+- **左欄（Skill 總庫）**：預設**精簡清單**（一頁一次瀏覽 12+ 支 Skill），可一鍵切換 **☰ 精簡／▤ 詳細** 與 **⤢ 全寬多欄展開**（按 `Esc` 回雙欄）；支援按 `/` 快速搜尋名稱／描述／Bundle、來源、「🛠️ 自製」（含公開及私人自製技能）與「⬆️ 有新版」篩選、**A–Z／最近更新／依 Bundle 分組摺疊**，點擊任一 Skill 直接開啟整合詳情視窗（即時勾選所屬 Bundles、預覽 `SKILL.md`、更新、收錄或刪除）。
 - **右欄（Bundles 看板）**：左欄拖進右側 Bundle 加入、Bundle 間拖曳搬移、拖出卡片外放開即移出（含防誤觸提示、`Esc` 取消與 Toast 復原）；點擊 Bundle 內 Skill 同樣開啟整合詳情視窗；刪除 Skill 時自動重刷所有已掛載專案，不留壞 symlink。
 
 ![Skills 與 Bundles 拖拉管理](docs/screenshots/skills-bundles-hub.png)
