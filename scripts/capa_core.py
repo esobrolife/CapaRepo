@@ -413,11 +413,18 @@ def save_external_manifest(skills_map: dict[str, dict]) -> Path:
 
 
 def parse_skill_meta(skill_md: Path) -> tuple[str, str]:
+    name, desc, _ = _skill_metadata(skill_md)
+    return name, desc
+
+
+def _skill_metadata(skill_md: Path) -> tuple[str, str, bool]:
     text = skill_md.read_text(encoding="utf-8", errors="replace")
     m = re.match(r"^---\s*\n(.*?)\n---\s*(?:\n|$)", text, re.DOTALL)
     name = skill_md.parent.name
     desc = ""
+    declared_custom = False
     if m:
+        in_metadata = False
         lines = m.group(1).splitlines()
         i = 0
         while i < len(lines):
@@ -428,6 +435,10 @@ def parse_skill_meta(skill_md: Path) -> tuple[str, str]:
             k, v = line.split(":", 1)
             k = k.strip().lower()
             v = v.strip()
+            if not lines[i][0].isspace():
+                in_metadata = k == "metadata" and not v
+            elif in_metadata and k == "origin":
+                declared_custom = v.strip("'\"") == "custom"
             if k == "name" and v:
                 name = v.strip("'\"")
             elif k == "description":
@@ -445,7 +456,7 @@ def parse_skill_meta(skill_md: Path) -> tuple[str, str]:
                 else:
                     desc = v.strip("'\"")
             i += 1
-    return name, desc
+    return name, desc, declared_custom
 
 
 def detect_has_scripts(skill_dir: Path) -> bool:
@@ -665,9 +676,10 @@ def collect_skills() -> tuple[list[dict], dict[str, Path]]:
                 continue
             skill_md = item / "SKILL.md"
             path_map[sid] = item
-            name, desc = parse_skill_meta(skill_md)
+            name, desc, declared_custom = _skill_metadata(skill_md)
             has_source_md = (item / "SOURCE.md").is_file()
-            origin = "custom" if (source_type != "external" and sid.startswith("eso-") and not has_source_md) else "external"
+            authored = sid.startswith("eso-") or (source_type == "private" and declared_custom)
+            origin = "custom" if source_type != "external" and authored and not has_source_md else "external"
             source_info = None
             if source_type == "external":
                 source_info = ext_manifest.get(sid) or {}
