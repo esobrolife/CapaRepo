@@ -99,6 +99,7 @@ CapaRepo/
 ├── .github/workflows/validate.yml  # GitHub Actions 自動化規範檢查
 └── scripts/
     ├── ai_rules.py                 # 使用者層級規則入口，支援啟用、檢視及停用
+    ├── check_test_cases.py         # 核對本輪 JUnit XML 中指定的測試案例
     ├── read_rules.py               # 唯讀核對總庫與專案掛載規則
     ├── capa_core.py                # 共用核心（設定自動遷移、平放掃描、bundles.json 與更新日期）
     ├── local_audit.py              # 母目錄專案批次掃描與本機舊 Skills 盤點／納管／安全清理
@@ -177,6 +178,18 @@ python3 scripts/setup_links.py unlink /path/to/your-project
 # 本機執行 CI 規範檢查
 python3 scripts/validate_repo.py
 ```
+
+### 核對局部測試是否確實執行
+
+執行器若只回報總數，可用 [check_test_cases.py](scripts/check_test_cases.py) 檢查本輪的 JUnit XML。先從測試定義取得預期的完整 `testcase name`，選用範圍內不重名的案例。以下 Bash 範例在目標專案內執行，`CAPA_ROOT` 指向總庫。請將檔名、篩選條件與案例名稱換成專案實際值。
+
+```bash
+set -o pipefail
+node --test --test-reporter=junit --test-name-pattern='save|retry' tests/example.test.mjs |
+  python3 -B "$CAPA_ROOT/scripts/check_test_cases.py" 'save once' 'retry after timeout'
+```
+
+工具只讀標準輸入，每個指定名稱須恰好通過一次。回傳 1 表示報告有失敗或錯誤，2 表示證據不足或輸入無效。執行器和檢查工具都成功，才能確認指定案例已通過。若框架使用非標準報告或案例重名，改用原生結果核對完整識別碼。無須為此新增測試框架。
 
 ## 跨專案任務啟動方式
 
