@@ -30,6 +30,26 @@
 - **狀態**　使用既有規格或功能地圖，保留需求識別、已確定範圍、實際版本、驗收輸入、觀察到的結果和未知。未接通不宣告完整通過。發現缺陷就在原委託內修正並重驗失效路徑，已有效的階段不重跑。中斷時記錄下一個可執行點，重開對話先查證。
 - **權限**　只規劃時不改產品。專案有既定開發與交付流程時沿用。Setup 可先盤點，未另行授權不安裝 Hook 或變更 CI。單一入口不增加外部權限。
 
+## 階段紀錄
+
+以專案根目錄為工作目錄，從已核對的 `.capa/rules/base.md` 實體檔往上三層取得 `CAPA_ROOT`。共用工具是 [stage_log.py](../../scripts/stage_log.py)，使用 Python 3.9 以上。以下是用法示例，只在實際開工時寫入。
+
+```sh
+LOG="$CAPA_ROOT/scripts/stage_log.py"
+RUN=$(python3 -I -B "$LOG" begin fix build qa)
+python3 -I -B "$LOG" mark "$RUN" build ok "通過局部測試" --next qa
+python3 -I -B "$LOG" mark "$RUN" qa blocked "測試環境未就緒" --cause environment
+python3 -I -B "$LOG" mark "$RUN" qa running
+python3 -I -B "$LOG" mark "$RUN" qa ok "續驗通過"
+python3 -I -B "$LOG" check "$RUN"
+```
+
+- **開工**　`begin 模式 階段…` 一次列出實際選擇的有序短名，第一段自動記為 `running`，其餘待開始。單用可寫 `begin single sysarch`。整套由入口單一寫入，每個獨立任務一個 ID。開始下一段時用 `--next` 或另記 `running`。同一階段重試會保留前次結果。若上次仍在 running，先查明是否真的中斷。仍在原任務就接續，已中斷則以 blocked 記原因後重試。計畫增減時先收尾或註明受阻，再為調整後的剩餘工作開新 ID，交接兩者。
+- **結果**　`ok` 表示完成當段職責，`reused` 沿用、`skipped` 略過要指出依據。`failed` 指實際失敗，`blocked` 指缺件受阻，兩者須加 `--cause`。原因選 `scope`、`decision`、`dependency`、`environment`、`design`、`code`、`test`、`tool`、`unknown`。結果附 1 至 48 字去識別短句，必要時加本機工作代號。只寫觀察與卡點。禁貼輸入、命令、絕對路徑、原始輸出、個資、憑證及內部細節。
+- **查詢**　`show ID` 顯示時間、階段、耗時、結果及未結束項。省略 ID 只看最後更新的一次，續作先核對 ID 與實際證據。`check ID` 遇待開始、執行中、失敗或受阻回傳非零。它只核對紀錄收尾，不證明產品通過。`report` 依階段彙整本專案有紀錄的任務、曾失敗、受阻、重試及原因，各欄可重疊。同一任務反覆失敗只算一次。未結束可能是中斷。經過時間包含等待，不能直接當工時。
+- **儲存**　`path` 查實際位置。優先使用 Git 已排除的 `.capa/product-studio/`，未受保護或無 Git 時，於 `XDG_STATE_HOME` 或 `~/.local/state` 以專案路徑摘要分隔，已有外部紀錄就沿用。每個 ID 一個 JSONL，首行為範圍，每次嘗試一行。只在本機保存。不得提交或為日誌改掛載、Git 排除設定與 Hook。純唯讀、禁止寫檔、無權限或無工具時，僅在回覆列階段狀態與未保存原因，不假報已留存。只問紀錄不啟動新流程。
+- **重測**　在 CapaRepo 執行 `python3 -B -m unittest discover -s tests -p test_stage_log.py`，另驗單支啟動、整套交接、未完成續作和禁止寫檔。
+
 ## 修改與驗證
 
 1. **先找改動歸屬。** 改單支能力先改其正文或參考檔。改順序、預設或新階段先改路由表，檢查排序程式和入口敘述。改名同步處理資料夾、frontmatter、提示詞、讀取入口、個人分組、掛載與兩份索引。舊 `development-setup` 已由 `product-setup` 接手，勿建立兩份主檔。
