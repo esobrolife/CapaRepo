@@ -30,6 +30,8 @@
   - `CapaRepo/bundles.json` 定義公版預設 Bundles（`default`、`company`、`marketing`、`blender`、`photo`）。
   - 個人於面板拖拉調整的分組存於 `${PRIVATE_REPO_DIR}/private-config/bundles.json`（純 `CapaRepo` 環境自動降級存於 `.local-bundles.json`）。
 
+維護 Product Studio 流程或相關手冊時，先讀 [AI 維護指南](docs/product-studio/maintenance.md) 核對主檔、分組、順序與回歸方式。
+
 ## 啟動原則
 
 1. **日常開發**：請直接在各專案目錄內啟動 Agent，保持獨立記憶、Session 與 Sandbox 隔離。

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product Studio 使用手冊 · CapaRepo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7f3;color:#172f2b;font:16px/1.6 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif}
+main,header{width:min(1080px,92%);margin:auto}header,.brand,nav,footer,.head,.actions{display:flex;align-items:center;justify-content:space-between;gap:18px}
+header{padding:22px 0;border-bottom:1px solid #d6dfd8}.brand{gap:10px;letter-spacing:-.3px}.brand b{font-size:18px}
+small,nav,footer{font-size:14px}h1{font-size:clamp(30px,4.5vw,46px);line-height:1.25;letter-spacing:-1px;margin:34px 0 8px}h2{margin:0;font-size:18px}p{margin:0;color:#4a625b}
+a{color:#13614f;text-underline-offset:4px}button,textarea{font:inherit;color:inherit}button,label:has(input:enabled){cursor:pointer}
+button{border:1px solid #d7dfd8;background:white;border-radius:10px;padding:10px 16px}button:hover{border-color:#14705c}
+:focus-visible{outline:3px solid #da801e;outline-offset:3px}
+#options{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:26px 0 18px}
+#options button{text-align:left;line-height:1.4;font-weight:650;padding:14px 16px}
+#options small{display:block;font:13px ui-monospace,monospace;margin-top:5px;opacity:.8}
+#options [aria-pressed=true],.copy{background:#105747;color:#fff;border-color:#105747}.copy:hover{background:#0a4135}
+.grid{display:grid;grid-template-columns:1.1fr 1fr;gap:20px}
+section{background:#fff;border:1px solid #dfe6df;border-radius:16px;padding:22px 25px}
+.info,footer,.hint{font-size:14px;color:#50665e}.info{margin:6px 0 12px}
+#steps label{display:flex;align-items:center;gap:11px;min-height:45px;padding:8px 0;border-bottom:1px solid #eef1ea}
+#steps label:last-child{border:0}#steps small{margin-left:auto;color:#54665f;text-align:right}
+input{accent-color:#156a56;width:18px;height:18px;margin:0;flex-shrink:0}
+#steps b{font-size:15px;font-weight:600}#steps label:has(input:not(:checked)){color:#6b7772}#steps label:has(input:disabled) b:after{content:" · 固定";font-size:12px;font-weight:400;color:#54665f}
+code,.num{font:13px ui-monospace,monospace;color:#236f5b}
+#reset{color:#146451;background:none;padding:0;border:0;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+textarea{margin:12px 0 14px;display:block;padding:11px;width:100%;min-height:99px;border:1px solid #b5c6ba;border-radius:9px;resize:vertical;line-height:1.5}
+#out{background:#eff5ee;display:block;padding:14px;color:#103c30;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.65 ui-monospace,monospace;min-height:90px;border-radius:9px;margin:7px 0 14px;user-select:all}
+.copy{padding:10px 20px;white-space:nowrap;font-weight:600}.copy:disabled{background:#607a72;cursor:default}.actions span{font-size:14px;color:#31574b}
+details{margin:18px 0;background:#e8eee6;border-radius:12px;padding:13px 20px}summary{cursor:pointer;font-weight:600}details p{font-size:15px;margin:9px 0}footer{margin:20px 0 32px;flex-wrap:wrap}
+@media(max-width:800px){.grid{grid-template-columns:1fr;gap:12px}section{padding:18px}#options{grid-template-columns:repeat(3,1fr)}#options button{padding:10px}header{flex-wrap:wrap;gap:10px}#steps small{max-width:45%;font-size:13px}.brand b{font-size:16px}}
+@media(max-width:460px){#options{gap:6px}#options button{font-size:14px;padding:10px 7px}#steps label{gap:7px}#steps b{font-size:14px}nav{gap:12px}h1{margin-top:22px}}
+</style>
+<header>
+<div class="brand"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="10" fill="#105747"/><path d="m7 13 11-6 11 6-11 6z" fill="#e4f4b0"/><path d="m7 18 11 6 11-6M7 23l11 6 11-6" stroke="#f6faed" stroke-width="2" stroke-linejoin="round"/></svg><b>CapaRepo / Product Studio</b></div>
+<nav><a href="README.md">文字手冊</a><a href="maintenance.md">AI 維護指南</a></nav>
+</header>
+<main>
+<h1>這次想做到哪一步？</h1>
+<p>選一個流程，寫下目標，複製一條指令給 Agent。它會按順序接續工作，直到指定終點。</p>
+<details><summary>第一次使用，先掛載 Product Studio</summary>
+<p>在 CapaRepo 專案掛載管理面板選擇專案，保留原有分組和 <code>default</code>，勾選 <code>product-studio</code> 後同步。開新對話確認能選到 <code>$product-studio</code>。需要本機已配置對應的私人分組。</p>
+<p>只要單一能力時可用 <code>$product-design</code> 等指令。舊的 <code>development-setup</code> 已改為 <code>product-setup</code>。掛載不會安裝 Git Hook。</p></details>
+<div id="options" role="group" aria-label="選擇預設流程">
+<button data-mode="new" data-stages="discovery sysarch design planner setup build qa">完整新案<small>new</small></button>
+<button data-mode="mvp" data-stages="discovery setup build qa">精簡首版<small>mvp</small></button>
+<button data-mode="feature" data-stages="planner build qa">增加功能<small>feature</small></button>
+<button data-mode="fix" data-stages="build qa">修復缺陷<small>fix</small></button>
+<button data-mode="plan" data-stages="discovery sysarch design planner">只做規劃<small>plan</small></button>
+</div>
+<div class="grid">
+<section><div class="head"><h2>01　選擇要做的階段</h2><button id="reset">還原預設</button></div>
+<p class="info" id="summary"></p><div id="steps"></div>
+</section>
+<section><h2><label for="goal">02　寫下需求與完成條件</label></h2>
+<p class="info">可以直接改寫範例。切換流程會保留你輸入的內容。</p>
+<textarea id="goal" rows="3" placeholder="誰要做什麼？什麼結果算成功？"></textarea>
+<h2>03　貼到專案對話</h2>
+<output id="out" for="goal"></output>
+<div class="actions"><span id="status" role="status"></span><button id="copy" class="copy">複製指令</button></div>
+</section></div>
+<footer><span>本頁離線產生指令，不會執行任務或傳送資料。</span><a href="README.md">查看單項指令與續作方式 →</a></footer>
+<noscript>請開啟文字手冊，直接複製預設指令。</noscript>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const modes=[...document.querySelectorAll('[data-mode]')];
+const stages=[
+ ['discovery','探索','目標與首版範圍'],
+ ['sysarch','架構','資料、契約與邊界'],
+ ['design','設計','操作與錯誤回饋'],
+ ['planner','規劃','分期、相依與估時'],
+ ['setup','防錯','本機開發檢查'],
+ ['build','實作','可執行成果與測試'],
+ ['qa','驗收','實際操作與復原']
+];
+const hints={
+ new:['從探索到本機驗收。沒有操作介面可略過設計。','做一個離線報名工具，能設定名額、登記和取消，額滿時不能超收。'],
+ mvp:['先做一條能實際使用的路徑。有介面可加設計。','做一個命令列工具，匯入名單並去重，保留首次出現的順序。'],
+ feature:['沿用既有功能。改 API 加架構，有新操作加設計。','為既有清單新增匯出功能，保留目前的篩選條件。'],
+ fix:['先重現再修復。容易重犯時可以加防錯。','剛好滿座時應顯示剩餘 0 席，請修好並確認超額仍會被拒絕。'],
+ plan:['停在規劃。交付範圍與估時，不改產品。','規劃社團報名工具的首版，包含人工與 AI 協作工時。']
+};
+let mode,base,edited=false;
+function refresh(){
+ const goal=el('goal').value.trim(), args=['$product-studio',mode];
+ let count=0;
+ for(const input of el('steps').querySelectorAll('input')){
+   if(input.checked)count++;
+   if(input.checked!==base.includes(input.value))args.push(input.checked?'--include':'--skip',input.value);
+ }
+ el('out').textContent=goal?[...args,goal].join(' '):'先填入需求，即可產生指令。';
+ el('copy').disabled=!goal;
+ el('status').textContent=goal?'預選 '+count+' 階段，依需求微調。':'請填寫需求。';
+}
+function select(btn){
+ mode=btn.dataset.mode;base=btn.dataset.stages.split(' ');
+ modes.forEach(m=>m.setAttribute('aria-pressed',String(m===btn)));
+ el('summary').textContent=hints[mode][0];
+ if(!edited)el('goal').value=hints[mode][1];
+ el('steps').replaceChildren();
+ stages.forEach(([id,label,detail],i)=>{
+   if(mode==='plan'&&i>3)return;
+   const row=document.createElement('label'),input=document.createElement('input');
+   input.type='checkbox';input.value=id;input.checked=base.includes(id);
+   input.disabled=(['new','plan','mvp'].includes(mode)&&id==='discovery') ||
+       (mode==='plan'?id==='planner':['build','qa'].includes(id));
+   input.setAttribute('aria-label',label+' product-'+id);
+   row.append(input);
+   for(const [tag,txt] of [['span',String(i+1).padStart(2,'0')],['b',label],['small',detail]]){
+      const child=document.createElement(tag);child.textContent=txt;if(tag==='span')child.className='num';row.append(child);
+   }
+   el('steps').append(row);
+ });
+ refresh();
+}
+modes.forEach(b=>b.addEventListener('click',()=>select(b)));
+el('reset').onclick=()=>select(modes.find(b=>b.dataset.mode===mode));
+el('steps').onchange=refresh;
+el('goal').oninput=()=>{edited=true;refresh()};
+el('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(el('out').textContent);el('status').textContent='已複製，貼到專案對話即可。'}
+ catch{const r=document.createRange();r.selectNodeContents(el('out'));const s=getSelection();s.removeAllRanges();s.addRange(r);el('status').textContent='已選取，請按 ⌘C 或 Ctrl+C。'}
+};
+select(modes[0]);
+</script>
+</html>

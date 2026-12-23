@@ -6,6 +6,12 @@
 
 ---
 
+## Product Studio
+
+[使用手冊](docs/product-studio/README.md) · [互動式指令選擇器](docs/product-studio/index.html) · [AI 維護指南](docs/product-studio/maintenance.md)
+
+已配置對應私人分組時，使用 `$product-studio new` 加上目標即可開始。只需規劃時改用 `plan`。
+
 ## 讓新專案讀到共用規則
 
 開啟「專案掛載管理」→「專案掛載」→「AI 自動讀取 CapaRepo 規則」，確認工具的指令檔路徑後按「啟用自動讀取」，再開新對話。下載及開啟面板不會自行修改 AI 設定。入口會指示助手在新專案讀取 [通用規則](docs/rules/base.md) 和 [編碼慣例](docs/coding-standards.md)，即使專案尚未掛載也適用。建立技能或寫入知識前再核對最新歸位規則。
