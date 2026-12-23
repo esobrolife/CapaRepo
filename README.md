@@ -30,7 +30,7 @@
 
 私人自製 Skill 若依使用者指定採用其他名稱，可在 `SKILL.md` 的 YAML `metadata` 下標示 `origin: custom`，讓面板辨識為自製。附有 `SOURCE.md` 的來源紀錄優先，外部快取與公版命名規則維持原狀。
 
-要使用技能選單或公司補充規則，仍依專案選擇掛載。通用分組含 [eso-architect](skills/eso-architect/SKILL.md)，可用於系統設計、辨識過度設計與交付風險。已自訂分組時請核對個人設定。知識頁由 [eso-knowledge-author](skills/eso-knowledge-author/SKILL.md) 製作，新增預設私人。
+要使用技能選單或公司補充規則，仍依專案選擇掛載。已自訂分組時請核對個人設定。知識頁由 [eso-knowledge-author](skills/eso-knowledge-author/SKILL.md) 製作，新增預設私人。
 
 ## 核心特色
 

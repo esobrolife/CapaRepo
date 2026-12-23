@@ -1,4 +1,0 @@
-interface:
-  display_name: "Architect · 系統架構設計與審查"
-  short_description: "從產品情境推演完整系統，找出過度設計、交付成本與失敗風險"
-  default_prompt: "用 $eso-architect 從我的需求推演整套系統，與最簡可行方案比較，主動指出過度設計、缺少的保障和需要先驗證的假設。"
