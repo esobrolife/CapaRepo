@@ -101,6 +101,7 @@ CapaRepo/
 ├── .github/workflows/validate.yml  # GitHub Actions 自動化規範檢查
 └── scripts/
     ├── ai_rules.py                 # 使用者層級規則入口，支援啟用、檢視及停用
+    ├── check_feature.py            # 依基準核對地圖和候選版本的指定案例
     ├── check_test_cases.py         # 核對本輪 JUnit XML 中指定的測試案例
     ├── read_rules.py               # 唯讀核對總庫與專案掛載規則
     ├── capa_core.py                # 共用核心（設定自動遷移、平放掃描、bundles.json 與更新日期）
@@ -180,6 +181,10 @@ python3 scripts/setup_links.py unlink /path/to/your-project
 # 本機執行 CI 規範檢查
 python3 scripts/validate_repo.py
 ```
+
+### 功能地圖與交付檢查
+
+新功能先記預期操作，維護舊功能時補本次缺少的路徑。需要在本機或 CI 核對候選版本、地圖和必要案例時，見 [功能交付檢查](docs/feature-check.md)。這項檢查按專案選用，掛載規則不會安裝 Git hooks 或修改專案的 CI。
 
 ### 核對局部測試是否確實執行
 

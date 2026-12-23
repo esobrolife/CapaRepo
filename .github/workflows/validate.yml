@@ -19,3 +19,7 @@ jobs:
 
       - name: Run CapaRepo validation checks
         run: python3 scripts/validate_repo.py
+
+      - name: Exercise feature map and JUnit checks in disposable repositories
+        working-directory: tests
+        run: python3 -B -m unittest test_check_test_cases test_check_feature

@@ -5,7 +5,8 @@ import sys
 import xml.etree.ElementTree as ET
 
 
-def check(report, expected):
+def check(report, expected, *, qualified=False):
+    """Optionally match exact (classname, name) pairs within a verified run."""
     if report.tag not in {"testsuite", "testsuites"}:
         print("Expected a JUnit testsuite or testsuites document.", file=sys.stderr)
         return 2
@@ -14,7 +15,10 @@ def check(report, expected):
     results = defaultdict(list)
     for node in report.iter():
         if node.tag == "testcase":
-            results[node.get("name")].append(node)
+            key = node.get("name")
+            if qualified:
+                key = (node.get("classname"), key)
+            results[key].append(node)
         elif node.tag in {"error", "failure"}:
             failed = True
         elif node.tag in {"testsuite", "testsuites"}:

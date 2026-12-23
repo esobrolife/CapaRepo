@@ -1,0 +1,35 @@
+{
+  "target": "junit-cli",
+  "features": {
+    "junit-selection": {
+      "map": "docs/feature-check.md",
+      "paths": [
+        "scripts/check_test_cases.py",
+        "tests/test_check_test_cases.py"
+      ],
+      "cases": [
+        ["tests.test_check_test_cases.CheckTestCasesTests", "test_ambiguous_or_unexecuted_results_do_not_pass"],
+        ["tests.test_check_test_cases.CheckTestCasesTests", "test_flat_and_grouped_results_match_by_exact_name"],
+        ["tests.test_check_test_cases.CheckTestCasesTests", "test_missing_or_invalid_input_never_passes"],
+        ["tests.test_check_test_cases.CheckTestCasesTests", "test_partial_selection_and_file_fallback_do_not_pass"],
+        ["tests.test_check_test_cases.CheckTestCasesTests", "test_unrelated_failure_or_suite_error_preserves_failure"]
+      ]
+    },
+    "feature-delivery": {
+      "map": "docs/feature-check.md",
+      "paths": [
+        "scripts/check_feature.py",
+        "scripts/check_test_cases.py",
+        "tests/test_check_feature.py"
+      ],
+      "cases": [
+        ["tests.test_check_feature.FeatureCheck", "test_new_feature_requires_its_own_entry"],
+        ["tests.test_check_feature.FeatureCheck", "test_existing_map_can_stay_unchanged"],
+        ["tests.test_check_feature.FeatureCheck", "test_wrong_stale_missing_or_failed_evidence"],
+        ["tests.test_check_feature.FeatureCheck", "test_candidate_cannot_shorten_required_list"],
+        ["tests.test_check_feature.FeatureCheck", "test_retry_can_resume_but_login_changes_invalidate_both"],
+        ["tests.test_check_feature.FeatureCheck", "test_unmapped_and_exempt_paths"]
+      ]
+    }
+  }
+}
