@@ -136,6 +136,27 @@ class EntryTests(unittest.TestCase):
                         self.assertIn("勿自動改存公庫", buf.getvalue())
                         self.assertNotIn(str(repo / "skills"), buf.getvalue())
 
+    def test_topics_are_loaded_only_when_requested(self):
+        repo = self.home / "topics"
+        for f in ("AGENTS.md", "docs/rules/base.md", "docs/coding-standards.md",
+                  "docs/glossary.md", "scripts/setup_links.py", "docs/rules/skills.md",
+                  "docs/rules/mounts.md", "docs/development-checks.md"):
+            path = repo / f
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("content " + f, encoding="utf-8")
+        with patch.object(read_rules, "__file__", str(repo / "scripts/read_rules.py")):
+            with contextlib.redirect_stdout(io.StringIO()) as buf:
+                read_rules.show(repo)
+            self.assertNotIn("--- skills.md", buf.getvalue())
+            self.assertNotIn("--- development-checks.md", buf.getvalue())
+            with contextlib.redirect_stdout(io.StringIO()) as buf:
+                read_rules.show(repo, ["skills", "mounts", "checks"])
+            self.assertEqual(buf.getvalue().count("--- mounts.md"), 1)
+            self.assertIn("--- skills.md", buf.getvalue())
+            self.assertIn("--- development-checks.md", buf.getvalue())
+            with self.assertRaises(OSError):
+                read_rules.show(repo, ["knowledge"])
+
     def test_rules_are_live_and_unrelated_config_is_ignored(self):
         project = self.home / "new"
         project.mkdir()

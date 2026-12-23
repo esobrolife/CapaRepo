@@ -40,7 +40,15 @@ def read_paths(path):
     return fields
 
 
-def show(start):
+TOPICS = {
+    "skills": ("rules/skills.md", "rules/mounts.md"),
+    "mounts": ("rules/mounts.md",),
+    "knowledge": ("rules/knowledge.md",),
+    "checks": ("development-checks.md",),
+}
+
+
+def show(start, topics=()):
     project, repo = find_root(start.resolve(strict=True))
     config = repo / ".local.env"
     texts = [repo / "AGENTS.md", repo / "docs/rules/base.md",
@@ -63,6 +71,13 @@ def show(start):
             texts.append(company)
     if paths.get("CAPA_REPO_DIR", repo) != repo:
         raise ValueError("掛載規則與 CAPA_REPO_DIR 指向不同位置")
+    for topic in topics:
+        for name in TOPICS[topic]:
+            detail = repo / "docs" / name
+            if detail.resolve(strict=True) != detail:
+                raise ValueError("補充規則來源不一致")
+            if detail not in texts:
+                texts.append(detail)
     docs = [(f.name, f.read_text(encoding="utf-8-sig").strip()) for f in texts]
     if any(not body for _, body in docs):
         raise ValueError("有空白規則，請先確認主檔")
@@ -89,8 +104,10 @@ def show(start):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", nargs="?", type=Path, default=Path.cwd())
+    parser.add_argument("--topic", action="append", choices=TOPICS, default=[])
+    args = parser.parse_args()
     try:
-        show(parser.parse_args().project)
+        show(args.project, args.topic)
     except (OSError, RuntimeError, UnicodeError, ValueError, IndexError) as exc:
         print(f"無法完整讀取規則。{exc}", file=sys.stderr)
         sys.exit(2)

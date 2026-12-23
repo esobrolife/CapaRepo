@@ -57,7 +57,28 @@ python3 -I -B "$CAPA_ROOT/scripts/check_implementation.py" --install
 - 目標 在本機提交前攔下已設定的錯誤，保留未暫存部分。
 - 前置 已核對命令、檔案觸發範圍與必跑案例。Git 使用本次提交的索引。
 - 操作 先暫存錯誤版本，在工作目錄修正但不重新暫存，執行檢查。再反向操作。
-- 路徑 `scripts/check_implementation.py` 的 verify 依 HEAD 和暫存樹選取命令，`scripts/check_test_cases.py` 的 check 核對本輪必要案例。
+- 路徑 `scripts/audit_checks.py` 的 audit 盤點觸發範圍，`scripts/probe_check.py` 的 probe 比對隔離樣本。`scripts/check_implementation.py` 的 verify 依 HEAD 和暫存樹選取命令，`scripts/check_test_cases.py` 的 check 核對本輪必要案例。
 - 成功 只依本次準備提交的版本判定。未暫存修改保留在原處。
 - 失敗 命令失敗、必要案例缺失或重複、執行中版本改變時阻止提交。
-- 驗證 在總庫執行 `python3 -B -m unittest discover -s tests -p 'test_check_implementation.py'`。`tests/test_check_implementation.py` 會在隔離倉庫安裝、實際提交與解除掛鉤。
+- 驗證 `tests/test_development_checks.py` 用 `python3 -B -m unittest discover -s tests -p test_development_checks.py` 驗證盤點及樣本。另在總庫執行 `python3 -B -m unittest discover -s tests -p 'test_check_implementation.py'`。`tests/test_check_implementation.py` 會在隔離倉庫安裝、實際提交與解除掛鉤。
+
+### 先審查設定，再驗證攔截效果
+
+用[共通審查標準](development-checks.md)選取高價值路徑。`audit_checks.py` 僅盤點索引檔名、部分建置標記、Hook 檔案及本機檢查設定，無 Git 時只看直屬檔案。`--path` 可重複指定新增或修改的相對路徑。它不執行專案命令，不展開動態相依。`matched_files` 是可能觸發檢查的檔案數，不能代表語意覆蓋率。`pre_commit_file` 比對目前直譯器和腳本路徑，外部管理器及其他 Git Hook 設定需另查。退出 0 只表示盤點成功。
+
+```sh
+python3 -I -B "$CAPA_ROOT/scripts/audit_checks.py" . --path src/store.py
+```
+
+`probe_check.py` 會執行指定的受信任命令。先核對執行檔、設定、輔助腳本及測試，不要將陌生專案或機密內容當樣本。可在啟用前以獨立目錄作為 `--local`，其中放 `checks.json` 和必要輔助程式。用合成的 `base/` 當原始檔案，`good/` 與 `bad/` 各自覆蓋同一組路徑。其他未改的必要輸入放在 `base/`。下例搭配上方的 Python syntax 設定，在新的空白樣本目錄重跑。
+
+```sh
+samples="$(mktemp -d)"
+mkdir "$samples/base" "$samples/good" "$samples/bad"
+printf 'n = 1\n' > "$samples/good/main.py"
+printf 'n =\n' > "$samples/bad/main.py"
+python3 -I -B "$CAPA_ROOT/scripts/probe_check.py" --local "$local_dir" \
+  --job 'Python syntax' --samples "$samples" --expect SyntaxError --unrelated README.md
+```
+
+兩個樣本均須命中。合法版須通過且無指定診斷，錯例須失敗且出現具辨識力的錯誤訊息。預期診斷取自命令的標準輸出或錯誤輸出，避免僅比對檔名。只接受退出 1 作為違規，其他非零視為未完成。若原生工具使用不同退出碼，先確認語意再轉換。只對選定命令驗證，不會啟用 Hook。`--unrelated` 單獨驗證路徑選擇。刪除、改名、實際 Git 入口和舊違規移動另用隔離倉庫驗證。完成後可移除自己建立的樣本。

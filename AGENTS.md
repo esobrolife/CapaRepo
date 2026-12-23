@@ -9,7 +9,7 @@
 - 編碼與開發慣例：`docs/coding-standards.md`
 - 術語表：`docs/glossary.md`
 
-建立、收錄、更新技能或寫入知識庫前，先重讀現行 [通用規則](docs/rules/base.md) 對應章節並確認實際落點。可從總庫執行 `python3 -B scripts/read_rules.py <目標專案>` 核對來源。製作工具的預設輸出目錄不取代規則。
+建立、收錄、更新技能或寫入知識庫前，先重讀現行 [通用規則](docs/rules/base.md) 對應章節並確認實際落點。可從總庫執行 `python3 -B scripts/read_rules.py <目標專案> --topic skills` 核對來源，寫入知識時改用 `--topic knowledge`。製作工具的預設輸出目錄不取代規則。
 
 ## 本機私有擴充（可選）
 
@@ -20,7 +20,7 @@
 
 ## 技能總庫與 Bundles 分組架構
 
-新建自製 Skill 先依 [通用規則第 6 節](docs/rules/base.md) 查重。已配置 KnowRepo 時預設私人，跨專案使用和加入 `default` 都不代表同意公開。
+新建自製 Skill 先依 [技能分流與同步](docs/rules/skills.md) 查重。已配置 KnowRepo 時預設私人，跨專案使用和加入 `default` 都不代表同意公開。
 
 - **平放總庫（不依 Bundle 分資料夾）**：
   - `skills/<skill>/`：公開技能總庫（自製技能加 `eso-` 前綴；外部收錄技能保留原名並附帶 `SOURCE.md`）。

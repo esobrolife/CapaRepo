@@ -18,7 +18,7 @@ python3 -B "$CAPA_ROOT/scripts/check_feature.py" \
   --base "$BASE_SHA" --head "$HEAD_SHA" --target junit-cli -- \
   python3 -B -m pytest -q -p no:cacheprovider \
   --junitxml='{report}' -o 'junit_suite_name={suite}' \
-  tests/test_check_test_cases.py tests/test_check_feature.py tests/test_check_implementation.py
+  tests/test_check_test_cases.py tests/test_check_feature.py tests/test_check_implementation.py tests/test_development_checks.py
 ```
 
 工具只在命中受影響功能時執行指定命令。命令決定實際執行範圍，清單決定最低必要範圍。`{report}` 會替換為本輪專用的臨時 XML 路徑，`{suite}` 會替換為包含目標、候選版本與隨機識別的名稱。兩者均須作為完整參數或選項值。驗收前後核對 HEAD 與工作樹。測試訊息走 stderr，最終判定以 JSON 寫往 stdout，臨時報告隨後清除。

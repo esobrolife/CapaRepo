@@ -20,7 +20,7 @@
 
 每個入口只附加一段帶標記的讀取指令，總庫需保持可讀。移動總庫後在新位置開面板更新路徑。按「停用自動讀取」只會移除這段指令，規則檔、Skills 和既有專案掛載都會保留。手改過的區塊須先核對。面板狀態表示本機入口已設定，工具的自訂檔名、優先指令、讀取限制與工作區授權仍會影響實際載入。可在全新專案詢問「你讀到哪份 CapaRepo 規則？自製技能要放哪裡？」並核對實際讀檔紀錄。
 
-**自製 Skill 預設私人**。設定 KnowRepo 後，新技能先存入 `KnowRepo/private-skills/`，分組只更新個人設定。加入個人 `default` 就能跨專案掛載，無須公開。只有明確指定公開且符合保密規則，才放入 `CapaRepo/skills/`。既有技能更新沿用原主檔。詳見[技能分流規則](docs/rules/base.md)。
+**自製 Skill 預設私人**。設定 KnowRepo 後，新技能先存入 `KnowRepo/private-skills/`，分組只更新個人設定。加入個人 `default` 就能跨專案掛載，無須公開。只有明確指定公開且符合保密規則，才放入 `CapaRepo/skills/`。既有技能更新沿用原主檔。詳見[技能分流規則](docs/rules/skills.md)。
 
 私人自製 Skill 若依使用者指定採用其他名稱，可在 `SKILL.md` 的 YAML `metadata` 下標示 `origin: custom`，讓面板辨識為自製。附有 `SOURCE.md` 的來源紀錄優先，外部快取與公版命名規則維持原狀。
 
@@ -101,6 +101,8 @@ CapaRepo/
 ├── .github/workflows/validate.yml  # GitHub Actions 自動化規範檢查
 └── scripts/
     ├── ai_rules.py                 # 使用者層級規則入口，支援啟用、檢視及停用
+    ├── audit_checks.py            # 唯讀盤點本機檢查與觸發範圍
+    ├── probe_check.py             # 隔離驗證指定檢查能否辨識正反例
     ├── check_implementation.py     # 在本機對 Git 暫存版本執行選定的檢查
     ├── check_feature.py            # 依基準核對地圖和候選版本的指定案例
     ├── check_test_cases.py         # 核對本輪 JUnit XML 中指定的測試案例
@@ -185,7 +187,7 @@ python3 scripts/validate_repo.py
 
 ### 本機提交前檢查
 
-需要讓 Git 自動攔截錯誤時，依[本機提交前檢查](docs/implementation-check.md)選定快速命令並單獨啟用。只檢查將提交的版本。專案設定留在本機，掛載共通規則不會啟用 Hook。
+先依[共通審查標準](docs/development-checks.md)找出高代價缺口。用 `python3 -B scripts/read_rules.py <專案目錄> --topic checks` 查閱。其他作業按需選用 `skills`、`mounts` 或 `knowledge`。需要讓 Git 自動攔截錯誤時，依[本機提交前檢查](docs/implementation-check.md)選定快速命令並單獨啟用。只檢查將提交的版本。專案設定留在本機，掛載共通規則不會啟用 Hook。
 
 ### 功能地圖與交付檢查
 

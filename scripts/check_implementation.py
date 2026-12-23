@@ -103,7 +103,7 @@ def matches(name, patterns):
     return name is not None and any(fnmatchcase(name, pattern) for pattern in patterns)
 
 
-def run(job, local, base, tree, old=None, new=None):
+def run(job, local, base, tree, old=None, new=None, *, diagnostic=None):
     with tempfile.TemporaryDirectory(prefix="staged-") as folder:
         root = Path(folder)
         cwd = root / "work"
@@ -121,7 +121,8 @@ def run(job, local, base, tree, old=None, new=None):
         cmd = [tokens.get(a, a.replace("{local}/", str(local) + "/")) for a in job["command"]]
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         print("[local]", job["name"], new or "", file=sys.stderr, flush=True)
-        result = subprocess.run(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, timeout=90)
+        result = subprocess.run(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, timeout=90,
+                                stdout=diagnostic, stderr=diagnostic)
         if result.returncode:
             return 1 if result.returncode == 1 else 2
         if "cases" in job:
@@ -129,6 +130,12 @@ def run(job, local, base, tree, old=None, new=None):
                 raise ValueError("缺少本輪的測試報告")
             return check(ET.parse(report).getroot(), list(map(tuple, job["cases"])), qualified=True)
         return 0
+
+
+def affected(job, old, new):
+    if "inputs" in job:
+        return any(matches(p, job.get("paths", [])) or p in job["inputs"] for p in (old, new))
+    return matches(new, job["paths"])
 
 
 def verify(local, plan):
@@ -141,14 +148,10 @@ def verify(local, plan):
     count = 0
     for job in plan["checks"]:
         for old, new in delta:
-            if "inputs" in job:
-                if not any(matches(p, job.get("paths", [])) or p in job["inputs"] for p in (old, new)):
-                    continue
-                result = run(job, local, base, tree)
-            elif matches(new, job["paths"]):
-                result = run(job, local, base, tree, old, new)
-            else:
+            if not affected(job, old, new):
                 continue
+            result = (run(job, local, base, tree) if "inputs" in job
+                      else run(job, local, base, tree, old, new))
             if result:
                 return result
             count += 1
@@ -160,14 +163,18 @@ def verify(local, plan):
     return 0
 
 
+def hook_content():
+    cmd = shlex.join([sys.executable, "-I", "-B", str(Path(__file__).resolve())])
+    return f"#!/bin/sh\n# CapaRepo local staged checks\nexec {cmd}\n".encode()
+
+
 def hook_action(common, install):
     custom = subprocess.run(["git", "config", "--get", "core.hooksPath"],
                             stdout=subprocess.DEVNULL)
     if custom.returncode != 1 or (common / "hooks").is_symlink():
         raise ValueError("已自訂 hooks 路徑或無法確認，請沿用現有管理方式")
     hook = common / "hooks/pre-commit"
-    cmd = shlex.join([sys.executable, "-I", "-B", str(Path(__file__).resolve())])
-    content = f"#!/bin/sh\n# CapaRepo local staged checks\nexec {cmd}\n".encode()
+    content = hook_content()
     if hook.is_symlink() or (hook.exists() and (not hook.is_file() or hook.read_bytes() != content)):
         raise ValueError("保留現有 pre-commit，未變更")
     if install:
