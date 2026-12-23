@@ -30,6 +30,21 @@
 - **狀態**　使用既有規格或功能地圖，保留需求識別、已確定範圍、實際版本、驗收輸入、觀察到的結果和未知。未接通不宣告完整通過。發現缺陷就在原委託內修正並重驗失效路徑，已有效的階段不重跑。中斷時記錄下一個可執行點，重開對話先查證。
 - **權限**　只規劃時不改產品。專案有既定開發與交付流程時沿用。Setup 可先盤點，未另行授權不安裝 Hook 或變更 CI。單一入口不增加外部權限。
 
+## 個人專案追蹤
+
+追蹤功能只屬於個人 Product Studio。公司專案與已有指定管理流程的專案保留原流程。不改共通規則、Git Hook、CI 或公版分組。從私庫 `private-skills/product-studio/` 讀 `references/control.md`。以目標專案根為工作目錄，從已安裝的入口執行 `python3 -I -B .agents/skills/product-studio/scripts/project-check.py path`。多版本加 `--key`。數字一律來自已核對的輸入，頁面是本機快照。
+
+| 責任 | 來源 |
+|---|---|
+| 範圍與重估 | 入口及 Planner 讀同一份狀態。未指定實作時僅規劃。整套工作只有一個寫入者 |
+| 儲存與檢查 | `scripts/project-check.py` 管理建立、差異更新、查核與重建。`scripts/project_model.py` 計算剩餘投入、費用上限、交期與風險 |
+| 顯示 | `assets/dashboard.html` 是離線頁面範本。`project-state.json` 保存原估、現況和歷次差異摘要。`project-dashboard.html` 由主檔產生，勿手改 |
+| 階段紀錄 | 沿用下節儲存範圍，在其下的 `projects/<key>/` 保存本版。只讀取指定 ID 的日誌，經過時間不推算人工或 Agent 工時 |
+
+`check` 唯讀，`render` 可重建快照。回傳 3 表示要先處理限制，新增或更新的紀錄仍保存。回傳 2 表示錯誤，先核實主檔版本，避免重複套用。工具只能核對已填的依據，不能驗證外部的實際支出、批准或驗收真偽。若混用舊版本請先備份主檔，沿用相容的工具，勿以重建計畫取代歷史。
+
+修改後在私庫入口執行 `python3 -I -B evals/test_control.py`。另在隔離專案以 `references/first-plan.json` 建立合成資料，依 `evals/slip.json` 更新。核對超時提示、有效的重估選項、公司排除、已驗收後的剩餘風險及實際頁面。不要把使用者的狀態、日誌或頁面複製進手冊。
+
 ## 階段紀錄
 
 以專案根目錄為工作目錄，從已核對的 `.capa/rules/base.md` 實體檔往上三層取得 `CAPA_ROOT`。共用工具是 [stage_log.py](../../scripts/stage_log.py)，使用 Python 3.9 以上。以下是用法示例，只在實際開工時寫入。
