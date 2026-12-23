@@ -4,7 +4,7 @@
 
 ## 使用方式
 
-**先確認依據。** 由維護者或獨立的審查流程確認 [`docs/feature-checks.json`](feature-checks.json)。工具預設從 `--base` 指定的 Git 提交讀取，測試命令由操作者或受信任的 CI 步驟提供。地圖裡的文字不會被執行。此處的清單示範兩項檢查功能，沒有涵蓋整個總庫。
+**先確認依據。** 由維護者或獨立的審查流程確認 [`docs/feature-checks.json`](feature-checks.json)。工具預設從 `--base` 指定的 Git 提交讀取，測試命令由操作者或受信任的 CI 步驟提供。地圖裡的文字不會被執行。此處的清單涵蓋下方兩項功能與[本機提交前檢查](implementation-check.md)，沒有涵蓋整個總庫。
 
 - `target` 是這次的測試目標。每條功能用唯一 ID，`map` 指向 Markdown 文件，`paths` 列出影響它的程式與測試檔。共用相依可列在多個功能下。先列這次要保護的路徑，無需預建全部歷史地圖。
 - `cases` 中每一對 `[classname, name]` 都取自執行器的實際 JUnit 輸出。只要該功能受影響，這些案例就必須在同一輪各明確通過一次。可選的 `exempt` 用完整相對路徑對應已核准的免驗理由。功能相依優先於豁免。
@@ -18,7 +18,7 @@ python3 -B "$CAPA_ROOT/scripts/check_feature.py" \
   --base "$BASE_SHA" --head "$HEAD_SHA" --target junit-cli -- \
   python3 -B -m pytest -q -p no:cacheprovider \
   --junitxml='{report}' -o 'junit_suite_name={suite}' \
-  tests/test_check_test_cases.py tests/test_check_feature.py
+  tests/test_check_test_cases.py tests/test_check_feature.py tests/test_check_implementation.py
 ```
 
 工具只在命中受影響功能時執行指定命令。命令決定實際執行範圍，清單決定最低必要範圍。`{report}` 會替換為本輪專用的臨時 XML 路徑，`{suite}` 會替換為包含目標、候選版本與隨機識別的名稱。兩者均須作為完整參數或選項值。驗收前後核對 HEAD 與工作樹。測試訊息走 stderr，最終判定以 JSON 寫往 stdout，臨時報告隨後清除。

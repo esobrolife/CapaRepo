@@ -101,6 +101,7 @@ CapaRepo/
 ├── .github/workflows/validate.yml  # GitHub Actions 自動化規範檢查
 └── scripts/
     ├── ai_rules.py                 # 使用者層級規則入口，支援啟用、檢視及停用
+    ├── check_implementation.py     # 在本機對 Git 暫存版本執行選定的檢查
     ├── check_feature.py            # 依基準核對地圖和候選版本的指定案例
     ├── check_test_cases.py         # 核對本輪 JUnit XML 中指定的測試案例
     ├── read_rules.py               # 唯讀核對總庫與專案掛載規則
@@ -181,6 +182,10 @@ python3 scripts/setup_links.py unlink /path/to/your-project
 # 本機執行 CI 規範檢查
 python3 scripts/validate_repo.py
 ```
+
+### 本機提交前檢查
+
+需要讓 Git 自動攔截錯誤時，依[本機提交前檢查](docs/implementation-check.md)選定快速命令並單獨啟用。只檢查將提交的版本。專案設定留在本機，掛載共通規則不會啟用 Hook。
 
 ### 功能地圖與交付檢查
 

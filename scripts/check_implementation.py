@@ -1,0 +1,213 @@
+"""Run trusted local pre-commit commands on a snapshot of the Git index."""
+import argparse
+from fnmatch import fnmatchcase
+import json
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_test_cases import check
+
+
+def git(*args):
+    return subprocess.check_output(["git", "--literal-pathspecs", *args],
+                                   stdin=subprocess.DEVNULL)
+
+
+def snapshot():
+    # Respect GIT_INDEX_FILE, including Git's temporary index for commit --only.
+    head = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "HEAD^{tree}"],
+                          stdout=subprocess.PIPE)
+    if head.returncode == 1:
+        # A new orphan branch can coexist with unrelated history.
+        ref = os.fsdecode(git("symbolic-ref", "-q", "HEAD")).strip()
+        if subprocess.run(["git", "show-ref", "--quiet", "--verify", ref]).returncode != 1:
+            raise ValueError("無法查證 HEAD")
+        base = git("mktree")
+    else:
+        head.check_returncode()
+        base = head.stdout
+    return base.decode().strip(), git("write-tree").decode().strip()
+
+
+def changes(base, tree):
+    raw = git("diff-tree", "-r", "--name-status", "-z", "--find-renames", base, tree, "--")
+    items = iter(os.fsdecode(raw).split("\0")[:-1])
+    for status in items:
+        name = next(items)
+        if status.startswith("R"):
+            yield name, next(items)
+        else:
+            yield None if status == "A" else name, None if status == "D" else name
+
+
+def extract(tree, name, root):
+    path = Path(name)
+    if path.is_absolute() or not path.parts or ".." in path.parts or path.as_posix() != name:
+        raise ValueError(f"需要相對路徑 {name!r}")
+    entry = git("ls-tree", "-z", tree, "--", name)
+    if not entry.startswith((b"100644 blob ", b"100755 blob ")):
+        raise ValueError(f"找不到一般檔案或不支援連結 {name!r}")
+    oid = entry.split(b"\t", 1)[0].split()[2].decode()
+    target = root / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("xb") as out:
+        subprocess.run(["git", "cat-file", "blob", oid], stdout=out, check=True)
+
+
+def strings(items):
+    return (isinstance(items, list) and items
+            and all(isinstance(s, str) and s.strip() for s in items))
+
+
+def unique(pairs):
+    if len(pairs) != len(dict(pairs)):
+        raise ValueError("檢查設定有重複欄位")
+    return dict(pairs)
+
+
+def load_plan(local):
+    plan = json.loads((local / "checks.json").read_text(encoding="utf-8"), object_pairs_hook=unique)
+    if (not isinstance(plan, dict) or set(plan) - {"forbid", "checks"}
+            or not isinstance(plan.get("checks"), list) or not plan["checks"]
+            or ("forbid" in plan and not strings(plan["forbid"]))):
+        raise ValueError("需要非空的本機檢查清單")
+    names = set()
+    for job in plan["checks"]:
+        if (not isinstance(job, dict) or set(job) - {"name", "paths", "command", "inputs", "cases"}
+                or not strings([job.get("name")]) or job["name"] in names
+                or not strings(job.get("command")) or not strings(job.get("paths", job.get("inputs")))):
+            raise ValueError("檢查需有唯一名稱、觸發路徑和命令參數")
+        names.add(job["name"])
+        cmd = job["command"]
+        if "inputs" in job:
+            if not strings(job["inputs"]) or set(cmd) & {"{file}", "{old}", "{previous}"}:
+                raise ValueError("群組檢查需列出固定輸入檔案")
+        elif "{file}" not in cmd:
+            raise ValueError("逐檔檢查需要獨立的 {file} 參數")
+        if "cases" in job or "{report}" in cmd:
+            cases = job.get("cases")
+            if ("{report}" not in cmd or not cases or not isinstance(cases, list)
+                    or not all(strings(c) and len(c) == 2 for c in cases)
+                    or len(set(map(tuple, cases))) != len(cases)):
+                raise ValueError("測試須提供 {report} 及不重複的 [classname, name] 清單")
+    return plan
+
+
+def matches(name, patterns):
+    return name is not None and any(fnmatchcase(name, pattern) for pattern in patterns)
+
+
+def run(job, local, base, tree, old=None, new=None):
+    with tempfile.TemporaryDirectory(prefix="staged-") as folder:
+        root = Path(folder)
+        cwd = root / "work"
+        report = root / "results.xml"
+        tokens = {"{report}": str(report), "{python}": sys.executable}
+        for name in job.get("inputs", [new]):
+            extract(tree, name, cwd)
+        if new:
+            tokens["{file}"] = "./" + new
+            tokens["{previous}"] = old or ""
+            tokens["{old}"] = ""
+            if old and "{old}" in job["command"]:
+                extract(base, old, root / "base")
+                tokens["{old}"] = str(root / "base" / old)
+        cmd = [tokens.get(a, a.replace("{local}/", str(local) + "/")) for a in job["command"]]
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        print("[local]", job["name"], new or "", file=sys.stderr, flush=True)
+        result = subprocess.run(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, timeout=90)
+        if result.returncode:
+            return 1 if result.returncode == 1 else 2
+        if "cases" in job:
+            if report.is_symlink() or not report.is_file():
+                raise ValueError("缺少本輪的測試報告")
+            return check(ET.parse(report).getroot(), list(map(tuple, job["cases"])), qualified=True)
+        return 0
+
+
+def verify(local, plan):
+    base, tree = snapshot()
+    delta = list(changes(base, tree))
+    for _, new in delta:
+        if matches(new, plan.get("forbid", [])):
+            print(f"[local] 禁止提交 {new!r}", file=sys.stderr)
+            return 1
+    count = 0
+    for job in plan["checks"]:
+        for old, new in delta:
+            if "inputs" in job:
+                if not any(matches(p, job.get("paths", [])) or p in job["inputs"] for p in (old, new)):
+                    continue
+                result = run(job, local, base, tree)
+            elif matches(new, job["paths"]):
+                result = run(job, local, base, tree, old, new)
+            else:
+                continue
+            if result:
+                return result
+            count += 1
+            if "inputs" in job:
+                break
+    if (base, tree) != snapshot():
+        raise ValueError("檢查期間 HEAD 或暫存內容變更，請重試")
+    print(f"[local] {count} 項通過" if count else "[local] 未命中需執行的命令")
+    return 0
+
+
+def hook_action(common, install):
+    custom = subprocess.run(["git", "config", "--get", "core.hooksPath"],
+                            stdout=subprocess.DEVNULL)
+    if custom.returncode != 1 or (common / "hooks").is_symlink():
+        raise ValueError("已自訂 hooks 路徑或無法確認，請沿用現有管理方式")
+    hook = common / "hooks/pre-commit"
+    cmd = shlex.join([sys.executable, "-I", "-B", str(Path(__file__).resolve())])
+    content = f"#!/bin/sh\n# CapaRepo local staged checks\nexec {cmd}\n".encode()
+    if hook.is_symlink() or (hook.exists() and (not hook.is_file() or hook.read_bytes() != content)):
+        raise ValueError("保留現有 pre-commit，未變更")
+    if install:
+        hook.parent.mkdir(exist_ok=True)
+        if not hook.exists():
+            with hook.open("xb") as out:
+                out.write(content)
+        hook.chmod(0o700)
+        print("Installed", hook)
+    elif hook.exists():
+        hook.unlink()
+        print("Removed", hook)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--install", action="store_true")
+    actions.add_argument("--uninstall", action="store_true")
+    args = parser.parse_args()
+    os.environ["GIT_NO_LAZY_FETCH"] = "1"
+    try:
+        os.chdir(os.fsdecode(git("rev-parse", "--show-toplevel")).rstrip("\n"))
+        common = Path(os.fsdecode(git("rev-parse", "--git-common-dir")).rstrip("\n")).resolve()
+        local = common / "capa-checks"
+        if not args.uninstall:
+            if local.is_symlink() or (local / "checks.json").is_symlink():
+                raise ValueError("請使用本機獨立設定檔")
+            plan = load_plan(local)
+        if args.install or args.uninstall:
+            hook_action(common, args.install)
+            return 0
+        result = verify(local, plan)
+    except (OSError, ValueError, LookupError, subprocess.SubprocessError, ET.ParseError) as exc:
+        print(f"[local] {exc}", file=sys.stderr)
+        result = 2
+    if result:
+        print("[local] 檢查失敗" if result == 1 else "[local] 檢查未完成", file=sys.stderr)
+    return result
+
+
+if __name__ == "__main__":
+    sys.exit(main())

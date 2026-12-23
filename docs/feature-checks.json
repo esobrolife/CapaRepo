@@ -30,6 +30,23 @@
         ["tests.test_check_feature.FeatureCheck", "test_retry_can_resume_but_login_changes_invalidate_both"],
         ["tests.test_check_feature.FeatureCheck", "test_unmapped_and_exempt_paths"]
       ]
+    },
+    "staged-checks": {
+      "map": "docs/implementation-check.md",
+      "paths": [
+        "scripts/check_implementation.py",
+        "scripts/check_test_cases.py",
+        "tests/test_check_implementation.py"
+      ],
+      "cases": [
+        ["tests.test_check_implementation.StagedChecks", "test_actual_commit_uses_index_in_both_directions"],
+        ["tests.test_check_implementation.StagedChecks", "test_commit_only_uses_git_temporary_index"],
+        ["tests.test_check_implementation.StagedChecks", "test_linked_worktree_uses_its_own_index_and_shared_hook"],
+        ["tests.test_check_implementation.StagedChecks", "test_report_missing_skipped_duplicate_failed_and_fresh"],
+        ["tests.test_check_implementation.StagedChecks", "test_group_runs_once_and_missing_inputs_block"],
+        ["tests.test_check_implementation.StagedChecks", "test_hook_ownership_and_rollback"],
+        ["tests.test_check_implementation.StagedChecks", "test_change_to_index_during_check_requires_retry"]
+      ]
     }
   }
 }
