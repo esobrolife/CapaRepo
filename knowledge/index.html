@@ -271,6 +271,7 @@
     <div class="topbar-inner">
       <div class="brand" id="brandTitle">📚 個人知識庫 Knowledge Hub</div>
       <div class="topbar-actions">
+        <a id="boardLink" class="sync-btn" href="00-inbox/board/" style="display:none;">便簽板</a>
         <button id="syncNowBtn" class="sync-btn" type="button" style="display:none;">🔄 同步公開區</button>
         <button id="publishBtn" class="sync-btn" type="button" style="display:none; background:var(--accent); color:#fff; border-color:var(--accent);">☁️ 推送至 GitHub</button>
         <button id="themeToggle" class="theme-btn" type="button">🌙 深色</button>
@@ -374,6 +375,7 @@
               serverOnline = true;
               syncNowBtn.style.display = "inline-flex";
               publishBtn.style.display = "inline-flex";
+              if (res.notes) document.getElementById("boardLink").style.display = "inline-flex";
               document.getElementById("heroSub").textContent =
                 "點擊卡片進入閱讀頁・點右上角開關切換「公開／私人」同步本機，確認後點「推送至 GitHub」正式發布";
             }

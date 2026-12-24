@@ -2,7 +2,7 @@
 
 > 由 `scripts/build-index.py` 自動產生，專供 Coding Agent 快速檢索定位。需要細節時再開啟對應 `note.md`。
 
-- 最後更新：2026-12-24 02:26:12
+- 最後更新：2026-12-25 00:34:31
 - 總篇數：2
 
 ## 參考資料 Resources（`30-resources/`）
