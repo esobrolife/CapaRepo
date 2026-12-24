@@ -89,10 +89,10 @@ class FeatureCheck(unittest.TestCase):
         self.git("commit", "-qm", "fixture")
         return self.git("rev-parse", "HEAD")
 
-    def verify(self, mode="pass", status="passed", extra=(), head="HEAD"):
+    def verify(self, mode="pass", status="passed", extra=(), head="HEAD", base=None, into=None):
         result = subprocess.run(
-            [sys.executable, "-B", CHECK, "--base", self.base, "--head", head,
-             "--target", "unit", *extra, "--", sys.executable, "-B", "-c", RUNNER,
+            [sys.executable, "-B", CHECK, "--base", base or self.base, "--head", head,
+             "--into", into or self.base, "--target", "unit", *extra, "--", sys.executable, "-B", "-c", RUNNER,
              "{report}", "{suite}", mode],
             cwd=self.root, env=self.env, text=True, capture_output=True, check=False)
         self.assertEqual(result.returncode, {"passed": 0, "not_applicable": 0,
@@ -176,6 +176,33 @@ class FeatureCheck(unittest.TestCase):
         self.plan["features"]["submit"]["cases"].pop()
         self.commit({"app.py": "v2", "docs/feature-checks.json": json.dumps(self.plan)})
         self.assertIn("feature-checks.json", str(self.verify("must-not-run", "incomplete")))
+
+    def test_base_cannot_be_the_candidate_itself(self):
+        self.commit({"app.py": "v2"})
+        out = self.verify("must-not-run", "incomplete", base="HEAD")
+        self.assertIn(self.base, out["reason"])
+
+    def test_earlier_commit_cannot_supply_a_shortened_list(self):
+        self.plan["features"]["submit"]["cases"].pop()
+        shortened = self.commit({"docs/feature-checks.json": json.dumps(self.plan)})
+        self.commit({"app.py": "v2"})
+        out = self.verify("missing", "incomplete", base=shortened)
+        self.assertIn(self.base, out["reason"])
+        self.assertIn("feature-checks.json", self.verify("missing", "incomplete")["reason"])
+
+    def test_moved_target_requires_the_fork_point(self):
+        self.git("switch", "-qc", "candidate")
+        self.commit({"app.py": "candidate"})
+        self.git("switch", "-q", "-")
+        target = self.commit({"app.py": "target moved"})
+        self.git("switch", "-q", "candidate")
+        out = self.verify("must-not-run", "incomplete", base=target, into=target)
+        self.assertIn(self.base, out["reason"])
+        self.verify(into=target)
+
+    def test_local_work_directly_on_the_target_can_finish(self):
+        self.commit({"app.py": "v2"})
+        self.verify(into="HEAD")
 
     def test_new_plan_must_match_reviewed_copy(self):
         approved = self.tmp / "reviewed.json"

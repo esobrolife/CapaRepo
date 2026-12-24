@@ -37,6 +37,30 @@ def require_checkout(head):
         raise ValueError("需要乾淨的候選版本，請改用獨立 checkout，保留原工作中的修改")
 
 
+def contains(tip, commit):
+    result = subprocess.run(["git", "--no-optional-locks", "merge-base", "--is-ancestor", commit, tip],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if result.returncode not in (0, 1):
+        raise ValueError("無法確認提交的先後關係，請補齊本機歷史")
+    return result.returncode == 0
+
+
+def require_reviewed_base(base, head, into):
+    """The base supplies the trusted plan, so the candidate must not be able to supply the base."""
+    if base == head:
+        problem = "比較基底就是候選版本，沒有差異可核對"
+    elif not contains(head, base):
+        problem = "候選版本沒有包含比較基底"
+    elif not contains(into, base):
+        problem = "比較基底尚未納入目標分支，其中的必跑清單可能未經審查"
+    else:
+        return
+    fork = subprocess.run(["git", "--no-optional-locks", "merge-base", into, head],
+                          capture_output=True, text=True).stdout.strip()
+    hint = f"請改用 --base {fork}" if fork and fork != head else "請將 --base 指向開工前的提交"
+    raise ValueError(f"{problem}。{hint}")
+
+
 def unique(pairs):
     data = dict(pairs)
     if len(data) != len(pairs):
@@ -185,6 +209,7 @@ def verify(args, output):
     base = revision(args.base)
     output.update(base=base, head=head, target=args.target)
     require_checkout(head)
+    require_reviewed_base(base, head, revision(args.into))
     delta = git("diff", "--no-renames", "--name-only", "-z", base, head, "--")
     changes = set(delta.split("\0")) - {""}
     features, exempt = read_plan(args, base, changes)
@@ -226,6 +251,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", required=True, help="Reviewed base commit with the trusted plan")
     parser.add_argument("--head", required=True, help="Expected candidate commit")
+    parser.add_argument("--into", required=True, help="Branch that will receive the candidate. It must contain the base")
     parser.add_argument("--target", required=True)
     parser.add_argument("--approved-plan", type=Path, help="Independently approved external JSON")
     parser.add_argument("runner", nargs=argparse.REMAINDER)
