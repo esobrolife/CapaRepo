@@ -11,11 +11,11 @@ local_dir="$(git rev-parse --git-common-dir)/capa-checks"
 mkdir -p "$local_dir"
 ```
 
-在 `$local_dir/checks.json` 建立本機清單。若已有設定，保留原有內容並逐項確認。以下範例只需 Python 標準函式庫，會攔截指定檔名與暫存 Python 程式的語法錯誤。
+在 `$local_dir/checks.json` 建立本機清單。若已有設定，保留原有內容並逐項確認。以下範例只需 Python 標準函式庫，會攔截憑證檔、指定的產物與暫存 Python 程式的語法錯誤。
 
 ```json
 {
-  "forbid": [".env", "*/.env"],
+  "forbid": ["shots/*"],
   "checks": [
     {
       "name": "Python syntax",
@@ -36,9 +36,10 @@ python3 -I -B "$CAPA_ROOT/scripts/check_implementation.py" --install
 **按修改範圍選命令**
 
 - `forbid` 和 `paths` 對完整相對路徑做區分大小寫的 fnmatch 比對，`*` 可跨目錄。禁止清單只比對新增或修改後的檔名，允許移除。內容洩漏仍需搭配適用的掃描工具。
+- 工具固定擋下常見憑證檔名，並放行 `.example` 這類範本，專案不必重複列。不論檔名，新加入的私鑰與已填值的權杖欄位也會擋，占位文字與原本就在的內容不受影響。新增的檔案若已被暫存版 `.gitignore` 排除也會擋。確實要提交的例外列在 `allow`，格式同 `forbid`。`forbid` 只補忽略清單沒有的產物，並優先於 `allow`。
 - 逐檔模式只讀新增、改名或修改後的檔案。`{file}` 是暫存版本的相對路徑。需要與既有問題比對時，`{old}` 提供原始內容的臨時路徑，`{previous}` 提供 Git 判定的舊檔名。新增檔案兩者皆為空字串。
 - 群組模式列出 `inputs` 的相對檔名，任何一項有變動就執行一次，另可用 `paths` 加入觸發條件。只取出 `inputs`，應列齊會讀取的原始碼、測試和設定。刪除或改名導致必要輸入消失時要確認新的檢查範圍。兩種模式都只支援普通檔案，使用 Git 儲存的原始內容，沒有展開 LFS、子模組或連結。
-- `command` 是參數陣列，`{python}` 沿用啟動直譯器，`{local}/` 可引用本機檢查目錄的自訂執行器。其餘替換符須各自佔一個參數。每次命令在獨立暫存目錄執行，限時 90 秒。不要把機密值寫進參數。命令與測試具有目前使用者的權限，僅在信任來源與暫存程式碼時啟用。
+- `command` 是參數陣列，`{python}` 沿用啟動直譯器，`{local}/` 可引用本機檢查目錄的自訂執行器。其餘替換符須各自佔一個參數。檢查要看同一次提交的其他檔案時，傳入 `{git_dir}`、`{base}` 與 `{tree}`，用 `git --git-dir <git_dir> show <tree>:<路徑>` 讀暫存版本，`{base}` 是修改前的版本。不要自行讀 `HEAD` 或索引，那可能是別的版本。每次命令在獨立暫存目錄執行，限時 90 秒。不要把機密值寫進參數。命令與測試具有目前使用者的權限，僅在信任來源與暫存程式碼時啟用。
 - 測試要列出 `cases` 與 `{report}`。工具會檢查新產生的 JUnit XML，每一組 `[classname, name]` 必須恰好通過一次。只靠命令退出碼無法識別漏跑。以下範例需要環境已安裝 pytest，實際名稱請以該執行器輸出為準。
 
 ```json
@@ -76,7 +77,7 @@ python3 -I -B "$CAPA_ROOT/scripts/check_implementation.py" --install
 ```
 
 - `jobs` 引用 `checks.json` 的檢查名稱。先用 `probe_check.py --record` 跑過正反例，結果存入 `proofs.json`，盤點才會列為已達標。檢查設定或同目錄的輔助程式改動後，證明失效，須重跑。
-- `secrets` 直接拿檔名試 `forbid`。工具固定會試常見憑證檔與範例設定，`block` 另列本專案的產物，`allow` 列必須放行的素材。
+- `secrets` 直接拿檔名試禁止清單。`block` 列建置、測試、驗收與登入流程真的會產生、但 `.gitignore` 沒有排除的檔名，從產生它的腳本找，不從已寫好的 `forbid` 反推。`allow` 列必須放行的素材。
 - `manual` 用於 CI 或其他入口的檢查，寫明在哪裡執行、哪個錯例會失敗。工具無法核實，輸出會標為 `manual`。
 - `skip` 寫不適用的理由。
 

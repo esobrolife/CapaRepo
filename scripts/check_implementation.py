@@ -4,6 +4,7 @@ from fnmatch import fnmatchcase
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import subprocess
 import sys
@@ -13,10 +14,69 @@ import xml.etree.ElementTree as ET
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_test_cases import check
 
+# Matched against the base name. Projects list only what is specific to them.
+SECRETS = [".env", ".env.*", "*.p8", "*.p12", "*.pfx", "*.pem", "*.jks", "*.keystore", "id_rsa", "id_ed25519",
+           "key.properties", "keystore.properties", "signing.properties", "credentials.json", "client_secret*.json",
+           "*service-account*.json", "*service_account*.json", "*serviceaccount*.json"]
+# A renamed key is still a key. Placeholders such as <token>, ${TOKEN} or your-secret-here are not.
+SECRET_TEXT = re.compile(rb"-----BEGIN [A-Z ]*PRIVATE KEY-----(?:\\[rn]|\s)*(?!your|example|placeholder|x{4})[A-Za-z0-9+/]{8}"
+                         rb"|\"(?:refresh_token|client_secret|private_key|secret_access_key)\"\s*:\s*"
+                         rb"\"(?!your|example|placeholder|x{4}|\*{4})[A-Za-z0-9+/=_.~:-]{16,}\"", re.I)
+TEMPLATES = ["*.example", "*.sample", "*.template", "debug.keystore"]
+
 
 def git(*args):
     return subprocess.check_output(["git", "--literal-pathspecs", *args],
                                    stdin=subprocess.DEVNULL)
+
+
+def blocked(name, plan):
+    """Credentials are refused everywhere. The project adds its own patterns and lists its exceptions."""
+    if matches(name, plan.get("forbid", [])):
+        return True
+    base = Path(name).name
+    return matches(base, SECRETS) and not matches(base, TEMPLATES) and not matches(name, plan.get("allow", []))
+
+
+def ignored(tree, names):
+    """Newly added paths that the staged .gitignore files exclude, so they were added by force."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    rules = [e.split(b"\t", 1)[1] for e in git("ls-tree", "-r", "-z", tree).split(b"\0") if e.startswith(b"100")]
+    rules = [os.fsdecode(n) for n in rules if n.split(b"/")[-1] == b".gitignore"]
+    if not names or not rules:
+        return []
+    with tempfile.TemporaryDirectory(prefix="ignore-") as folder:
+        subprocess.run(["git", "init", "-q", "--template=", folder], env=env, check=True)
+        for name in rules:
+            extract(tree, name, Path(folder))
+        found = subprocess.run(["git", "-C", folder, "check-ignore", "--no-index", "-z", "--stdin"], env=env,
+                               input=b"".join(os.fsencode(n) + b"\0" for n in names), stdout=subprocess.PIPE)
+    if found.returncode not in (0, 1):
+        raise ValueError("無法判斷忽略規則")
+    return os.fsdecode(found.stdout).split("\0")[:-1]
+
+
+def leaked(base, tree, delta):
+    """Files whose staged text adds a private key or a filled-in token. Moving an existing one is left alone."""
+    staged = {f"{tree}:{new}": new for _, new in delta if new and "\n" not in new}
+    before = [f"{base}:{old}" for old, _ in delta if old and "\n" not in old]
+    wanted = [*staged, *before]
+    found = {}
+    if wanted:
+        sizes = subprocess.run(["git", "cat-file", "--batch-check"], input="\n".join(wanted).encode("utf-8", "surrogateescape") + b"\n",
+                               stdout=subprocess.PIPE, check=True).stdout.splitlines()
+        text = [w for w, line in zip(wanted, sizes) if b" blob " in line and int(line.split()[-1]) < 2_000_000]
+        raw = subprocess.run(["git", "cat-file", "--batch"], input="".join(w + "\n" for w in text).encode("utf-8", "surrogateescape"),
+                             stdout=subprocess.PIPE, check=True).stdout
+        at = 0
+        for name in text:
+            end = raw.index(b"\n", at)
+            size = int(raw[at:end].split()[-1])
+            found[name] = set(SECRET_TEXT.findall(raw[end + 1:end + 1 + size]))
+            at = end + size + 2
+    known = set().union(*(found.get(name, set()) for name in before))
+    return [new for name, new in staged.items() if found.get(name, set()) - known]
 
 
 def snapshot():
@@ -73,9 +133,9 @@ def unique(pairs):
 
 def load_plan(local):
     plan = json.loads((local / "checks.json").read_text(encoding="utf-8"), object_pairs_hook=unique)
-    if (not isinstance(plan, dict) or set(plan) - {"forbid", "checks"}
+    if (not isinstance(plan, dict) or set(plan) - {"forbid", "allow", "checks"}
             or not isinstance(plan.get("checks"), list) or not plan["checks"]
-            or ("forbid" in plan and not strings(plan["forbid"]))):
+            or any(k in plan and not strings(plan[k]) for k in ("forbid", "allow"))):
         raise ValueError("需要非空的本機檢查清單")
     names = set()
     for job in plan["checks"]:
@@ -108,7 +168,9 @@ def run(job, local, base, tree, old=None, new=None, *, diagnostic=None):
         root = Path(folder)
         cwd = root / "work"
         report = root / "results.xml"
-        tokens = {"{report}": str(report), "{python}": sys.executable}
+        tokens = {"{report}": str(report), "{python}": sys.executable, "{base}": base, "{tree}": tree}
+        if "{git_dir}" in job["command"]:
+            tokens["{git_dir}"] = os.fsdecode(git("rev-parse", "--absolute-git-dir")).rstrip("\n")
         for name in job.get("inputs", [new]):
             extract(tree, name, cwd)
         if new:
@@ -142,8 +204,16 @@ def verify(local, plan):
     base, tree = snapshot()
     delta = list(changes(base, tree))
     for _, new in delta:
-        if matches(new, plan.get("forbid", [])):
+        if new and blocked(new, plan):
             print(f"[local] 禁止提交 {new!r}", file=sys.stderr)
+            return 1
+    for new in ignored(tree, [new for old, new in delta if old is None]):
+        if not matches(new, plan.get("allow", [])) and not matches(Path(new).name, TEMPLATES):
+            print(f"[local] 禁止提交 {new!r}，專案的 .gitignore 已排除", file=sys.stderr)
+            return 1
+    for new in leaked(base, tree, delta):
+        if not matches(new, plan.get("allow", [])):
+            print(f"[local] 禁止提交 {new!r}，內容含私鑰或權杖", file=sys.stderr)
             return 1
     count = 0
     for job in plan["checks"]:

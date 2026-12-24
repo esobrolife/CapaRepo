@@ -154,11 +154,10 @@ class SetupTests(unittest.TestCase):
     def test_secret_patterns_are_tried_against_real_names(self):
         plan = {"checks": [{"name": "parse", "command": ["true", "{file}"], "paths": ["*.py"]}]}
         self.baseline({"secrets": {"block": ["shots/after.png"], "allow": ["Assets/icon.png"]}})
-        for forbid, state, word in (([".env", "*/.env"], "gap", ".p8"),
-                                    ([".env*", "*/.env*", "*.p8", "*.p12", "*.pem"], "gap", ".env.example"),
-                                    ([".env", "*/.env", "*.p8", "*.p12", "*.pem"], "gap", "shots/after.png"),
-                                    ([".env", "*/.env", "*.p8", "*.p12", "*.pem", "*.png"], "gap", "Assets/icon.png"),
-                                    ([".env", "*/.env", "*.p8", "*.p12", "*.pem", "shots/*"], "met", "")):
+        self.assertEqual(self.requirements()["secrets"]["state"], "gap")
+        for forbid, state, word in ((["other/*"], "gap", "shots/after.png"),
+                                    (["*.png"], "gap", "Assets/icon.png"),
+                                    (["shots/*"], "met", "")):
             with self.subTest(forbid=forbid):
                 (self.local / "checks.json").write_text(json.dumps(dict(plan, forbid=forbid)))
                 row = self.requirements()["secrets"]

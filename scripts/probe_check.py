@@ -12,7 +12,7 @@ import time
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_implementation import affected, changes, git, load_plan, matches, run
+from check_implementation import affected, blocked, changes, git, load_plan, run
 
 
 def job_digest(job, local):
@@ -69,7 +69,7 @@ def probe(local, samples, name, expected, unrelated, keep=False):
         if not delta or (paths is not None and paths != delta):
             raise ValueError("兩組樣本必須相對基底改動同一組檔案")
         paths = delta
-        if any(matches(p, plan.get("forbid", [])) for _, p in delta):
+        if any(p and blocked(p, plan) for _, p in delta):
             raise ValueError("樣本會先被檔名限制攔截")
         selected = [pair for pair in delta if affected(job, *pair)]
         if not selected:

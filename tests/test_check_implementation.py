@@ -127,6 +127,91 @@ class StagedChecks(unittest.TestCase):
         self.git("rm", "-q", ".env")
         self.tool()
 
+    def test_shared_credentials_ignored_additions_and_exceptions(self):
+        def stage(name, code, text="x\n"):
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(text)
+            self.git("add", "-f", name)
+            out = self.tool(code=code)
+            self.git("rm", "-q", "--cached", name)
+            return out
+        (self.root / ".gitignore").write_text("out/\n.env.*\n!keep/out/\n")
+        (self.root / "sub").mkdir()
+        (self.root / "sub/.gitignore").write_text("*.bin\n!ok.bin\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "rules")
+        for name in ("a/.env.staging", "app/key.properties", "my-service-account-1.json"):
+            self.assertIn("禁止提交", stage(name, 1))
+        for name in ("out/a.txt", "sub/deep/x.bin"):
+            self.assertIn(".gitignore 已排除", stage(name, 1))
+        for name in (".env.example", "keep/out/a.txt", "sub/ok.bin", "x.bin", "debug.keystore"):
+            stage(name, 0)
+        plan = json.loads((self.local / "checks.json").read_text())
+        (self.local / "checks.json").write_text(json.dumps(dict(plan, allow=["out/a.txt", "*/ca.pem"])))
+        for name, code in (("out/a.txt", 0), ("out/b.txt", 1), ("certs/ca.pem", 0), ("certs/key.pem", 1)):
+            stage(name, code)
+        # Files that were already tracked stay editable.
+        self.git("add", "-f", "out/a.txt")
+        self.git("commit", "-qm", "forced")
+        (self.local / "checks.json").write_text(json.dumps(plan))
+        (self.root / "out/a.txt").write_text("changed\n")
+        self.git("add", "-u")
+        self.tool()
+
+    def test_credentials_are_recognised_by_content(self):
+        body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQ"
+        key = f"-----BEGIN PRIVATE KEY-----\n{body}\n-----END PRIVATE KEY-----\n"
+        token = json.dumps({"refresh_token": "1//0gAbCdEfGhIjKlMnOp"})
+        cases = {"notes/deploy.txt": (key, 1), "conf/play.json": (json.dumps({"private_key": key}), 1), "conf/drive.json": (token, 1),
+                 "conf/empty.json": ('{"refresh_token": ""}', 0), "conf/hint.json": ('{"client_secret": "your-client-secret-here"}', 0),
+                 "conf/env.json": ('{"client_secret": "${CLIENT_SECRET_VALUE}"}', 0),
+                 "conf/short.json": (json.dumps({"key": "-----BEGIN PRIVATE KEY-----\nU1lOVEhFVElD\n-----END PRIVATE KEY-----"}), 1),
+                 "conf/slot.json": (json.dumps({"key": "-----BEGIN PRIVATE KEY-----\nYOUR_KEY_HERE\n-----END PRIVATE KEY-----"}), 0),
+                 "docs/key.md": ("The file starts with -----BEGIN PRIVATE KEY----- and is never committed.\n", 0)}
+        for name, (text, code) in cases.items():
+            with self.subTest(name=name):
+                (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+                (self.root / name).write_text(text)
+                self.git("add", name)
+                out = self.tool(code=code)
+                self.assertNotIn(body, out)
+                self.git("rm", "-q", "--cached", name)
+        # An existing value may move or sit beside other edits. A new one in the same file may not.
+        path = self.root / "conf/drive.json"
+        self.git("add", "conf/drive.json")
+        self.git("commit", "-qm", "already there")
+        path.write_text(token + "\n\n")
+        self.git("add", "-u")
+        self.tool()
+        self.git("mv", "conf/drive.json", "conf/moved.json")
+        self.tool()
+        (self.root / "conf/moved.json").write_text(token + json.dumps({"client_secret": "GOCSPX-abcdefghijklmnop"}))
+        self.git("add", "-u")
+        self.assertIn("內容含私鑰或權杖", self.tool(code=1))
+
+    def test_check_can_read_the_rest_of_the_same_commit(self):
+        script = ("import subprocess, sys\nread = lambda rev: subprocess.run(['git', '--git-dir', sys.argv[1], 'show',"
+                  " rev + ':list.txt'], capture_output=True, text=True).stdout\n"
+                  "sys.exit(0 if (read(sys.argv[2]), read(sys.argv[3])) == ('old', 'new') else 1)\n")
+        (self.local / "peer.py").write_text(script)
+        self.plan({"name": "peer", "paths": ["*.py"],
+                   "command": ["{python}", "-I", "-B", "{local}/peer.py", "{git_dir}", "{base}", "{tree}", "{file}"]})
+        (self.root / "list.txt").write_text("old")
+        self.git("add", ".")
+        self.git("commit", "-qm", "base")
+        (self.root / "list.txt").write_text("new")
+        (self.root / "a.py").write_text("n = 1\n")
+        self.git("add", ".")
+        (self.root / "list.txt").write_text("unstaged")
+        self.tool()
+        self.git("worktree", "add", "-q", self.root / "linked", "HEAD")
+        linked = self.root / "linked"
+        (linked / "list.txt").write_text("new")
+        (linked / "a.py").write_text("n = 2\n")
+        self.git("-C", linked, "add", ".")
+        self.command(sys.executable, "-c", "import os,subprocess,sys;os.chdir(sys.argv[1]);"
+                     "sys.exit(subprocess.run([sys.executable,'-I','-B',sys.argv[2]]).returncode)", linked, TOOL)
+
     def test_missing_tool_only_blocks_matching_files(self):
         self.plan(dict(PER_FILE, command=["nonexistent-command-for-test", "{file}"]))
         self.stage("docs.md", "x")

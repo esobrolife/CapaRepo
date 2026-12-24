@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_implementation import affected, hook_content, load_plan, matches, strings, unique
+from check_implementation import affected, blocked, hook_content, load_plan, strings, unique
 from probe_check import job_digest
 
 MARKERS = set(("package.json tsconfig.json pyproject.toml requirements.txt Cargo.toml go.mod "
@@ -28,8 +28,6 @@ REQUIREMENTS = {
     "regression": "修過的 Bug 有回歸測試",
     "logs": "日誌不含機密，關鍵失敗查得到原因",
 }
-SECRET_NAMES = [".env", "app/.env", "certs/key.p8", "certs/key.p12", "certs/key.pem"]
-SAFE_NAMES = [".env.example", "src/main.py"]
 SKIP = {".git", ".venv", ".build", "node_modules", "Pods", "__pycache__", "vendor", "dist", "build"}
 
 
@@ -72,9 +70,11 @@ def job_status(job, tracked, local):
             "matched_files": sum(affected(job, None, p) for p in tracked)}
 
 
-def try_names(entry, forbid):
-    missed = [n for n in SECRET_NAMES + entry["block"] if not matches(n, forbid)]
-    wrong = [n for n in SAFE_NAMES + entry.get("allow", []) if matches(n, forbid)]
+def try_names(entry, plan):
+    if "checks" not in plan:
+        return {"state": "gap", "reason": "尚未建立 checks.json"}
+    missed = [n for n in entry["block"] if not blocked(n, plan)]
+    wrong = [n for n in entry.get("allow", []) if blocked(n, plan)]
     if missed or wrong:
         notes = [f"未攔截 {', '.join(missed)}"] * bool(missed) + [f"誤擋 {', '.join(wrong)}"] * bool(wrong)
         return {"state": "gap", "reason": "，".join(notes) + "，請修正 checks.json 的 forbid"}
@@ -118,7 +118,7 @@ def requirements(local, plan):
         elif not isinstance(entry, dict):
             raise ValueError(f"{key} 需為物件")
         elif key == "secrets" and "block" in entry and set(entry) <= {"block", "allow"} and all(map(strings, entry.values())):
-            row = try_names(entry, plan.get("forbid", []))
+            row = try_names(entry, plan)
         elif set(entry) == {"jobs"} and strings(entry["jobs"]):
             row = try_jobs(entry["jobs"], jobs, proofs, local)
         elif set(entry) in ({"skip"}, {"manual"}) and strings(list(entry.values())):
@@ -157,7 +157,7 @@ def audit(root, requested):
     result["plan"] = "configured"
     tracked = set(paths)
     result["jobs"] = [job_status(j, tracked, local) for j in plan["checks"]]
-    result["paths"] = {p: {"forbidden": matches(p, plan.get("forbid", [])),
+    result["paths"] = {p: {"forbidden": blocked(p, plan),
                            "jobs": [j["name"] for j in plan["checks"] if affected(j, None, p)]}
                        for p in requested}
     result["requirements"] = requirements(local, plan)
