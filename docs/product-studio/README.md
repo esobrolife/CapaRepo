@@ -32,7 +32,7 @@ Agent 會先釐清首版，再接續實作與驗收。可以安全決定的小�
 | 02 | `$product-sysarch` | 資料與模組邊界、技術選擇和失敗復原 |
 | 03 | `$product-design` | 操作流程、介面、風格與錯誤回饋 |
 | 04 | `$product-planner` | 可驗收的成果、相依與本輪任務 |
-| 05 | `$product-setup` | 本機品質檢查。以 `Audit` 盤點、`Setup` 建立、`Upgrade` 補強 |
+| 05 | `$product-setup` | 本機品質檢查，逐項列出八項必備條件的現況與缺口。以 `Audit` 盤點、`Setup` 建立、`Upgrade` 補強 |
 | 06 | `$product-build` | 可執行成果、局部測試和功能地圖 |
 | 07 | `$product-qa` | 實際操作、失敗復原、驗收結果與待驗項目 |
 

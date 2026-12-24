@@ -9,13 +9,27 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_implementation import affected, hook_content, load_plan, matches
+from check_implementation import affected, hook_content, load_plan, matches, strings, unique
+from probe_check import job_digest
 
 MARKERS = set(("package.json tsconfig.json pyproject.toml requirements.txt Cargo.toml go.mod "
                "build.gradle build.gradle.kts pom.xml Package.swift Podfile project.pbxproj "
                "Makefile CMakeLists.txt Gemfile composer.json pubspec.yaml pytest.ini ruff.toml "
                "package-lock.json yarn.lock pnpm-lock.yaml uv.lock Podfile.lock .swiftlint.yml "
                ".pre-commit-config.yaml eslint.config.js eslint.config.mjs").split())
+# Same identifiers and order as the table in docs/development-checks.md.
+REQUIREMENTS = {
+    "imports": "禁止的 import 會被擋",
+    "legacy": "已淘汰的寫法不能再新增",
+    "secrets": "憑證與驗收產物不進版控",
+    "types": "改到的程式通過型別或編譯檢查",
+    "lint": "lint 只擋新增的問題",
+    "cases": "核心功能有必跑案例",
+    "regression": "修過的 Bug 有回歸測試",
+    "logs": "日誌不含機密，關鍵失敗查得到原因",
+}
+SECRET_NAMES = [".env", "app/.env", "certs/key.p8", "certs/key.p12", "certs/key.pem"]
+SAFE_NAMES = [".env.example", "src/main.py"]
 SKIP = {".git", ".venv", ".build", "node_modules", "Pods", "__pycache__", "vendor", "dist", "build"}
 
 
@@ -58,6 +72,64 @@ def job_status(job, tracked, local):
             "matched_files": sum(affected(job, None, p) for p in tracked)}
 
 
+def try_names(entry, forbid):
+    missed = [n for n in SECRET_NAMES + entry["block"] if not matches(n, forbid)]
+    wrong = [n for n in SAFE_NAMES + entry.get("allow", []) if matches(n, forbid)]
+    if missed or wrong:
+        notes = [f"未攔截 {', '.join(missed)}"] * bool(missed) + [f"誤擋 {', '.join(wrong)}"] * bool(wrong)
+        return {"state": "gap", "reason": "，".join(notes) + "，請修正 checks.json 的 forbid"}
+    return {"state": "met", "by": "names"}
+
+
+def try_jobs(names, jobs, proofs, local):
+    seconds = {}
+    for name in names:
+        proof = proofs.get(name)
+        if name not in jobs:
+            return {"state": "gap", "reason": f"checks.json 找不到「{name}」"}
+        if not proof:
+            return {"state": "gap", "reason": f"「{name}」沒有正反例證明，請用 probe_check.py --record 驗證"}
+        if proof["digest"] != job_digest(jobs[name], local):
+            return {"state": "gap", "reason": f"「{name}」的設定在驗證後改過，請重跑 probe_check.py --record"}
+        seconds[name] = max(proof["seconds"].values())
+    return {"state": "met", "by": "probe", "seconds": seconds}
+
+
+def requirements(local, plan):
+    """Derive every state from the project's own record. A gap is reported, never blocked."""
+    def load(name):
+        path = local / name
+        if path.is_symlink():
+            raise ValueError("需要獨立的本機設定")
+        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique) if path.exists() else {}
+        if not isinstance(data, dict):
+            raise ValueError(f"{name} 需為物件")
+        return data
+
+    entries, proofs = load("baseline.json"), load("proofs.json")
+    if set(entries) - set(REQUIREMENTS):
+        raise ValueError("baseline.json 含未知項目 " + ", ".join(sorted(set(entries) - set(REQUIREMENTS))))
+    jobs = {j["name"]: j for j in plan.get("checks", [])}
+    rows = []
+    for key, title in REQUIREMENTS.items():
+        entry = entries.get(key)
+        if entry is None:
+            row = {"state": "gap", "reason": "尚未登記"}
+        elif not isinstance(entry, dict):
+            raise ValueError(f"{key} 需為物件")
+        elif key == "secrets" and "block" in entry and set(entry) <= {"block", "allow"} and all(map(strings, entry.values())):
+            row = try_names(entry, plan.get("forbid", []))
+        elif set(entry) == {"jobs"} and strings(entry["jobs"]):
+            row = try_jobs(entry["jobs"], jobs, proofs, local)
+        elif set(entry) in ({"skip"}, {"manual"}) and strings(list(entry.values())):
+            row = ({"state": "skip", "reason": entry["skip"]} if "skip" in entry
+                   else {"state": "met", "by": "manual", "evidence": entry["manual"]})
+        else:
+            raise ValueError(f"{key} 請擇一填寫 jobs、manual 或 skip，secrets 另可用 block 與 allow")
+        rows.append({"id": key, "title": title, **row})
+    return rows
+
+
 def audit(root, requested):
     scope, paths = inventory(root)
     files = [Path(p) for p in paths if not SKIP.intersection(Path(p).parts)]
@@ -67,6 +139,8 @@ def audit(root, requested):
               "extensions": dict(suffixes.most_common(20)), "ran_checks": False, "jobs": []}
     if scope == "root-only":
         result["plan"] = "no-git-root"
+        result["requirements"] = [{"id": k, "title": v, "state": "gap", "reason": "不是 Git 專案根目錄"}
+                                  for k, v in REQUIREMENTS.items()]
         return result
     common = root / git(root, "rev-parse", "--git-common-dir").rstrip("\n")
     hook = root / git(root, "rev-parse", "--git-path", "hooks/pre-commit").rstrip("\n")
@@ -77,6 +151,7 @@ def audit(root, requested):
         raise ValueError("需要獨立的本機設定")
     if not config.exists():
         result["plan"] = "absent"
+        result["requirements"] = requirements(local, {})
         return result
     plan = load_plan(local)
     result["plan"] = "configured"
@@ -85,6 +160,7 @@ def audit(root, requested):
     result["paths"] = {p: {"forbidden": matches(p, plan.get("forbid", [])),
                            "jobs": [j["name"] for j in plan["checks"] if affected(j, None, p)]}
                        for p in requested}
+    result["requirements"] = requirements(local, plan)
     return result
 
 
@@ -95,7 +171,7 @@ def main():
     args = parser.parse_args()
     try:
         print(json.dumps(audit(args.project.resolve(strict=True), args.path), ensure_ascii=False, indent=2))
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError, LookupError, TypeError, AttributeError, subprocess.SubprocessError) as exc:
         parser.exit(2, f"盤點未完成 {exc}\n")
 
 

@@ -62,6 +62,26 @@ python3 -I -B "$CAPA_ROOT/scripts/check_implementation.py" --install
 - 失敗 命令失敗、必要案例缺失或重複、執行中版本改變時阻止提交。
 - 驗證 `tests/test_development_checks.py` 用 `python3 -B -m unittest discover -s tests -p test_development_checks.py` 驗證盤點及樣本。另在總庫執行 `python3 -B -m unittest discover -s tests -p 'test_check_implementation.py'`。`tests/test_check_implementation.py` 會在隔離倉庫安裝、實際提交與解除掛鉤。
 
+### 登記必備條件
+
+[八項必備條件](development-checks.md#必備條件)登記在專案的 `$local_dir/baseline.json`，與 `checks.json` 放在一起，不進版控。`audit_checks.py` 會在 `requirements` 逐項列出狀態與原因。沒有登記的一律是缺口。
+
+```json
+{
+  "types": {"jobs": ["Type check"]},
+  "secrets": {"block": ["shots/after.png"], "allow": ["Assets/icon.png"]},
+  "cases": {"manual": "CI 的 unit 工作。改壞折扣計算後失敗，還原後通過"},
+  "imports": {"skip": "單一模組，沒有已決定的邊界"}
+}
+```
+
+- `jobs` 引用 `checks.json` 的檢查名稱。先用 `probe_check.py --record` 跑過正反例，結果存入 `proofs.json`，盤點才會列為已達標。檢查設定或同目錄的輔助程式改動後，證明失效，須重跑。
+- `secrets` 直接拿檔名試 `forbid`。工具固定會試常見憑證檔與範例設定，`block` 另列本專案的產物，`allow` 列必須放行的素材。
+- `manual` 用於 CI 或其他入口的檢查，寫明在哪裡執行、哪個錯例會失敗。工具無法核實，輸出會標為 `manual`。
+- `skip` 寫不適用的理由。
+
+盤點回傳 0 只表示讀取成功，有缺口也不會變成非零。登記格式錯誤回傳 2。工具無法判斷檢查範圍是否夠廣、錯例是否具代表性，也不會發現編譯器或相依版本改變，這些仍須審查。
+
 ### 先審查設定，再驗證攔截效果
 
 用[共通審查標準](development-checks.md)選取高價值路徑。`audit_checks.py` 僅盤點索引檔名、部分建置標記、Hook 檔案及本機檢查設定，無 Git 時只看直屬檔案。`--path` 可重複指定新增或修改的相對路徑。它不執行專案命令，不展開動態相依。`matched_files` 是可能觸發檢查的檔案數，不能代表語意覆蓋率。`pre_commit_file` 比對目前直譯器和腳本路徑，外部管理器及其他 Git Hook 設定需另查。退出 0 只表示盤點成功。

@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -41,10 +42,16 @@ class SetupTests(unittest.TestCase):
     def audit(self, *args):
         return json.loads(self.call(sys.executable, "-I", "-B", TOOLS / "audit_checks.py", *args))
 
-    def probe(self, code=0, expect="SyntaxError", unrelated="notes.md"):
+    def baseline(self, data):
+        (self.local / "baseline.json").write_text(json.dumps(data))
+
+    def requirements(self):
+        return {r["id"]: r for r in self.audit(".")["requirements"]}
+
+    def probe(self, code=0, expect="SyntaxError", unrelated="notes.md", extra=()):
         return self.call(sys.executable, "-I", "-B", TOOLS / "probe_check.py", "--local", self.local,
                          "--samples", self.data, "--job", "parse", "--expect", expect,
-                         "--unrelated", unrelated, code=code)
+                         "--unrelated", unrelated, *extra, code=code)
 
     def test_audit_never_runs_project_commands(self):
         (self.root / "pyproject.toml").write_text("do not print this")
@@ -101,3 +108,74 @@ class SetupTests(unittest.TestCase):
         self.write({"name": "parse", "inputs": ["x.py"], "cases": [["unit", "save"]],
                     "command": ["{python}", "-c", "pass", "{report}"]})
         self.probe(code=2)
+
+    def test_every_requirement_starts_as_a_gap(self):
+        rows = self.requirements()
+        self.assertEqual({r["state"] for r in rows.values()}, {"gap"})
+        guide = (TOOLS.parent / "docs/development-checks.md").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"^\| `([a-z]+)` \|", guide, flags=re.M), list(rows))
+        outside = json.loads(self.call(sys.executable, "-I", "-B", TOOLS / "audit_checks.py", str(self.data)))
+        self.assertEqual({r["state"] for r in outside["requirements"]}, {"gap"})
+
+    def test_listed_job_needs_current_proof(self):
+        self.baseline({"types": {"jobs": ["parse"]}})
+        self.assertEqual(self.requirements()["types"]["state"], "gap")
+        self.probe()
+        self.assertEqual(self.requirements()["types"]["state"], "gap")
+        self.probe(extra=["--record"])
+        row = self.requirements()["types"]
+        self.assertEqual((row["state"], row["by"]), ("met", "probe"))
+        self.assertIn("seconds", row)
+        helper = self.local / "helper.py"
+        helper.write_text("changed")
+        self.assertEqual(self.requirements()["types"]["state"], "gap")
+        helper.unlink()
+        self.assertEqual(self.requirements()["types"]["state"], "met")
+        self.write({"name": "parse", "command": ["{python}", "-c", "pass", "{file}"], "paths": ["*.py"]})
+        self.assertIn("重跑", self.requirements()["types"]["reason"])
+        self.baseline({"types": {"jobs": ["removed"]}})
+        self.assertIn("removed", self.requirements()["types"]["reason"])
+
+    def test_damaged_proof_is_incomplete(self):
+        self.baseline({"types": {"jobs": ["parse"]}})
+        for data in ("[]", "{", '{"parse": {"date": "2026-01-01"}}', '{"parse": "met"}'):
+            with self.subTest(data=data):
+                (self.local / "proofs.json").write_text(data)
+                self.call(sys.executable, "-I", "-B", TOOLS / "audit_checks.py", ".", code=2)
+
+    def test_noop_check_cannot_be_recorded(self):
+        self.probe(extra=["--record"])
+        self.write({"name": "parse", "command": ["{python}", "-c", "pass", "{file}"], "paths": ["*.py"]})
+        self.baseline({"types": {"jobs": ["parse"]}})
+        self.probe(code=1, extra=["--record"])
+        self.assertEqual(self.requirements()["types"]["state"], "gap")
+        self.assertNotIn("parse", json.loads((self.local / "proofs.json").read_text()))
+
+    def test_secret_patterns_are_tried_against_real_names(self):
+        plan = {"checks": [{"name": "parse", "command": ["true", "{file}"], "paths": ["*.py"]}]}
+        self.baseline({"secrets": {"block": ["shots/after.png"], "allow": ["Assets/icon.png"]}})
+        for forbid, state, word in (([".env", "*/.env"], "gap", ".p8"),
+                                    ([".env*", "*/.env*", "*.p8", "*.p12", "*.pem"], "gap", ".env.example"),
+                                    ([".env", "*/.env", "*.p8", "*.p12", "*.pem"], "gap", "shots/after.png"),
+                                    ([".env", "*/.env", "*.p8", "*.p12", "*.pem", "*.png"], "gap", "Assets/icon.png"),
+                                    ([".env", "*/.env", "*.p8", "*.p12", "*.pem", "shots/*"], "met", "")):
+            with self.subTest(forbid=forbid):
+                (self.local / "checks.json").write_text(json.dumps(dict(plan, forbid=forbid)))
+                row = self.requirements()["secrets"]
+                self.assertEqual(row["state"], state, row)
+                self.assertIn(word, row.get("reason", ""))
+
+    def test_skip_and_manual_evidence_are_labelled(self):
+        self.baseline({"imports": {"skip": "單一模組，沒有邊界"},
+                       "cases": {"manual": "CI unit 工作，改壞折扣計算會失敗"}})
+        rows = self.requirements()
+        self.assertEqual(rows["imports"]["state"], "skip")
+        self.assertEqual((rows["cases"]["state"], rows["cases"]["by"]), ("met", "manual"))
+
+    def test_invalid_baseline_is_incomplete(self):
+        for data in ({"unknown": {"skip": "x"}}, {"types": {"skip": " "}}, {"types": {}}, {"types": "met"},
+                     {"types": {"skip": "x", "manual": "y"}}, {"types": {"jobs": []}},
+                     {"secrets": {"allow": ["x"]}}, {"types": {"block": ["x"]}}, []):
+            with self.subTest(data=data):
+                self.baseline(data)
+                self.call(sys.executable, "-I", "-B", TOOLS / "audit_checks.py", ".", code=2)

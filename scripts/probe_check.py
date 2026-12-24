@@ -1,5 +1,7 @@
 """Exercise one trusted local job with paired synthetic file overlays in disposable Git."""
 import argparse
+from datetime import date
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,6 +13,25 @@ import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_implementation import affected, changes, git, load_plan, matches, run
+
+
+def job_digest(job, local):
+    """Identify the job and its local helpers, so a later edit invalidates the recorded proof."""
+    digest = hashlib.sha256(json.dumps(job, sort_keys=True).encode())
+    for p in sorted(local.iterdir()):
+        if p.is_file() and p.suffix != ".json":
+            digest.update(p.name.encode() + b"\0" + hashlib.sha256(p.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def record(local, job, passed, results):
+    path = local / "proofs.json"
+    proofs = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    proofs.pop(job["name"], None)
+    if passed:
+        proofs[job["name"]] = {"digest": job_digest(job, local), "date": date.today().isoformat(),
+                               "seconds": {k: v["seconds"] for k, v in results.items()}}
+    path.write_text(json.dumps(proofs, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def overlay(folder):
@@ -30,7 +51,7 @@ def overlay(folder):
     return git("write-tree").decode().strip()
 
 
-def probe(local, samples, name, expected, unrelated):
+def probe(local, samples, name, expected, unrelated, keep=False):
     plan = load_plan(local)
     job = next((j for j in plan["checks"] if j["name"] == name), None)
     if not job or not expected.strip():
@@ -69,6 +90,8 @@ def probe(local, samples, name, expected, unrelated):
             raise ValueError(f"{variant} 缺少執行證據或工具異常")
     passed = (results["good"]["code"] == 0 and not results["good"]["diagnostic"]
               and results["bad"]["code"] == 1 and results["bad"]["diagnostic"])
+    if keep:
+        record(local, job, passed, results)
     print(json.dumps({"job": name, "matched": passed, "samples": results}, ensure_ascii=False))
     return 0 if passed else 1
 
@@ -80,6 +103,7 @@ def main():
     parser.add_argument("--job", required=True)
     parser.add_argument("--expect", required=True, help="Specific diagnostic emitted only by the broken sample")
     parser.add_argument("--unrelated", help="Optional relative path which should not select the job")
+    parser.add_argument("--record", action="store_true", help="Keep the outcome in proofs.json beside checks.json")
     args = parser.parse_args()
     try:
         local = args.local.resolve(strict=True)
@@ -92,7 +116,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix="probe-") as tmp:
             try:
                 os.chdir(tmp)
-                return probe(local, samples, args.job, args.expect, args.unrelated)
+                return probe(local, samples, args.job, args.expect, args.unrelated, args.record)
             finally:
                 os.chdir(original)
     except (OSError, ValueError, LookupError, subprocess.SubprocessError, ET.ParseError) as exc:
