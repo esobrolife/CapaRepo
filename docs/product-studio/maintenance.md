@@ -20,7 +20,7 @@
 | 防錯與驗收 | 本庫 [P0～P2](../development-checks.md)、[提交前檢查](../implementation-check.md)、[交付檢查](../feature-check.md) | 盤點、驗證攔截效果、實際執行與核對證據各自獨立。專案的命令與輸入留在當地 |
 | 說明 | 本目錄 README、index.html、maintenance.md，私庫 `private-skills/README.md` | 同步名稱、範例、階段及終點。對外只描述操作介面 |
 
-個人 `default` 保留 sysarch 與 setup。另選 `product-studio` 分組才提供入口、discovery、design、planner、build 與 qa。`$product-studio` 是交給 Agent 的技能名稱。同名分組用來管理掛載。勿在公版分組中加入私人技能。
+個人 `default` 提供 sysarch、setup、build 與 qa。另選 `product-studio` 分組才提供入口、discovery、design 與 planner，該分組仍列出 build 與 qa。`$product-studio` 是交給 Agent 的技能名稱。同名分組用來管理掛載。勿在公版分組中加入私人技能。
 
 ## 一次委託如何運作
 
