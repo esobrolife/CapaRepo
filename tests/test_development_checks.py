@@ -136,6 +136,14 @@ class SetupTests(unittest.TestCase):
         self.baseline({"types": {"jobs": ["removed"]}})
         self.assertIn("removed", self.requirements()["types"]["reason"])
 
+    def test_notes_do_not_invalidate_a_proof(self):
+        self.baseline({"types": {"jobs": ["parse"]}})
+        self.probe(extra=["--record"])
+        (self.local / "notes.md").write_text("how to rerun")
+        self.assertEqual(self.requirements()["types"]["state"], "met")
+        (self.local / "helper.py").write_text("changed")
+        self.assertEqual(self.requirements()["types"]["state"], "gap")
+
     def test_unverified_sample_is_not_evidence(self):
         self.probe(extra=["--record"])
         before = (self.local / "proofs.json").read_bytes()

@@ -78,7 +78,7 @@ python3 -I -B "$CAPA_ROOT/scripts/check_implementation.py" --install
 }
 ```
 
-- `jobs` 引用 `checks.json` 的檢查名稱。先用 `probe_check.py --record` 跑過正反例，結果存入 `proofs.json`，盤點才會列為已達標。檢查設定或同目錄的輔助程式改動後，證明失效，須重跑。
+- `jobs` 引用 `checks.json` 的檢查名稱。先用 `probe_check.py --record` 跑過正反例，結果存入 `proofs.json`，盤點才會列為已達標。檢查設定或同目錄的輔助程式改動後，證明失效，須重跑。只改 `.md` 說明檔不影響。
 - `secrets` 直接拿檔名試禁止清單。`block` 列建置、測試、驗收與登入流程真的會產生、但 `.gitignore` 沒有排除的檔名，從產生它的腳本找，不從已寫好的 `forbid` 反推。`allow` 列必須放行的素材。
 - `manual` 用於 CI 或其他入口的檢查，寫明在哪裡執行、哪個錯例會失敗。工具無法核實，輸出會標為 `manual`。
 - `skip` 寫不適用的理由。

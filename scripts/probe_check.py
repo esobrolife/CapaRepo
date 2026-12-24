@@ -19,7 +19,7 @@ def job_digest(job, local):
     """Identify the job and its local helpers, so a later edit invalidates the recorded proof."""
     digest = hashlib.sha256(json.dumps(job, sort_keys=True).encode())
     for p in sorted(local.iterdir()):
-        if p.is_file() and p.suffix != ".json":
+        if p.is_file() and p.suffix not in (".json", ".md"):
             digest.update(p.name.encode() + b"\0" + hashlib.sha256(p.read_bytes()).digest())
     return digest.hexdigest()
 
