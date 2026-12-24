@@ -16,4 +16,3 @@
 - **skills**　每次建立、引入、安裝或更新 Skill 前，先重讀[分流、查重、命名與同步](skills.md)。先查私庫、公庫和本機快取，更新回原主檔。新建自製 Skill 預設私人，使用 `PRIVATE_REPO_DIR/private-skills/` 及個人分組。跨專案或加入 `default` 不代表同意公開。只有明確指定且適合公開的項目才進公庫。不要自行改用單一工具的全域目錄。
 - **mounts**　調整 Bundle、掛載、同步或自動讀取前，讀[掛載流程](mounts.md)。沿用既有分組、受管標記與 `.git/info/exclude`，不得修改目標 `.gitignore` 或覆蓋既有 `AGENTS.md`、`CLAUDE.md`。不擴大到未選定的專案。
 - **knowledge**　查詢先讀 `KNOWLEDGE_DIR/_index.md` 再定位需要的筆記。每次寫入、更新、搬移或刪除前，先重讀[知識庫分類、格式、索引與同步](knowledge.md)。預設私人，僅匯出已確認公開的內容。先保護目的端未保存的變更。
-- **checks**　建立、盤點或更新開發防錯機制時，讀[共通審查標準](../development-checks.md)。若已提供對應的 Setup Skill，可用它選擇及驗收適合專案的檢查。一般開發直接使用既有入口。

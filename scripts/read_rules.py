@@ -44,7 +44,6 @@ TOPICS = {
     "skills": ("rules/skills.md", "rules/mounts.md"),
     "mounts": ("rules/mounts.md",),
     "knowledge": ("rules/knowledge.md",),
-    "checks": ("development-checks.md",),
 }
 
 

@@ -140,7 +140,7 @@ class EntryTests(unittest.TestCase):
         repo = self.home / "topics"
         for f in ("AGENTS.md", "docs/rules/base.md", "docs/coding-standards.md",
                   "docs/glossary.md", "scripts/setup_links.py", "docs/rules/skills.md",
-                  "docs/rules/mounts.md", "docs/development-checks.md"):
+                  "docs/rules/mounts.md"):
             path = repo / f
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("content " + f, encoding="utf-8")
@@ -148,12 +148,11 @@ class EntryTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()) as buf:
                 read_rules.show(repo)
             self.assertNotIn("--- skills.md", buf.getvalue())
-            self.assertNotIn("--- development-checks.md", buf.getvalue())
+            self.assertNotIn("--- mounts.md", buf.getvalue())
             with contextlib.redirect_stdout(io.StringIO()) as buf:
-                read_rules.show(repo, ["skills", "mounts", "checks"])
+                read_rules.show(repo, ["skills", "mounts"])
             self.assertEqual(buf.getvalue().count("--- mounts.md"), 1)
             self.assertIn("--- skills.md", buf.getvalue())
-            self.assertIn("--- development-checks.md", buf.getvalue())
             with self.assertRaises(OSError):
                 read_rules.show(repo, ["knowledge"])
 

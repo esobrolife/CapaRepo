@@ -6,12 +6,6 @@
 
 ---
 
-## Product Studio
-
-[使用手冊](docs/product-studio/README.md) · [互動式指令選擇器](docs/product-studio/index.html) · [AI 維護指南](docs/product-studio/maintenance.md)
-
-已配置對應私人分組時，使用 `$product-studio new` 加上目標即可開始。只需規劃時改用 `plan`。
-
 ## 讓新專案讀到共用規則
 
 開啟「專案掛載管理」→「專案掛載」→「AI 自動讀取 CapaRepo 規則」，確認工具的指令檔路徑後按「啟用自動讀取」，再開新對話。下載及開啟面板不會自行修改 AI 設定。入口會指示助手在新專案讀取 [通用規則](docs/rules/base.md) 和 [編碼慣例](docs/coding-standards.md)，即使專案尚未掛載也適用。建立技能或寫入知識前再核對最新歸位規則。
@@ -107,11 +101,6 @@ CapaRepo/
 ├── .github/workflows/validate.yml  # GitHub Actions 自動化規範檢查
 └── scripts/
     ├── ai_rules.py                 # 使用者層級規則入口，支援啟用、檢視及停用
-    ├── audit_checks.py            # 唯讀盤點本機檢查與觸發範圍
-    ├── probe_check.py             # 隔離驗證指定檢查能否辨識正反例
-    ├── check_implementation.py     # 在本機對 Git 暫存版本執行選定的檢查
-    ├── check_feature.py            # 依基準核對地圖和候選版本的指定案例
-    ├── check_test_cases.py         # 核對本輪 JUnit XML 中指定的測試案例
     ├── read_rules.py               # 唯讀核對總庫與專案掛載規則
     ├── capa_core.py                # 共用核心（設定自動遷移、平放掃描、bundles.json 與更新日期）
     ├── local_audit.py              # 母目錄專案批次掃描與本機舊 Skills 盤點／納管／安全清理
@@ -190,26 +179,6 @@ python3 scripts/setup_links.py unlink /path/to/your-project
 # 本機執行 CI 規範檢查
 python3 scripts/validate_repo.py
 ```
-
-### 本機提交前檢查
-
-先依[共通審查標準](docs/development-checks.md)找出高代價缺口。用 `python3 -B scripts/read_rules.py <專案目錄> --topic checks` 查閱。其他作業按需選用 `skills`、`mounts` 或 `knowledge`。需要讓 Git 自動攔截錯誤時，依[本機提交前檢查](docs/implementation-check.md)選定快速命令並單獨啟用。只檢查將提交的版本。專案設定留在本機，掛載共通規則不會啟用 Hook。
-
-### 功能地圖與交付檢查
-
-新功能先記預期操作，維護舊功能時補本次缺少的路徑。需要在本機或 CI 核對候選版本、地圖和必要案例時，見 [功能交付檢查](docs/feature-check.md)。這項檢查按專案選用，掛載規則不會安裝 Git hooks 或修改專案的 CI。
-
-### 核對局部測試是否確實執行
-
-執行器若只回報總數，可用 [check_test_cases.py](scripts/check_test_cases.py) 檢查本輪的 JUnit XML。先從測試定義取得預期的完整 `testcase name`，選用範圍內不重名的案例。以下 Bash 範例在目標專案內執行，`CAPA_ROOT` 指向總庫。請將檔名、篩選條件與案例名稱換成專案實際值。
-
-```bash
-set -o pipefail
-node --test --test-reporter=junit --test-name-pattern='save|retry' tests/example.test.mjs |
-  python3 -B "$CAPA_ROOT/scripts/check_test_cases.py" 'save once' 'retry after timeout'
-```
-
-工具只讀標準輸入，每個指定名稱須恰好通過一次。回傳 1 表示報告有失敗或錯誤，2 表示證據不足或輸入無效。執行器和檢查工具都成功，才能確認指定案例已通過。若框架使用非標準報告或案例重名，改用原生結果核對完整識別碼。無須為此新增測試框架。
 
 ## 跨專案任務啟動方式
 
