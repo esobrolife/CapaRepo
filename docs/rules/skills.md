@@ -4,8 +4,9 @@
   - **自製 Skill**：依使用者明確指定的名稱，否則統一加上 **`eso-` 前綴**（例如 `eso-knowledge-author`、`eso-writing`），避免與第三方撞名並方便搜尋。
   - **外部引入 Skill**：保留原名，並在資料夾內附帶 **`SOURCE.md`**（記錄來源網址、引入日期、授權與有無微調）與原 `LICENSE`。
 - **可見度與平放總庫分流**：
-  - `CapaRepo/skills/<skill>/`（Public）：經明確指定公開且適合公開的技能（平放，不建 bundle 子目錄）。
+  - `CapaRepo/skills/<skill>/`（Public）：經明確指定公開且適合公開的技能（平放，不依 bundle 建子目錄）。
   - `KnowRepo/private-skills/<skill>/`（Private）：個人私有技能（例如 `eso-writing`）或公司內部機密技能（平放）。
+  - **套件資料夾**：必須一起使用、會互相引用的一組 Skill，可放在同一層資料夾 `<套件>/<skill>/`，並附一份 `README.md` 說明整套。只多這一層，資料夾本身不放 `SKILL.md`。它不是分組，分組仍看 `bundles.json`，掛載時每支各自連結。
   - `CapaRepo/.local-skills/<skill>/`（Local External Cache，不進 Git）：透過面板從外部 GitHub 連結展開安裝的試用技能，來源紀錄在 `external-skills.json`，可隨時升格收錄進 Public／Private Repo。
   - 分組統一由 `bundles.json` 管理（公版預設在 `CapaRepo/bundles.json`，個人調整在 `KnowRepo/private-config/bundles.json` 或本機 `.local-bundles.json`）。
 - **`CapaRepo` 嚴禁包含**：個人機密、本機絕對路徑、私人專案名稱與清單、公司內部規則、私人語料或私人 Skills。

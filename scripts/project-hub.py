@@ -680,15 +680,7 @@ def delete_skill_everywhere(skill_id: str) -> dict:
     source = target_skill["source"]
     skill_path = Path(target_skill["path"]).resolve()
 
-    allowed_roots: list[Path] = [
-        core.get_public_skills_dir().resolve(),
-        core.get_external_skills_dir().resolve(),
-    ]
-    priv_skills = core.get_private_skills_dir()
-    if priv_skills:
-        allowed_roots.append(priv_skills.resolve())
-
-    if not any(skill_path.parent == root for root in allowed_roots):
+    if not core.is_library_skill(skill_path):
         raise ValueError("安全檢查失敗：目標路徑不在合法的 Skill 總庫內")
 
     # 1. 刪除實體資料夾
@@ -827,7 +819,8 @@ def update_target(skill):
             return None
         return root, path
     dest = Path(skill["path"])
-    return dest.parent.parent, dest.relative_to(dest.parent.parent).as_posix()
+    root = next((p for p in dest.parents if (p / ".git").exists()), dest.parent.parent)
+    return root, dest.relative_to(root).as_posix()
 
 
 def prepare_push(root):
@@ -939,11 +932,7 @@ def update_skill_from_upstream(skill: dict, today: str) -> dict:
 
     source = skill["source"]
     dest_dir = Path(skill["path"]).resolve()
-    allowed_roots = [core.get_public_skills_dir().resolve(), core.get_external_skills_dir().resolve()]
-    priv_skills = core.get_private_skills_dir()
-    if priv_skills:
-        allowed_roots.append(priv_skills.resolve())
-    if Path(skill["path"]).is_symlink() or dest_dir.parent not in allowed_roots:
+    if Path(skill["path"]).is_symlink() or not core.is_library_skill(dest_dir):
         raise ValueError("安全檢查失敗：目標目錄不在合法總庫內")
 
     clone_url = str(info.get("cloneUrl") or (repo_url.rstrip("/") + ".git"))

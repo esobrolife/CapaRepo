@@ -637,9 +637,31 @@ def _parse_installed_ts(val: str) -> int:
     return 0
 
 
+def iter_skill_dirs(root: Path) -> list[Path]:
+    """
+    列出總庫裡的 Skill。成套的 Skill 可放在同一個套件資料夾，
+    套件資料夾自己沒有 SKILL.md，只往下找一層。
+    """
+    def folders(parent: Path) -> list[Path]:
+        return [p for p in sorted(parent.iterdir(), key=lambda p: p.name.lower())
+                if p.is_dir() and not p.name.startswith(".")]
+
+    found: list[Path] = []
+    for item in folders(root):
+        candidates = [item] if (item / "SKILL.md").is_file() else folders(item)
+        found.extend(p for p in candidates if (p / "SKILL.md").is_file())
+    return found
+
+
+def is_library_skill(path: Path) -> bool:
+    """確認路徑真的是三個總庫之一裡的 Skill，刪除或覆寫前使用。"""
+    roots = [get_public_skills_dir(), get_external_skills_dir(), get_private_skills_dir()]
+    return any(path.resolve() == p.resolve() for root in roots if root and root.is_dir() for p in iter_skill_dirs(root))
+
+
 def collect_skills() -> tuple[list[dict], dict[str, Path]]:
     """
-    掃描三個平放總庫（優先權：private > public > external）。
+    掃描三個總庫（優先權：private > public > external），含套件資料夾裡的 Skill。
     回傳 (skills_list, skill_path_map)。
     """
     ext_manifest = load_external_manifest()
@@ -659,11 +681,7 @@ def collect_skills() -> tuple[list[dict], dict[str, Path]]:
     path_map: dict[str, Path] = {}
 
     for source_type, root, repo_dir, rel_root in roots:
-        dir_items = [
-            item
-            for item in sorted(root.iterdir(), key=lambda p: p.name.lower())
-            if item.is_dir() and not item.name.startswith(".") and (item / "SKILL.md").is_file()
-        ]
+        dir_items = iter_skill_dirs(root)
         candidate_ids = {item.name for item in dir_items if item.name not in path_map}
         git_dates: dict[str, int] = {}
         dirty_ids: set[str] = set()

@@ -5,7 +5,7 @@ CapaRepo 自動化規範檢查腳本（供本機與 GitHub Actions CI 共用）�
   1. Git 追蹤清單中不含禁推雜檔（node_modules、.local.env、.local-skills、.local-*.json*、.DS_Store、__pycache__）
      與憑證檔（.env、簽章金鑰、SSH 私鑰）
   2. 所有文字檔不含本機絕對路徑（/Volumes/、/Users/、C:\\Users\\），不限副檔名
-  3. skills/<skill>/ 平放結構符合命名與來源規範：
+  3. skills/<skill>/ 或 skills/<套件>/<skill>/ 符合命名與來源規範：
      - 必含 SKILL.md，且 YAML Frontmatter 含 name 與 description
      - 自製 Skill（eso- 前綴）：Frontmatter name 與資料夾名一致
      - 外部 Skill（非 eso- 前綴）：必含 SOURCE.md
@@ -147,17 +147,31 @@ def check_skills(errors: list[str]) -> set[str]:
     if not skills_root.is_dir():
         raise FileNotFoundError("找不到 skills/ 目錄")
 
-    for skill_dir in sorted(skills_root.iterdir()):
-        if not skill_dir.is_dir() or skill_dir.name.startswith("."):
+    def folders(parent):
+        return [p for p in sorted(parent.iterdir()) if p.is_dir() and not p.name.startswith(".")]
+
+    skill_dirs = []
+    for item in folders(skills_root):
+        if (item / "SKILL.md").is_file():
+            skill_dirs.append(item)
             continue
+        # 套件資料夾：自己沒有 SKILL.md，裡面放成套的 Skill 和一份說明
+        members = [p for p in folders(item) if (p / "SKILL.md").is_file()]
+        rel = item.relative_to(ROOT).as_posix()
+        if not members:
+            errors.append(f"[缺少 SKILL.md] {rel}（每個子目錄須為單一 Skill，或含多支 Skill 的套件資料夾）")
+        elif not (item / "README.md").is_file():
+            errors.append(f"[套件資料夾缺少 README.md] {rel}")
+        skill_dirs.extend(members)
+
+    for skill_dir in skill_dirs:
         rel = skill_dir.relative_to(ROOT).as_posix()
         skill_md = skill_dir / "SKILL.md"
-        if not skill_md.is_file():
-            errors.append(f"[缺少 SKILL.md] {rel}（skills/ 採平放結構，每個子目錄須為單一 Skill）")
-            continue
 
         found.add(skill_dir.name)
-        fm = parse_frontmatter(skill_md.read_text(encoding="utf-8"))
+        text = skill_md.read_text(encoding="utf-8")
+        fm = parse_frontmatter(text)
+        custom = skill_dir.name.startswith("eso-") or re.search(r"(?m)\A---\n(?:.*\n)*?metadata:\n(?:  .*\n)*?  origin: custom$", text)
         name = fm.get("name", "").strip()
         desc = fm.get("description", "").strip()
         if not name:
@@ -165,7 +179,7 @@ def check_skills(errors: list[str]) -> set[str]:
         if not desc:
             errors.append(f"[SKILL.md 缺少 description] {rel}/SKILL.md")
 
-        if skill_dir.name.startswith("eso-"):
+        if custom:
             if name and name != skill_dir.name:
                 errors.append(f"[自製 Skill 命名不一致] {rel} 目錄為 '{skill_dir.name}' 但 frontmatter name 為 '{name}'")
         else:

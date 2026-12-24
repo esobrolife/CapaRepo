@@ -96,7 +96,7 @@ CapaRepo/
 │   ├── coding-standards.md         # 通用編碼慣例
 │   ├── glossary.md                 # 術語表
 │   └── screenshots/                # README 介面截圖
-├── skills/                         # 平放的公開 Skill 總庫（每支 Skill 一個子目錄，分組看 bundles.json）
+├── skills/                         # 公開 Skill 總庫（每支一個子目錄，成套的可多一層套件資料夾，分組看 bundles.json）
 ├── knowledge/                      # 公開知識庫同步區（開啟 index.html 可離線閱讀）
 ├── .github/workflows/validate.yml  # GitHub Actions 自動化規範檢查
 └── scripts/

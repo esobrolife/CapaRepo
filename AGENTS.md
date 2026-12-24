@@ -22,7 +22,7 @@
 
 新建自製 Skill 先依 [技能分流與同步](docs/rules/skills.md) 查重。已配置 KnowRepo 時預設私人，跨專案使用和加入 `default` 都不代表同意公開。
 
-- **平放總庫（不依 Bundle 分資料夾）**：
+- **平放總庫（不依 Bundle 分資料夾，成套的 Skill 可用一層套件資料夾）**：
   - `skills/<skill>/`：公開技能總庫（自製技能加 `eso-` 前綴；外部收錄技能保留原名並附帶 `SOURCE.md`）。
   - `${PRIVATE_REPO_DIR}/private-skills/<skill>/`：私人技能總庫（可選）。
   - `.local-skills/<skill>/`：從 GitHub 外部匯入的本機快取區（不進 Git，來源清單由 `external-skills.json` 記錄，可隨時升格收錄至 Repo）。

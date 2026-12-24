@@ -53,6 +53,19 @@ class ValidateRepoTests(unittest.TestCase):
         self.write("legacy.md", "中文".encode("big5") + LOCAL_PATH.encode())
         self.check(1)
 
+    def test_skill_set_needs_a_readme_and_named_skills(self):
+        skill = "---\nname: {0}\ndescription: Example\nmetadata:\n  origin: custom\n---\n"
+        self.write("skills/demo-set/demo-one/SKILL.md", skill.format("demo-one"))
+        self.write("bundles.json", json.dumps({"bundles": {"default": {"skills": ["eso-demo", "demo-one"]}}}))
+        self.assertIn("README.md", self.check(1))
+        self.write("skills/demo-set/README.md", "# Demo")
+        self.check(0)
+        self.write("skills/demo-set/demo-two/SKILL.md", skill.format("another-name"))
+        self.assertIn("demo-two", self.check(1))
+        shutil.rmtree(self.root / "skills/demo-set/demo-two")
+        self.write("skills/loose/notes.txt", "no skill here")
+        self.assertIn("skills/loose", self.check(1))
+
     def test_placeholders_and_binary_files_are_allowed(self):
         self.write("a.swift", "/Users/<name>/work /Users/username/work ~/work")
         self.write("image.png", b"\x89PNG\0" + LOCAL_PATH.encode())
