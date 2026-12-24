@@ -20,13 +20,14 @@
 | 防錯與驗收 | 本庫 [P0～P2](../development-checks.md)、[提交前檢查](../implementation-check.md)、[交付檢查](../feature-check.md) | 盤點、驗證攔截效果、實際執行與核對證據各自獨立。專案的命令與輸入留在當地 |
 | 說明 | 本目錄 README、index.html、maintenance.md，私庫 `private-skills/README.md` | 同步名稱、範例、階段及終點。對外只描述操作介面 |
 
-個人 `default` 提供 sysarch、setup、build 與 qa。另選 `product-studio` 分組才提供入口、discovery、design 與 planner，該分組仍列出 build 與 qa。`$product-studio` 是交給 Agent 的技能名稱。同名分組用來管理掛載。勿在公版分組中加入私人技能。
+個人 `default` 提供 sysarch、setup、fm-refactor、build 與 qa。另選 `product-studio` 分組才提供入口、discovery、design 與 planner，該分組仍列出 fm-refactor、build 與 qa。`$product-studio` 是交給 Agent 的技能名稱。同名分組用來管理掛載。勿在公版分組中加入私人技能。
 
 ## 一次委託如何運作
 
 - 一次委託由同一 Agent 在同一任務內接續各階段。沒有背景服務。排序程式只輸出技能名稱。每個階段的正文和實際產出才決定成功。單支 Skill 必須可以獨立使用，避免遞迴啟動入口。
-- **順序**　Discovery 確認成果與反例 → Sysarch 定義契約與邊界 → Design 具體化操作 → Planner 依範圍與設計分期 → Setup 選檢查 → Build 寫入實作、功能地圖與局部測試 → QA 從正式入口驗收。背景工作可略過操作設計。新產品已有需求也先核對 Discovery。
-- **調整**　選預設，再套用委託範圍與專案證據。依序取需要的階段，不因指定次序改變依賴。加入或跳過的決定與依據留在任務中。`--through` 可提前結束，`plan` 最晚到 Planner。以 QA 結束的整套交付需包含 Build。單純驗收由獨立 QA 處理。
+- **順序**　Discovery 確認成果與反例 → Sysarch 定義契約與邊界 → Design 具體化操作 → Planner 依範圍與設計分期 → Setup 選檢查 → FM Refactor 沿功能地圖收斂結構（預設不選，`refactor` 模式才以它為起點）→ Build 寫入實作、功能地圖與局部測試 → QA 從正式入口驗收。背景工作可略過操作設計。新產品已有需求也先核對 Discovery。
+- **調整**　選預設，再套用委託範圍與專案證據。依序取需要的階段，不因指定次序改變依賴。加入或跳過的決定與依據留在任務中。`--through` 可提前結束，`plan` 最晚到 Planner。以 QA 結束的整套交付需包含 Build，`refactor` 以 FM Refactor 代替。單純驗收由獨立 QA 處理。
+- **結構觀察**　Build 建圖時依 `product-fm-refactor/references/path-review.md` 寫「結構」，只診斷。改結構由 FM Refactor 另開一批。前者需要現況當基準，兩者不可同時進行。
 - **狀態**　使用既有規格或功能地圖，保留需求識別、已確定範圍、實際版本、驗收輸入、觀察到的結果和未知。未接通不宣告完整通過。發現缺陷就在原委託內修正並重驗失效路徑，已有效的階段不重跑。中斷時記錄下一個可執行點，重開對話先查證。
 - **權限**　只規劃時不改產品。專案有既定開發與交付流程時沿用。Setup 可先盤點，未另行授權不安裝 Hook 或變更 CI。單一入口不增加外部權限。
 
@@ -76,6 +77,7 @@ python3 -I -B "$LOG" check "$RUN"
 python3 -I -B scripts/route.py new
 python3 -I -B scripts/route.py feature --include design --include sysarch --through planner
 python3 -I -B scripts/route.py fix
+python3 -I -B scripts/route.py refactor
 CAPA_ROOT="/path/to/CapaRepo" python3 -I -B evals/test_routes.py
 ```
 

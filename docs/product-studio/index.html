@@ -11,7 +11,7 @@ small,nav,footer{font-size:14px}h1{font-size:clamp(30px,4.5vw,46px);line-height:
 a{color:#13614f;text-underline-offset:4px}button,textarea{font:inherit;color:inherit}button,label:has(input:enabled){cursor:pointer}
 button{border:1px solid #d7dfd8;background:white;border-radius:10px;padding:10px 16px}button:hover{border-color:#14705c}
 :focus-visible{outline:3px solid #da801e;outline-offset:3px}
-#options{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:26px 0 18px}
+#options{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:26px 0 18px}
 #options button{text-align:left;line-height:1.4;font-weight:650;padding:14px 16px}
 #options small{display:block;font:13px ui-monospace,monospace;margin-top:5px;opacity:.8}
 #options [aria-pressed=true],.copy{background:#105747;color:#fff;border-color:#105747}.copy:hover{background:#0a4135}
@@ -46,6 +46,7 @@ details{margin:18px 0;background:#e8eee6;border-radius:12px;padding:13px 20px}su
 <button data-mode="mvp" data-stages="discovery setup build qa">精簡首版<small>mvp</small></button>
 <button data-mode="feature" data-stages="planner build qa">增加功能<small>feature</small></button>
 <button data-mode="fix" data-stages="build qa">修復缺陷<small>fix</small></button>
+<button data-mode="refactor" data-stages="fm-refactor qa">沿地圖重構<small>refactor</small></button>
 <button data-mode="plan" data-stages="discovery sysarch design planner">只做規劃<small>plan</small></button>
 </div>
 <div class="grid">
@@ -76,6 +77,7 @@ const stages=[
  ['design','設計','操作與錯誤回饋'],
  ['planner','規劃','分期、相依與驗收'],
  ['setup','防錯','本機開發檢查'],
+ ['fm-refactor','重構','沿功能地圖收斂結構'],
  ['build','實作','可執行成果與測試'],
  ['qa','驗收','實際操作與復原']
 ];
@@ -84,6 +86,7 @@ const hints={
  mvp:['先做一條能實際使用的路徑。有介面可加設計。','做一個命令列工具，匯入名單並去重，保留首次出現的順序。'],
  feature:['沿用既有功能。改 API 加架構，有新操作加設計。','為既有清單新增匯出功能，保留目前的篩選條件。'],
  fix:['先重現再修復。容易重犯時可以加防錯。','剛好滿座時應顯示剩餘 0 席，請修好並確認超額仍會被拒絕。'],
+ refactor:['行為不變。先確認地圖的驗法能跑，沒有地圖就先補。','收斂報名資料的寫入路徑，改成單一入口，行為維持不變。'],
  plan:['停在規劃。交付範圍與相依，不改產品。','規劃社團報名工具的首版，列出本輪任務和驗收方式。']
 };
 let mode,base,edited=false;
@@ -109,7 +112,7 @@ function select(btn){
    const row=document.createElement('label'),input=document.createElement('input');
    input.type='checkbox';input.value=id;input.checked=base.includes(id);
    input.disabled=(['new','plan','mvp'].includes(mode)&&id==='discovery') ||
-       (mode==='plan'?id==='planner':['build','qa'].includes(id));
+       (mode==='plan'?id==='planner':[mode==='refactor'?'fm-refactor':'build','qa'].includes(id));
    input.setAttribute('aria-label',label+' product-'+id);
    row.append(input);
    for(const [tag,txt] of [['span',String(i+1).padStart(2,'0')],['b',label],['small',detail]]){
