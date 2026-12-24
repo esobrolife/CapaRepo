@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -129,6 +130,16 @@ class FeatureCheck(unittest.TestCase):
             with self.subTest(broken=broken):
                 self.commit({"map.md": broken})
                 self.verify("must-not-run", "failed")
+
+    def test_colon_after_field_name_is_accepted_but_not_as_a_value(self):
+        for separator in ("：", ": ", "\u3000"):
+            with self.subTest(separator=separator):
+                self.commit({"map.md": re.sub(r"^(- \S+) ", rf"\1{separator}", MAP, flags=re.M)})
+                self.assertEqual(self.verify()["status"], "passed")
+        for empty in ("：", "： ", " ：", "：待補", " ：TODO"):
+            with self.subTest(empty=empty):
+                self.commit({"map.md": MAP.replace(" 接收端只看到一筆", empty)})
+                self.assertIn("成功", str(self.verify("must-not-run", "failed")))
 
     def test_retry_can_resume_but_login_changes_invalidate_both(self):
         approved = self.tmp / "confirmed.json"

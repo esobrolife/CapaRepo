@@ -16,6 +16,7 @@ from check_test_cases import check
 
 PLAN = "docs/feature-checks.json"
 FIELDS = ("目標", "前置", "操作", "路徑", "成功", "失敗", "驗證")
+GAP = r"[ \t\u3000]"
 
 
 class Violation(Exception):
@@ -155,8 +156,8 @@ def verify_map(key, item):
         raise Violation(f"{label} 需要唯一的二級標題")
     values = {}
     for field in FIELDS:
-        hits = re.findall(rf"^- {field}[ \t]+(.+)$", blocks[0], flags=re.M)
-        if len(hits) != 1 or hits[0].strip().lower() in ("", "-", "todo", "tbd", "待補", "待確認"):
+        hits = re.findall(rf"^- {field}(?:{GAP}*[：:]{GAP}*|{GAP}+)(.+)$", blocks[0], flags=re.M)
+        if len(hits) != 1 or hits[0].strip(" \t\u3000：:").lower() in ("", "-", "todo", "tbd", "待補", "待確認"):
             raise Violation(f"{label} 請核對「{field}」")
         values[field] = hits[0]
     for name in item["paths"]:
