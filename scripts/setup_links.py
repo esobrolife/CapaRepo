@@ -320,6 +320,15 @@ def cmd_unlink(project_dir: Path, quiet: bool = False) -> None:
         print(f"✓ 已從 {project_dir} 移除 CapaRepo 掛載與 .git/info/exclude 紀錄。")
 
 
+def mark_external_tracking(capa_dir: Path, managed_elsewhere: bool) -> None:
+    """已有自己管理流程的專案放一個標記檔，進度追蹤工具看到就不另建計畫。"""
+    marker = capa_dir / "external-tracking"
+    if managed_elsewhere:
+        marker.write_text("此專案已有指定的管理流程。\n", encoding="utf-8")
+    elif marker.is_file():
+        marker.unlink()
+
+
 def cmd_link(project_dir: Path, bundles_arg: str | None = None) -> None:
     bundles = core.normalize_bundles(bundles_arg)
     private_dir = core.get_private_dir()
@@ -351,6 +360,7 @@ def cmd_link(project_dir: Path, bundles_arg: str | None = None) -> None:
     )
     if "company" in bundles and company_rule and company_rule.is_file():
         create_symlink(company_rule, rules_dir / "company.md")
+    mark_external_tracking(capa_dir, "company" in bundles)
 
     # 3. 依 bundles.json 展開 Skill 名稱，更新 symlink 與 agy 受管實體同步目錄
     skill_ids = core.resolve_bundle_skill_ids(bundles, bundles_cfg)
