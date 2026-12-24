@@ -136,6 +136,16 @@ class SetupTests(unittest.TestCase):
         self.baseline({"types": {"jobs": ["removed"]}})
         self.assertIn("removed", self.requirements()["types"]["reason"])
 
+    def test_unverified_sample_is_not_evidence(self):
+        self.probe(extra=["--record"])
+        before = (self.local / "proofs.json").read_bytes()
+        script = "import sys; sys.exit(77 if open(sys.argv[1]).read() == sys.argv[2] else 0)"
+        for text in ("n=1", "n="):
+            with self.subTest(text=text):
+                self.write({"name": "parse", "paths": ["*.py"], "command": ["{python}", "-c", script, "{file}", text]})
+                self.probe(code=2, extra=["--record"])
+                self.assertEqual((self.local / "proofs.json").read_bytes(), before)
+
     def test_damaged_proof_is_incomplete(self):
         self.baseline({"types": {"jobs": ["parse"]}})
         for data in ("[]", "{", '{"parse": {"date": "2026-01-01"}}', '{"parse": "met"}'):

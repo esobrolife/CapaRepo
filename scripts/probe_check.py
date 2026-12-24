@@ -86,8 +86,8 @@ def probe(local, samples, name, expected, unrelated, keep=False):
             output.seek(0)
             seen = expected.encode() in output.read()
         results[variant] = {"code": code, "diagnostic": seen, "seconds": round(time.monotonic()-start, 3)}
-        if code == 2:
-            raise ValueError(f"{variant} 缺少執行證據或工具異常")
+        if code not in (0, 1):
+            raise ValueError(f"{variant} 未驗證、缺少執行證據或工具異常")
     passed = (results["good"]["code"] == 0 and not results["good"]["diagnostic"]
               and results["bad"]["code"] == 1 and results["bad"]["diagnostic"])
     if keep:

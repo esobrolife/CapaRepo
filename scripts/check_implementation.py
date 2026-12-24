@@ -23,6 +23,8 @@ SECRET_TEXT = re.compile(rb"-----BEGIN [A-Z ]*PRIVATE KEY-----(?:\\[rn]|\s)*(?!y
                          rb"|\"(?:refresh_token|client_secret|private_key|secret_access_key)\"\s*:\s*"
                          rb"\"(?!your|example|placeholder|x{4}|\*{4})[A-Za-z0-9+/=_.~:-]{16,}\"", re.I)
 TEMPLATES = ["*.example", "*.sample", "*.template", "debug.keystore"]
+# A check exits with this when it could not judge. Automake uses it for skipped tests. Python and Node crash with 1.
+UNVERIFIED = 77
 
 
 def git(*args):
@@ -186,7 +188,7 @@ def run(job, local, base, tree, old=None, new=None, *, diagnostic=None):
         result = subprocess.run(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, timeout=90,
                                 stdout=diagnostic, stderr=diagnostic)
         if result.returncode:
-            return 1 if result.returncode == 1 else 2
+            return result.returncode if result.returncode in (1, UNVERIFIED) else 2
         if "cases" in job:
             if report.is_symlink() or not report.is_file():
                 raise ValueError("缺少本輪的測試報告")
@@ -215,21 +217,25 @@ def verify(local, plan):
         if not matches(new, plan.get("allow", [])):
             print(f"[local] 禁止提交 {new!r}，內容含私鑰或權杖", file=sys.stderr)
             return 1
-    count = 0
+    count, unverified = 0, []
     for job in plan["checks"]:
         for old, new in delta:
             if not affected(job, old, new):
                 continue
             result = (run(job, local, base, tree) if "inputs" in job
                       else run(job, local, base, tree, old, new))
-            if result:
+            if result == UNVERIFIED:
+                unverified.append(job["name"] if "inputs" in job else f"{job['name']} {new!r}")
+            elif result:
                 return result
-            count += 1
+            else:
+                count += 1
             if "inputs" in job:
                 break
     if (base, tree) != snapshot():
         raise ValueError("檢查期間 HEAD 或暫存內容變更，請重試")
-    print(f"[local] {count} 項通過" if count else "[local] 未命中需執行的命令")
+    summary = [f"{count} 項通過"] * bool(count) + [f"{len(unverified)} 項未驗證：" + "、".join(unverified)] * bool(unverified)
+    print("[local]", "，".join(summary) or "未命中需執行的命令")
     return 0
 
 

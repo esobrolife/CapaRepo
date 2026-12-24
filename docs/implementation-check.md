@@ -51,7 +51,9 @@ python3 -I -B "$CAPA_ROOT/scripts/check_implementation.py" --install
 }
 ```
 
-退出碼 0 表示命中項目已過或沒有對應命令，輸出會區分兩者。1 代表違規或命令失敗，2 代表缺件、證據不足或執行異常。後兩者都會中止此次提交。使用者可以略過本機掛鉤，未選到的路徑、測試斷言是否有效、整個產品是否可交付仍須另行判斷。候選提交的功能地圖核對見[交付檢查](feature-check.md)。
+檢查命令以 0 表示通過，1 表示違規，77 表示未驗證，其餘視為執行異常。77 只在檢查確定自己無法判斷、又不該擋下提交時使用，例如修改前的版本就跑不起來，並印出原因。不要改回 0，那會被算成通過。列有 `cases` 的檢查回 77 時不核對報告。
+
+工具的退出碼 0 表示沒有發現違規，可以提交，結尾會列「N 項通過，M 項未驗證」與未驗證的名稱，或說明沒有命中命令。未驗證的項目這次沒有保護。1 代表違規或命令失敗，2 代表缺件、證據不足或執行異常。後兩者都會中止此次提交。使用者可以略過本機掛鉤，未選到的路徑、測試斷言是否有效、整個產品是否可交付仍須另行判斷。候選提交的功能地圖核對見[交付檢查](feature-check.md)。
 
 ## staged-checks
 
@@ -59,7 +61,7 @@ python3 -I -B "$CAPA_ROOT/scripts/check_implementation.py" --install
 - 前置 已核對命令、檔案觸發範圍與必跑案例。Git 使用本次提交的索引。
 - 操作 先暫存錯誤版本，在工作目錄修正但不重新暫存，執行檢查。再反向操作。
 - 路徑 `scripts/audit_checks.py` 的 audit 盤點觸發範圍，`scripts/probe_check.py` 的 probe 比對隔離樣本。`scripts/check_implementation.py` 的 verify 依 HEAD 和暫存樹選取命令，`scripts/check_test_cases.py` 的 check 核對本輪必要案例。
-- 成功 只依本次準備提交的版本判定。未暫存修改保留在原處。
+- 成功 只依本次準備提交的版本判定。未暫存修改保留在原處。未驗證另外列出，不計入通過。
 - 失敗 命令失敗、必要案例缺失或重複、執行中版本改變時阻止提交。
 - 驗證 `tests/test_development_checks.py` 用 `python3 -B -m unittest discover -s tests -p test_development_checks.py` 驗證盤點及樣本。另在總庫執行 `python3 -B -m unittest discover -s tests -p 'test_check_implementation.py'`。`tests/test_check_implementation.py` 會在隔離倉庫安裝、實際提交與解除掛鉤。
 
@@ -102,4 +104,4 @@ python3 -I -B "$CAPA_ROOT/scripts/probe_check.py" --local "$local_dir" \
   --job 'Python syntax' --samples "$samples" --expect SyntaxError --unrelated README.md
 ```
 
-兩個樣本均須命中。合法版須通過且無指定診斷，錯例須失敗且出現具辨識力的錯誤訊息。預期診斷取自命令的標準輸出或錯誤輸出，避免僅比對檔名。只接受退出 1 作為違規，其他非零視為未完成。若原生工具使用不同退出碼，先確認語意再轉換。只對選定命令驗證，不會啟用 Hook。`--unrelated` 單獨驗證路徑選擇。刪除、改名、實際 Git 入口和舊違規移動另用隔離倉庫驗證。完成後可移除自己建立的樣本。
+兩個樣本均須命中。合法版須通過且無指定診斷，錯例須失敗且出現具辨識力的錯誤訊息。預期診斷取自命令的標準輸出或錯誤輸出，避免僅比對檔名。只接受退出 1 作為違規，其他非零視為未完成，包含未驗證的 77。若原生工具使用不同退出碼，先確認語意再轉換。只對選定命令驗證，不會啟用 Hook。`--unrelated` 單獨驗證路徑選擇。刪除、改名、實際 Git 入口和舊違規移動另用隔離倉庫驗證。完成後可移除自己建立的樣本。

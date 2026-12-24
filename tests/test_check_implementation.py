@@ -219,6 +219,34 @@ class StagedChecks(unittest.TestCase):
         self.stage("x.py", "")
         self.tool(code=2)
 
+    def test_unverified_never_reads_as_a_pass(self):
+        by_content = {"name": "compile", "paths": ["*.txt"], "command": [
+            "{python}", "-I", "-c", "import sys; sys.exit(int(open(sys.argv[1]).read()))", "{file}"]}
+        self.plan(PER_FILE, by_content)
+        self.tool("--install")
+        self.stage("a.txt", "77")
+        out = self.git("commit", "-qm", "nothing was judged")
+        self.assertIn("[local] 1 項未驗證：compile 'a.txt'\n", out)
+        self.assertNotIn("通過", out)
+        self.stage("b.txt", "77")
+        self.stage("c.txt", "0")
+        self.stage("d.txt", "77")
+        self.stage("x.py", "x=1")
+        self.assertIn("[local] 2 項通過，2 項未驗證：compile 'b.txt'、compile 'd.txt'\n", self.tool())
+        # An unverified file does not hide a later violation or a crash.
+        for text, code in (("1", 1), ("3", 2), ("crash", 1)):
+            with self.subTest(text=text):
+                self.stage("c.txt", text)
+                self.assertNotIn("項未驗證", self.tool(code=code))
+
+    def test_unverified_group_is_listed_once(self):
+        self.plan(dict(SUITE, command=["{python}", "-c", "raise SystemExit(77)", "{report}"]))
+        self.stage("lib.py", "x")
+        self.stage("test.py", "x")
+        out = self.tool()
+        self.assertIn("[local] 1 項未驗證：tests\n", out)
+        self.assertNotIn("通過", out)
+
     def test_hook_ownership_and_rollback(self):
         push = self.hook.with_name("pre-push")
         push.write_text("preserve")
