@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>從盯著 Agent，到放心交給它：五層信任金字塔</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>" />
+  <link rel="stylesheet" href="../../shared/reader.css" />
+  <style>
+    /* The lower the layer, the more solid its colour */
+    .s1{--solid:38%}.s2{--solid:31%}.s3{--solid:24%}.s4{--solid:17%}.s5{--solid:10%}
+    .article-main h2{margin-top:72px;scroll-margin-top:84px}
+    .article-main h2:first-of-type{margin-top:44px}
+    .article-main h3{margin-top:36px}
+    .lead p{font-size:1.08rem}
+    h2.layer{display:flex;align-items:center;gap:14px;border:0;padding:0;font-size:1.6rem}
+    h2.layer span{font-size:.95rem;font-weight:700;padding:4px 14px;border-radius:8px;background:color-mix(in srgb,var(--accent) var(--solid),var(--surface))}
+    .lv{display:inline-block;white-space:nowrap;font-weight:700;padding:2px 12px;border-radius:6px;background:color-mix(in srgb,var(--accent) var(--solid),var(--surface))}
+    .studio td:nth-child(2) code,.article-main p code{white-space:nowrap}
+    .story{font-size:1.12rem;line-height:1.85;margin-bottom:20px}
+    td{line-height:1.6}
+    .pyr-wrap{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;margin:24px 0 28px}
+    .pyr{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:4px}
+    .pyr li{margin:0;width:var(--w)}
+    .pyr .s5{--w:46%}.pyr .s4{--w:59.5%}.pyr .s3{--w:73%}.pyr .s2{--w:86.5%}.pyr .s1{--w:100%}
+    .pyr a{display:block;text-align:center;padding:12px 10px;border-radius:8px;color:var(--text);line-height:1.45;background:color-mix(in srgb,var(--accent) var(--solid),var(--surface));border:1px solid transparent}
+    .pyr a:hover{border-color:var(--accent);text-decoration:none}
+    .pyr b{display:block;font-size:1.08rem}
+    .pyr span{font-size:.9rem}
+    .pyr-side{writing-mode:vertical-rl;display:flex;align-items:center;justify-content:center;font-size:.88rem;color:var(--text-muted);position:relative;min-width:24px}
+    .pyr-side span{background:var(--surface);padding:8px 0;z-index:1}
+    .pyr-side::before{content:"";position:absolute;top:4px;bottom:4px;left:50%;border-left:2px solid var(--accent)}
+    .pyr-side::after{content:"";position:absolute;left:50%;width:9px;height:9px;border:solid var(--accent);border-width:2px 0 0 2px}
+    .pyr-side.up::after{top:4px;transform:translateX(calc(-50% + 1px)) rotate(45deg)}
+    .pyr-side.down::after{bottom:4px;transform:translateX(calc(-50% + 1px)) rotate(225deg)}
+    .bars{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 16px;align-items:center;margin:20px 0;font-size:.95rem}
+    .bar{height:12px;background:var(--surface-muted);border-radius:6px;overflow:hidden}
+    .bar i{display:block;height:100%;background:var(--accent)}.bar.warn i{background:var(--warning)}
+    .bar-n{font-variant-numeric:tabular-nums;white-space:nowrap}
+    .tpl{margin:10px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+    .tpl+.tpl{margin-top:-11px}
+    .tpl summary{cursor:pointer;padding:12px 2px;font-weight:600;color:var(--accent-text)}
+    .code{position:relative;margin-bottom:14px}
+    .code pre{margin:0;padding-right:84px}
+    .copy{position:absolute;top:8px;right:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;padding:3px 12px;font:inherit;font-size:.82rem;cursor:pointer}
+    .copy:hover{border-color:var(--accent)}
+    .gate{margin-top:32px;padding:16px 20px;border-radius:8px;background:color-mix(in srgb,var(--accent) var(--solid),var(--surface))}
+    .gate p{margin:2px 0 0}
+    .gate a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+    .hand{margin:22px 0;border:1px solid var(--border);border-radius:12px;overflow:hidden}
+    .hand fieldset{border:0;margin:0;padding:18px 20px 14px;min-width:0}
+    .hand legend{float:left;width:100%;padding:0;margin-bottom:10px;font-weight:700}
+    .hand legend+*{clear:both}
+    .hand label{display:flex;gap:12px;align-items:center;padding:7px 0;cursor:pointer;line-height:1.5}
+    .hand label input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--accent);cursor:pointer}
+    .hand label i{font-style:normal;font-size:.85rem;font-weight:700;width:26px;height:26px;flex:none;display:grid;place-items:center;border-radius:6px;background:color-mix(in srgb,var(--accent) var(--solid),var(--surface))}
+    .verdict{padding:20px;background:var(--surface-muted);border-top:1px solid var(--border)}
+    .scale{display:flex;gap:5px;align-items:center;margin-bottom:18px;font-size:.9rem;color:var(--text-muted)}
+    .scale i{flex:1;height:10px;border-radius:5px;background:var(--surface);border:1px solid var(--border);transition:background-color .25s}
+    .scale i.on{background:var(--accent);border-color:var(--accent)}
+    .scale span:first-child{margin-right:6px}.scale span:last-child{margin-left:6px}
+    .verdict dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 18px;margin:0 0 14px;align-items:baseline}
+    .verdict dt{color:var(--text-muted)}.verdict dd{margin:0}
+    #can{font-size:1.25rem;font-weight:700;line-height:1.5}
+    #more{margin:0;padding-top:14px;border-top:1px solid var(--border)}
+    a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+    /* The pyramid that stays with the reader and fills from the bottom */
+    .climb a{color:var(--text-muted)}
+    .climb>a{display:block;padding:4px 0;font-weight:600}
+    .climb a:hover,.climb a[aria-current]{color:var(--accent-text);text-decoration:none}
+    .climb ol{list-style:none;margin:12px 0;padding:0;display:flex;flex-direction:column;align-items:center;gap:3px}
+    .climb li{margin:0;width:var(--w)}
+    .climb .s5{--w:52%}.climb .s4{--w:64%}.climb .s3{--w:76%}.climb .s2{--w:88%}.climb .s1{--w:100%}
+    .climb li a{display:flex;gap:8px;justify-content:center;padding:6px 4px;border-radius:6px;border:1px solid var(--border);line-height:1.4;transition:background-color .35s}
+    .climb li i{font-style:normal}
+    .climb li b{font-weight:600}
+    .climb li.built a{background:color-mix(in srgb,var(--accent) var(--solid),var(--surface));border-color:transparent;color:var(--text)}
+    .climb li a[aria-current]{border-color:var(--accent);color:var(--text)}
+    @media (min-width:961px){.article-layout{grid-template-areas:"main side"}.article-main{grid-area:main}.toc-sidebar{grid-area:side}}
+    @media (max-width:960px){
+      .article-layout{display:block;padding-top:0}
+      .toc-sidebar.climb{display:block;top:56px;z-index:30;margin:0 -20px 16px;padding:8px 20px;border-width:0 0 1px;border-radius:0}
+      .climb>a{display:none}
+      .climb ol{flex-direction:row-reverse;margin:0;gap:4px}
+      .climb li,.climb .s1,.climb .s2,.climb .s3,.climb .s4,.climb .s5{--w:auto;flex:1 1 0}
+      .climb li a{padding:6px 0;gap:4px}
+      .article-main h2{scroll-margin-top:124px}
+    }
+    @media (max-width:640px){
+      .climb li i{display:none}
+      .climb li a{font-size:.8rem}
+      .pyr-wrap{grid-template-columns:minmax(0,1fr)}.pyr-side{display:none}
+      .pyr .s5{--w:72%}.pyr .s4{--w:79%}.pyr .s3{--w:86%}.pyr .s2{--w:93%}
+      .bars{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}.bar-l{grid-column:1/-1}.bar-l:not(:first-child){margin-top:8px}
+      .code pre{padding:48px 14px 14px}
+      .gate{padding:16px}
+      .studio thead{display:none}.studio table,.studio tbody,.studio tr,.studio td{display:block}
+      .studio td{border:0;padding:4px 14px}.studio td:first-child{padding-top:14px}.studio td:last-child{padding-bottom:14px}.studio tr+tr{border-top:1px solid var(--border)}
+      .verdict dl{grid-template-columns:minmax(0,1fr);gap:2px}.verdict dd+dt{margin-top:10px}
+    }
+    @media (prefers-reduced-motion:reduce){.climb li a,.scale i{transition:none}}
+  </style>
+</head>
+<body>
+  <header class="topbar"><div class="topbar-inner">
+    <a class="back-link" href="../../index.html">← 返回知識庫總覽</a>
+    <button id="themeToggle" class="theme-btn" type="button">🌙 深色</button>
+  </div></header>
+  <div class="article-layout">
+    <nav class="toc-sidebar climb" aria-label="章節">
+      <a href="#overview">五層架構</a>
+      <ol reversed><li class="s5" data-layer="5"><a href="#layer-5"><i>5</i><b>帶得走</b></a></li><li class="s4" data-layer="4"><a href="#layer-4"><i>4</i><b>學得會</b></a></li><li class="s3" data-layer="3"><a href="#layer-3"><i>3</i><b>找得到</b></a></li><li class="s2" data-layer="2"><a href="#layer-2"><i>2</i><b>守得住</b></a></li><li class="s1" data-layer="1"><a href="#layer-1"><i>1</i><b>看得見</b></a></li></ol>
+      <a href="#why">為什麼適合 AI agent</a>
+      <a href="#handoff">可以放手到哪裡</a>
+      <a href="#start">怎麼開始</a>
+      <a href="#studio">用 Product Studio 實作</a>
+    </nav>
+    <article class="article-main">
+      <header class="article-header">
+        <div class="tag-list"><span class="badge badge-accent">參考資料 Resources</span> <span class="badge">#ai-agent</span> <span class="badge">#code-quality</span> <span class="badge">#workflow</span> <span class="badge">#verification</span> <span class="badge">#framework</span> <span class="badge badge-interactive">⚡ 互動</span></div>
+        <h1>從盯著 Agent，到放心交給它：五層信任金字塔</h1>
+        <div class="meta-row"><span>更新日期：2026-12-26</span></div>
+      </header>
+      <div class="lead"><p>AI agent 寫程式很快，人的時間卻變成花在確認它做得對不對。這篇說明怎麼一層一層建立信任，讓它寫的程式穩定到可以放心合併。</p><p>放心不是相信它不會錯，而是知道錯了會被發現、被擋下，而且不會再來一次。至於要做什麼、高風險的改動能不能上線，仍然由人決定。</p></div>
+      
+      <h2 id="overview">五層架構</h2>
+      <div class="pyr-wrap"><div class="pyr-side up" aria-hidden="true"><span>過關才往上疊</span></div><ol class="pyr" reversed aria-label="五層信任金字塔"><li class="s5"><a href="#layer-5"><b>5　帶得走</b><span>把有效的做法用到其他專案</span></a></li><li class="s4"><a href="#layer-4"><b>4　學得會</b><span>讓新的錯變成防線</span></a></li><li class="s3"><a href="#layer-3"><b>3　找得到</b><span>找出沒看過的錯</span></a></li><li class="s2"><a href="#layer-2"><b>2　守得住</b><span>擋下已知的錯</span></a></li><li class="s1"><a href="#layer-1"><b>1　看得見</b><span>知道什麼是對的，記得什麼錯了</span></a></li></ol><div class="pyr-side down" aria-hidden="true"><span>學到的回到下層</span></div></div>
+      <p>由下往上疊，靠兩條規則接起來：</p>
+      <ul><li><strong>過關才往上疊。</strong> 檢查或審查還沒證明有效，就會讓人以為有人在看，比什麼都沒做更危險。</li><li><strong>學到的回到下層。</strong> 上層找到的錯，要變成下層的說明或檢查。</li></ul>
+      <p>接下來用一個故事走完五層。故事是編的，標明「試跑」的才是實際結果。</p>
+      
+      <h2 id="layer-1" class="layer s1"><span>第 1 層</span>看得見</h2>
+      <p class="story">訂單系統新增了「部分退款」。agent 改好訂單列表，卻漏了日報，隔天的營收就算錯了。要修的時候才發現，沒有人說得出日報原本該怎麼算。</p>
+      <p>Google 維運線上服務時，<a href="https://sre.google/sre-book/part-III-practices/" target="_blank" rel="noopener">把監控放在最底層</a>，因為沒有監控，就無法知道服務是否正常。寫程式也一樣，要先留下三樣東西，才看得出對錯：</p>
+      <ul><li><strong>功能地圖</strong>　從使用者的角度，寫下功能怎麼操作、怎樣算成功和失敗、程式在哪裡。只寫正在改的功能，不必一次補完。</li><li><strong>能重跑的驗證</strong>　一個命令或一組固定步驟，任何人照做都得到同樣的結論。</li><li><strong>錯誤紀錄</strong>　每次修錯記一行，重點是「為什麼沒擋到」。種類先用一句白話寫，之後遇到相同的再合併。</li></ul>
+      <p>三樣都放在專案裡，並在 agent 每次都會讀的規則檔（例如 <code>AGENTS.md</code> 或 <code>CLAUDE.md</code>）寫一行指向它們，下一次對話才讀得到。舊專案不必回填，從今天開始記就好。</p>
+      <details class="tpl"><summary>範本：功能地圖</summary><div class="code"><button type="button" class="copy">複製</button><pre><code>## 每日營收報表
+- 目標　店長每天早上看到前一天的實收金額
+- 操作　報表 → 每日營收 → 選日期
+- 路徑　report/daily 計算，訂單狀態定義在 order/status
+- 成功　金額等於當天所有訂單的實收，每一種狀態都要算到
+- 失敗　資料還沒到齊時顯示「計算中」，不顯示 0
+- 驗證　執行 test daily-report，或用測試店家比對 3 月 1 日的金額</code></pre></div></details>
+      <details class="tpl"><summary>範本：錯誤紀錄</summary><div class="code"><button type="button" class="copy">複製</button><pre><code>日期 | 哪一種錯 | 發生什麼 | 為什麼沒擋到 | 之後由誰擋
+03-02 | 新增種類時其他地方沒跟上 | 日報漏算部分退款 | 沒有檢查 | （待補）</code></pre></div></details>
+      <div class="gate s1"><strong>過關條件</strong><p>找一個沒參與的人，或新開一個 agent，只靠地圖操作並跑一次驗證，判斷的對錯和你一致。之後修第一個錯時，紀錄也有跟著補上。</p></div>
+      
+      <h2 id="layer-2" class="layer s2"><span>第 2 層</span>守得住</h2>
+      <p class="story">日報修好了。一個月後系統新增「換貨」，日報又漏了一次。</p>
+      <p>這種事很常見。一份<a href="https://hunkim.cse.ust.hk/images/c/c9/Papers_kim2006fse.pdf" target="_blank" rel="noopener">研究</a>分析五個開源專案，發現 19.3% 到 40.3% 的錯會在專案歷史中重複出現。同一種錯第二次出現，就別再靠誰記得，依序選一種做法。還沒有紀錄的專案，可以先從 Git 歷史裡找修正錯誤的提交：</p>
+      <ol><li><strong>改設計，讓錯寫不出來。</strong> 例如讓編譯器要求日報處理每一種訂單狀態，漏了就無法編譯。</li><li><strong>用現成工具擋下。</strong> 型別、lint 和測試都算，先找有沒有現成的規則。</li><li><strong>都做不到，才自己寫檢查。</strong></li></ol>
+      <p>也可以把這種錯寫進 agent 的開發規則，讓它一開始就避開。但規則可能被忽略，只能輔助。這個順序參考 <a href="https://www.youtube.com/watch?v=O_zcc6Xl12g" target="_blank" rel="noopener">Lauren Tan 的演講</a>。</p>
+      <h3>防線要先通過三關</h3>
+      <ol><li><strong>舊錯重犯，擋得下。</strong> 把過去的修正拿掉，就等於再犯一次。改設計的話，就故意漏寫一次，看能不能編譯。</li><li><strong>正常修改，會放行。</strong> 拿最近的正常提交跑一遍，逐筆看被回報的是不是誤擋。</li><li><strong>考題由別人出。</strong> 請沒看過這項檢查的人或 agent，依錯誤的描述寫出兩段很像的程式，一段犯錯、一段正常，檢查要分得出來。</li></ol>
+      <details class="tpl"><summary>範本：第一關怎麼做，不動到目前的工作目錄</summary><div class="code"><button type="button" class="copy">複製</button><pre><code>git worktree add --detach ../replay &lt;修正那個錯的提交&gt;
+cd ../replay
+# 安裝相依套件，並把新寫的檢查複製過來
+
+&lt;你的檢查命令&gt;                   # 修好的版本，應該通過
+git revert --no-commit HEAD     # 把修正拿掉，錯就回來了
+&lt;你的檢查命令&gt;                   # 應該失敗，而且訊息要指出這個錯
+
+cd -
+git worktree remove --force ../replay</code></pre></div></details>
+      <p>第三關最容易省略。筆者試跑時，有一項檢查看歷史資料一切正常，換人針對同一種錯出 12 題，只擋下 3 題。補強後再換 8 題新的，才全部擋下。</p>
+      <p>第二關過不了的檢查，就只提示，不要擋提交，<a href="https://abseil.io/resources/swe-book/html/ch20.html" target="_blank" rel="noopener">Google 也是這樣分</a>。沒跑到或缺工具時，要說「未驗證」，不能當成通過。</p>
+      <div class="gate s2"><strong>過關條件</strong><p>挑這個功能最常重犯的一種錯，擋它的做法三關都通過。如果還沒有重犯的錯，可以先往上，等第二次出現再回來補。</p></div>
+      
+      <h2 id="layer-3" class="layer s3"><span>第 3 層</span>找得到</h2>
+      <p class="story">日報不再漏了。這次換成客人反映：退款明明失敗，畫面卻顯示「退款完成」。</p>
+      <p>這是另一種錯，檢查只認得學過的。筆者的小型試跑：</p>
+      <div class="bars"><div class="bar-l">檢查擋下學過的錯</div><div class="bar"><i style="width:94.7%"></i></div><div class="bar-n">36 / 38</div><div class="bar-l">檢查擋下沒學過的錯</div><div class="bar"><i style="width:0.0%"></i></div><div class="bar-n">0 / 18</div></div>
+      <p><strong>新的錯要靠審查和實際操作去找。</strong> 審查會漏看，也會誤判正常的修改，所以只提示，不擋提交。能信它多少，用下面的過關條件考過才知道。做的時候注意三件事：</p>
+      <ul><li><strong>審查的和寫的分開。</strong> 開新的對話，只給需求、功能地圖和這次的改動，不給作者的解釋，以免跟著同樣的思路走。</li><li><strong>實際操作一次。</strong> 從使用者的入口走完，包含失敗、取消和重複操作。退款失敗的畫面，要走到失敗那一步才看得到。</li><li><strong>留下結果。</strong> 每個發現標記「值得處理」或「誤報」，才知道審查準不準。</li></ul>
+      <details class="tpl"><summary>範本：審查提示詞</summary><div class="code"><button type="button" class="copy">複製</button><pre><code>你沒有參與這次修改。請依下面的需求、功能地圖和改動，找出會讓使用者遇到問題的錯。
+
+- 只回報你能說出「在什麼情況下、會發生什麼」的問題
+- 每個問題附上檔案位置、重現步驟，以及你有多確定
+- 命名、格式和個人偏好不用回報
+- 沒有找到就直接說沒有，不要湊數</code></pre></div></details>
+      <div class="gate s3"><strong>過關條件</strong><p>在改動裡混進幾個已知的錯，審查大多找得出來。回報的問題，十個裡有九個以上值得處理，這是參考 <a href="https://abseil.io/resources/swe-book/html/ch20.html" target="_blank" rel="noopener">Google</a> 對審查階段檢查的要求。</p></div>
+      
+      <h2 id="layer-4" class="layer s4"><span>第 4 層</span>學得會</h2>
+      <p class="story">退款失敗的畫面修好了。兩週後，取消訂單也出現一樣的問題。</p>
+      <p>修好一個錯只完成一半。接著要找出還有哪裡是同樣的寫法，把呼叫同一個函式、處理同一種結果的地方逐一看過。再問它為什麼能漏到這裡，決定該補在哪一層：</p>
+      <div class="table-wrap"><table><thead><tr><th>為什麼漏掉</th><th>該補在哪裡</th></tr></thead><tbody><tr><td>沒有人寫下怎樣才算對</td><td>第 1 層，補功能地圖</td></tr><tr><td>設計讓人容易漏</td><td>第 2 層，改設計</td></tr><tr><td>機器能判斷，但沒有檢查</td><td>第 2 層，加檢查或測試</td></tr><tr><td>要理解情境才看得出來</td><td>第 3 層，加進審查要點</td></tr><tr><td>只發生過一次，影響也小</td><td>記下來就好，先不做檢查</td></tr></tbody></table></div>
+      <p>退款和取消屬於第二列：成功和失敗用同一種結果表示，寫的人很容易忘記失敗。把兩者分成不同的型別，問題就從源頭消失。決定好去處，就把第 1 層紀錄裡的「待補」填上。</p>
+      <p>最後一列最難忍住。檢查太多會變慢、誤擋，最後被關掉。筆者在另一次試跑中整理出 23 支檢查，再拿之後三個月的紀錄驗證，值得留下的只有防同一種錯的 3 支。</p>
+      <div class="gate s4"><strong>過關條件</strong><p>這個功能的紀錄裡沒有「待補」，而且接下來一段時間（例如三個月）沒有再出現同一種錯。</p></div>
+      
+      <h2 id="layer-5" class="layer s5"><span>第 5 層</span>帶得走</h2>
+      <p class="story">團隊開始做會員系統。這裡沒有訂單，也沒有日報，第一週卻漏掉了一種通知類型。換了專案，還是同一種錯。</p>
+      <p>訂單系統的檢查搬不過來，因為語言、工具和歷史都不同。能帶走的是方法：把每一種錯整理成一條，寫清楚怎麼避免、怎麼擋。這份清單就是框架，用到新專案時，有些不變，有些要換：</p>
+      <div class="table-wrap"><table><thead><tr><th>不變</th><th>因專案而變</th></tr></thead><tbody><tr><td>要防哪些種類的錯</td><td>這個專案有哪些寫法，適用哪幾種</td></tr><tr><td>選做法的順序</td><td>用哪個語言的哪個工具</td></tr><tr><td>要通過的三關</td><td>拿自己的修錯歷史當考題</td></tr></tbody></table></div>
+      <details class="tpl"><summary>範本：框架條目</summary><div class="code"><button type="button" class="copy">複製</button><pre><code>### 新增種類時，其他地方沒跟上
+- 特徵　新增一種狀態、類型或角色，只改了其中一部分
+- 怎麼避免　清單、選項和報表都由同一張表產生
+- 怎麼擋　各語言的窮舉檢查，例如 TypeScript 的 never
+- 不要擋　刻意寫了預設處理的地方</code></pre></div></details>
+      <p>新專案也會反過來補框架。筆者的框架原本沒有「本機測試會過，實際環境才失敗」這一種，是套用到一個網站後端時才發現的。去掉專案細節放回框架，下一個專案就用得到。</p>
+      <div class="gate s5"><strong>過關條件</strong><p>沒參與的人只拿這份框架，就能在另一個專案擋下那裡過去的錯。</p></div>
+      
+      <h2 id="why">為什麼適合 AI agent</h2>
+      <p>五層各自對應 agent 的一個特性：</p>
+      <div class="table-wrap"><table><thead><tr><th>agent 的特性</th><th>因此</th></tr></thead><tbody><tr><td>每次新對話都從頭開始</td><td>第 1 層把知識寫在專案裡，不留在對話裡</td></tr><tr><td>寫得快，也會照抄專案裡的壞寫法</td><td>第 2 層交給機制，靠人看會來不及</td></tr><tr><td>隨時能開一個沒參與過的 agent</td><td>第 3 層的獨立審查，不必等另一個人有空</td></tr><tr><td>改設計和寫檢查都很快</td><td>第 4 層學到的當天就能補上，不必排進待辦</td></tr><tr><td>能依每個專案的語言和工具重新實作</td><td>第 5 層只帶走方法，不必共用同一套程式</td></tr></tbody></table></div>
+      <p>五層的順序和兩條規則來自實作經驗，還沒有做過對照實驗。</p>
+      
+      <h2 id="handoff">可以放手到哪裡</h2>
+      <p>做到哪一層，決定可以交給 agent 多少。以下是依經驗整理的建議，可以自己調整：</p>
+      <div class="hand">
+        <fieldset><legend>想著一個功能，勾選已經做到的</legend><label class="s1"><input type="checkbox" data-layer="1" /><i>1</i><span>功能怎樣算對，已經寫在專案裡</span></label><label class="s1"><input type="checkbox" data-layer="1" /><i>1</i><span>有一個命令或固定步驟，能重跑驗證</span></label><label class="s1"><input type="checkbox" data-layer="1" /><i>1</i><span>每次修錯都有紀錄</span></label><label class="s2"><input type="checkbox" data-layer="2" /><i>2</i><span>最常重犯的錯，提交時會被擋下</span></label><label class="s2"><input type="checkbox" data-layer="2" /><i>2</i><span>這道防線讓別人出題考過</span></label><label class="s3"><input type="checkbox" data-layer="3" /><i>3</i><span>每次改動都由另一個 agent 審查</span></label><label class="s3"><input type="checkbox" data-layer="3" /><i>3</i><span>有人或 agent 從入口實際操作過</span></label><label class="s4"><input type="checkbox" data-layer="4" /><i>4</i><span>每個確認過的錯，都補上了防線</span></label><label class="s5"><input type="checkbox" data-layer="5" /><i>5</i><span>同一套做法在另一個專案也擋下過錯</span></label></fieldset>
+        <div class="verdict" aria-live="polite">
+          <div class="scale" aria-hidden="true"><span>盯著</span><i></i><i></i><i></i><i></i><i></i><span>放心</span></div>
+          <dl><dt>可以交給 agent</dt><dd id="can"></dd><dt>你還要看</dt><dd id="watch"></dd></dl>
+          <p id="more"></p>
+        </div>
+      </div>
+      <p>付款、權限和刪除資料這類改動，不論做到哪一層，都要由人看過才合併。</p>
+
+      <h2 id="start">怎麼開始</h2>
+      <p>挑一個常改、出錯代價高的功能，從第 1 層疊起，穩了再換下一個。前四層以功能計算，同一個專案裡，有的功能在第 3 層，有的還在第 1 層，都很正常。第 5 層看的是整份框架。</p>
+      <p>也不必每個功能都做到頂，看專案決定目標：</p>
+      <div class="table-wrap"><table><thead><tr><th>專案</th><th>目標</th></tr></thead><tbody><tr><td>一次性的工具或原型</td><td>第 1 層，有能重跑的驗證就好</td></tr><tr><td>個人長期維護</td><td>第 2 層，改動大時加上第 3 層</td></tr><tr><td>多人協作或正式產品</td><td>第 4 層</td></tr><tr><td>同時維護好幾個專案</td><td>第 5 層</td></tr></tbody></table></div>
+      <p>最容易犯的錯是從上面做起。還沒有任何紀錄，就先整理一套通用框架，看起來很完整，卻答不出有沒有用。</p>
+
+      <h2 id="studio">用 Product Studio 實作</h2>
+      <p>前面的做法可以自己動手，也可以交給工具。Product Studio 是筆者依這套想法做的九支 agent Skill，從構想到驗收各有一支負責，每支都能單獨使用。五層由這幾支處理：</p>
+      <div class="table-wrap studio"><table><thead><tr><th>層</th><th>Skill</th><th>做什麼</th></tr></thead><tbody><tr><td><span class="lv s1">1 看得見</span></td><td><code>product-feature-map</code>、修錯紀錄</td><td>建立功能地圖，改完程式後跟著更新。每修一個錯就記下它屬於哪一類、為什麼沒擋到</td></tr><tr><td><span class="lv s2">2 守得住</span></td><td><code>product-setup</code>、<code>product-dev</code></td><td>專案開頭裝一次檢查，並用過去的修正確認擋得住。平常寫的時候就避開容易重犯的錯</td></tr><tr><td><span class="lv s3">3 找得到</span></td><td><code>product-qa</code></td><td>從使用者的入口實際操作，驗證成功、失敗和復原。獨立審查還在測試，沒有包含在內</td></tr><tr><td><span class="lv s4">4 學得會</span></td><td><code>product-studio tune</code></td><td>同一類的錯再出現時提醒使用者。叫它之後依紀錄補強、補上、縮小或移除檢查，改完留給使用者看過再提交</td></tr><tr><td><span class="lv s5">5 帶得走</span></td><td><code>product-setup</code></td><td>在下一個專案的開頭使用。內建十二類容易重犯的錯，依專案的內容挑出適用的</td></tr></tbody></table></div>
+      <p>動手之前的事由另外四支負責：<code>product-discovery</code> 釐清為誰做、做到哪裡，<code>product-sysarch</code> 決定架構，<code>product-design</code> 設計操作流程，<code>product-planner</code> 排出先後。入口是 <code>product-studio</code>，它依委託挑出需要的步驟，照順序做完。</p>
+      <p>用法是跟 agent 說一句話：</p>
+      <div class="table-wrap"><table><thead><tr><th>想做的事</th><th>怎麼說</th></tr></thead><tbody><tr><td>從構想做出第一個能用的版本</td><td><code>$product-studio mvp 做一個借書登記網頁</code></td></tr><tr><td>替既有產品加功能</td><td><code>$product-studio feature 訂單可以匯出成 CSV</code></td></tr><tr><td>先規劃，不動程式</td><td><code>$product-studio plan 會員系統</code></td></tr><tr><td>第一次裝提交前檢查</td><td><code>$product-setup</code></td></tr><tr><td>同樣的錯又出現，或檢查太吵</td><td><code>$product-studio tune</code></td></tr></tbody></table></div>
+      <p>Product Studio 還在調整，目前尚未公開。</p>
+    </article>
+  </div>
+  <script>
+    (function () {
+      const heads = [...document.querySelectorAll(".article-main h2")];
+      const steps = [...document.querySelectorAll(".climb li")];
+      const links = [...document.querySelectorAll(".climb a")];
+      let queued = false;
+      function locate() {
+        queued = false;
+        const end = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+        const line = innerHeight * 0.4;
+        const at = end ? heads.length - 1 : heads.findLastIndex((h) => h.getBoundingClientRect().top <= line);
+        const here = at < 0 ? "" : heads[at].id;
+        const layer = heads.slice(0, at + 1).filter((h) => h.classList.contains("layer")).length;
+        steps.forEach((s) => s.classList.toggle("built", Number(s.dataset.layer) <= layer));
+        links.forEach((a) => (a.hash === "#" + here ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+      }
+      const ask = () => { if (!queued) { queued = true; requestAnimationFrame(locate); } };
+      addEventListener("scroll", ask, { passive: true });
+      addEventListener("resize", ask);
+      locate();
+
+      const levels = [["一次一小步的修改", "每一行改動"], ["目標明確的單一修改", "每一行改動，包括老問題有沒有再犯"], ["小修改和重複的工作", "新寫的部分"], ["一整個功能", "審查的提示和實際操作的結果"], ["整批修錯和例行維護", "紀錄裡同樣的錯有沒有再出現"], ["新專案裡的同類工作", "框架在新專案擋不擋得住"]];
+      const boxes = [...document.querySelectorAll(".hand input")];
+      const text = (b) => "「" + b.parentElement.lastElementChild.textContent + "」";
+      function judge() {
+        const missing = (n) => boxes.filter((b) => Number(b.dataset.layer) === n && !b.checked);
+        let level = 0;
+        while (level < 5 && !missing(level + 1).length) level++;
+        const ahead = boxes.some((b) => b.checked && Number(b.dataset.layer) > level + 1);
+        document.querySelectorAll(".scale i").forEach((s, i) => s.classList.toggle("on", i < level));
+        document.getElementById("can").textContent = levels[level][0];
+        document.getElementById("watch").textContent = levels[level][1];
+        document.getElementById("more").textContent = level === 5
+          ? "九件事都做到了。接著換下一個功能。"
+          : (ahead ? "上面的層已經有進度，但第 " + (level + 1) + " 層還有缺口，所以還不能交出更多。" : "")
+            + "再做到" + missing(level + 1).map(text).join("") + "，就能交給它：" + levels[level + 1][0] + "。";
+      }
+      boxes.forEach((b) => b.addEventListener("change", judge));
+      judge();
+
+      document.querySelectorAll(".copy").forEach((b) => b.addEventListener("click", async () => {
+        const code = b.nextElementSibling;
+        let ok = true;
+        try { await navigator.clipboard.writeText(code.textContent); }
+        catch {
+          const r = document.createRange(), s = getSelection();
+          r.selectNodeContents(code); s.removeAllRanges(); s.addRange(r);
+          ok = document.execCommand("copy");
+        }
+        b.textContent = ok ? "已複製" : "請手動複製";
+        setTimeout(() => (b.textContent = "複製"), 1600);
+      }));
+    })();
+  </script>
+  <script src="../../shared/reader.js"></script>
+</body>
+</html>

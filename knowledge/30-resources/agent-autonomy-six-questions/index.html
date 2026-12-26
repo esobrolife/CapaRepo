@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>放手給 Agent 之前：Boris 指南沒談到的 6 個問題與答案</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>" />
+  <link rel="stylesheet" href="../../shared/reader.css" />
+  <style>
+    .fig-scroll{overflow-x:auto}
+    .fig-scroll svg{min-width:620px}
+    .src{font-size:.85rem;color:var(--text-muted)}
+    .article-main h2{scroll-margin-top:80px}
+    td:first-child,th{white-space:nowrap}
+    .ctx{display:grid;grid-template-columns:7em minmax(0,1fr);gap:4px 14px;margin:0 0 14px;font-size:.95rem}
+    .ctx dt{color:var(--text-muted)}
+    .ctx dd{margin:0}
+    blockquote{margin:18px 0;padding:4px 18px;border-left:4px solid var(--border);color:var(--text-muted)}
+    blockquote p{margin:0;color:var(--text);font-size:1.08rem}
+    .interactive-card h3{margin-top:0}
+    .chk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-bottom:14px}
+    .chk{display:flex;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 14px;cursor:pointer}
+    .chk input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+    .chk:focus-within{border-color:var(--accent)}
+    @media (max-width:640px){.ctx{grid-template-columns:minmax(0,1fr)}.ctx dd{margin-bottom:6px}}
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="m-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker></defs></svg>
+  <header class="topbar"><div class="topbar-inner">
+    <a class="back-link" href="../../index.html">← 返回知識庫總覽</a>
+    <button id="themeToggle" class="theme-btn" type="button">🌙 深色</button>
+  </div></header>
+  <div class="article-layout">
+    <article class="article-main">
+      <header class="article-header">
+        <div class="tag-list"><span class="badge badge-accent">參考資料 Resources</span> <span class="badge">#ai-agent</span> <span class="badge">#claude-code</span> <span class="badge">#workflow</span> <span class="badge">#verification</span> <span class="badge">#permissions</span> <span class="badge">#metrics</span> <span class="badge badge-interactive">⚡ 互動</span></div>
+        <h1>放手給 Agent 之前：Boris 指南沒談到的 6 個問題與答案</h1>
+        <p class="subtitle">怎麼放手，Boris 講得很清楚。這篇補上放手之後怎麼不出事</p>
+        <div class="meta-row"><span>更新日期：2026-12-25</span><span>・</span><span>來源檔案：<code>note.md</code></span></div>
+      </header>
+
+      <h2>00. 從 Boris 的指南說起</h2>
+      <p>Claude Code 創造者 Boris Cherny 在 2026-12-23 的串文分享 12 項做法。摘要如下：</p>
+      <ul><li><strong>執行</strong>：工作幾乎都在 Projects 進行，由 Claude 調度 subagent，全部跑在雲端並使用 auto mode。</li><li><strong>交代</strong>：只講目標，不規定步驟，並讓 Claude 接上團隊工具、讀到寫在 repo 裡的原則。</li><li><strong>品質</strong>：讓 Claude 端到端驗證自己的成果，審查與核准也大多自動化。</li><li><strong>放大</strong>：例行維護排程化，並把任務範圍放大到自己覺得太難的程度。</li></ul>
+      <blockquote><p lang="en">“Your results will be way better if Claude can verify its work.”</p>Boris Cherny，<a href="https://www.threads.com/@boris_cherny/post/DhTZO-8E4w5" target="_blank" rel="noopener">第 4 項</a></blockquote>
+      <p>完整整理見 <a href="../boris-cherny-claude-code-2026-12/index.html">Boris Cherny：12 項 Claude Code 工作方式</a>，原文見 <a href="https://www.threads.com/@boris_cherny/post/DhTZKwek_om" target="_blank" rel="noopener">Threads</a>。</p>
+      <div class="callout warn"><strong>以下是本筆記的觀點，不是 Boris 的說法</strong>「沒談到」只限這 25 則串文。沒附出處的門檻是建議起始值，可依專案調整。</div>
+      <div class="table-wrap"><table><thead><tr><th>#</th><th>問題</th><th>一句話答案</th></tr></thead><tbody><tr><td><a href="#q1">1</a></td><td>誰來驗證驗證者？</td><td>已知的錯交給程式，新的錯交給沒參與的模型，高風險交給人</td></tr><tr><td><a href="#q2">2</a></td><td>無人看管時，權限邊界在哪？</td><td>先假設 auto mode 會漏，再限制漏掉時能造成的損害</td></tr><tr><td><a href="#q3">3</a></td><td>成本怎麼控制，何時該停？</td><td>開跑前先寫好輪數、沒有進展、金額三個停止點</td></tr><tr><td><a href="#q4">4</a></td><td>哪些規則該寫成程式？</td><td>寫得出機器能判定的錯例，就寫成檢查</td></tr><tr><td><a href="#q5">5</a></td><td>沒有 Anthropic 的條件怎麼辦？</td><td>具備什麼條件，就放手到哪一層</td></tr><tr><td><a href="#q6">6</a></td><td>怎麼知道真的變好？</td><td>主要看還原率，而且要先有改善前的數字</td></tr></tbody></table></div>
+
+      <h2 id="q1">01. 誰來驗證驗證者？</h2>
+      <dl class="ctx"><dt>串文說到哪裡</dt><dd>第 4 項讓 Claude 檢查自己的成果，第 9 項由 Claude 審查 PR，沒談兩者如何保持獨立。</dd><dt>為什麼重要</dt><dd>同一個 agent 寫程式又自己驗收，容易漏掉同樣的盲點。筆者試跑時，檢查宣稱能擋某類錯後改由獨立的人出題，三輪分別只擋下 10/31、26/45、8/17。</dd></dl>
+      <div class="callout success"><strong>答案</strong>已知的錯交給程式，新的錯交給沒參與的模型，高風險交給人。</div>
+      <div class="figure-card"><div class="fig-scroll"><svg viewBox="0 0 750 180" width="100%" role="img" aria-label="三層把關"><text x="20" y="74" text-anchor="start" fill="var(--text)" font-size="14.5" font-weight="700">改動</text><path d="M58 69H92" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/><rect x="94" y="36" width="176" height="66" rx="10" fill="var(--success-soft)" stroke="var(--success)" stroke-width="1.8"/><text x="182.0" y="64.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">程式檢查</text><text x="182.0" y="85.0" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">已知的錯，直接擋</text><rect x="318" y="36" width="186" height="66" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8"/><text x="411.0" y="64.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">獨立模型審查</text><text x="411.0" y="85.0" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">新的錯，只提示</text><rect x="552" y="36" width="176" height="66" rx="10" fill="var(--warning-soft)" stroke="var(--warning)" stroke-width="1.8"/><text x="640.0" y="64.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">人</text><text x="640.0" y="85.0" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">高風險變更才核准</text><path d="M270 69H316" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/><path d="M504 69H550" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/><path d="M411 102 C411 152,182 152,182 106" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)" stroke-dasharray="6 4"/><text x="296" y="164" text-anchor="middle" fill="var(--accent-text)" font-size="13" font-weight="700">確認是真的錯，就寫成新的檢查</text></svg></div><div class="figure-caption">三層各抓不同的錯，模型找到的新錯再補回程式檢查</div></div><p>筆者的小型試跑中，程式檢查對看過的錯 38 題擋下 36 題，沒看過的 18 題一題都沒擋下。</p><ul><li>審查者只拿需求和 diff，不看實作者的解釋。</li><li>模型找到的新錯，確認後寫成新的程式檢查。</li><li>定期放入已知錯誤，抓不到就代表這道檢查失效。</li><li><a href="https://claude.dev/blog/solving-code-review-at-anthropic/" target="_blank" rel="noopener">官方文章</a>的做法方向相同：另派 agent 審查 diff，高風險變更要兩人核准，agent 的核准不算人工核准。</li></ul>
+
+      <h2 id="q2">02. 無人看管時，權限邊界在哪？</h2>
+      <dl class="ctx"><dt>串文說到哪裡</dt><dd>第 8 項提到產品的威脅模型，沒談 agent 本身的權限。</dd><dt>為什麼重要</dt><dd>雲端、auto mode 加上能讀公司資料的 MCP，出錯時影響範圍很大。<a href="https://claude.com/resources/articles/auto-mode-default-in-claude-code" target="_blank" rel="noopener">官方測試</a>中 auto mode 擋下 89% 的危險命令，仍有約 11% 沒擋下。</dd></dl>
+      <div class="callout success"><strong>答案</strong>先假設 auto mode 會漏，再限制漏掉時能造成的損害。</div>
+      <div class="table-wrap"><table><thead><tr><th>對象</th><th>做法</th></tr></thead><tbody><tr><td>絕對不准的</td><td>寫進 <code>permissions.deny</code>。它在分類器之前生效，無法被覆蓋</td></tr><tr><td>要人點頭的</td><td>寫進 <code>permissions.ask</code>，auto mode 不能代為核准</td></tr><tr><td>連接器</td><td>排程任務預設帶入所有連接器，包括寫入功能，用不到的要移除。連接器也不受雲端網路等級限制</td></tr><tr><td>主分支</td><td>在 GitHub 設分支保護，不要只靠規則字串。<code>Bash(git push *)</code> 攔不到 <code>git -C &lt;dir&gt; push</code></td></tr></tbody></table></div>
+
+      <h2 id="q3">03. 成本怎麼控制，何時該停？</h2>
+      <dl class="ctx"><dt>串文說到哪裡</dt><dd>沒有用量數字，也沒說何時該停。</dd><dt>為什麼重要</dt><dd><a href="https://claude.dev/blog/solving-code-review-at-anthropic/" target="_blank" rel="noopener">官方 code review 文章</a>提到，有個 PR 一夜跑了五十多輪審查，最後由作者喊停。</dd></dl>
+      <div class="callout success"><strong>答案</strong>每個長任務開跑前，先寫好三個停止點。</div>
+      <div class="table-wrap"><table><thead><tr><th>停止點</th><th>起始值</th><th>依據</th></tr></thead><tbody><tr><td>輪數</td><td>審查修正 3 輪沒過就停</td><td>Anthropic 內部 PR 有 78% 一輪就過，需要五輪以上的只有 1.5%。拖很多輪通常是方向錯了</td></tr><tr><td>沒有進展</td><td>同一個失敗用兩種假設都解釋不了，就停下來回報證據</td><td>沿用筆者的開發慣例</td></tr><tr><td>金額</td><td><code>claude -p</code> 使用 <code>--max-budget-usd</code>，可搭配 <code>--max-turns</code></td><td>實際花費可能略超過上限，要留餘裕</td></tr></tbody></table></div><div class="callout warn"><strong>排程任務要自己寫停止條件</strong>兩個參數只適用於 <code>-p</code> 模式。查閱的文件沒提到排程任務有單次上限，所以要把停止條件寫進任務。</div>
+
+      <h2 id="q4">04. 哪些規則該寫成程式？</h2>
+      <dl class="ctx"><dt>串文說到哪裡</dt><dd>第 8 項把原則放進 <code>docs/</code>，沒談怎麼強制執行。據第三方整理，他在 2026-07-15 的 <a href="https://x.com/bcherny/status/2077460395279692197" target="_blank" rel="noopener">X 貼文</a> 主張把修正寫進 lint、CI 和 routine。</dd><dt>為什麼重要</dt><dd>文件只能提醒，擋不住錯誤。</dd></dl>
+      <div class="callout success"><strong>答案</strong>寫得出一個機器能判定的錯例，就寫成檢查；寫不出來才留在文件。</div>
+      <p>同一件事糾正第二次時就該動手：</p><ol><li>先改設計，讓錯誤寫不出來。</li><li>不行就用型別、lint 或測試擋下，錯誤訊息直接寫正確做法。</li><li>先只擋新增的問題，舊的另外清。</li></ol><p>這個順序與 <a href="../lauren-tan-agent-determinism/index.html">Lauren Tan 的主張</a>相同。</p>
+
+      <h2 id="q5">05. 沒有 Anthropic 的條件怎麼辦？</h2>
+      <dl class="ctx"><dt>串文說到哪裡</dt><dd>第 2 項只說做一點設定。</dd><dt>為什麼重要</dt><dd><a href="https://claude.dev/blog/solving-code-review-at-anthropic/" target="_blank" rel="noopener">官方文章</a>描述的背景包含合併前重跑檢查、feature flag、內部先用和分階段發布。缺少這些就照搬第 9、12 項，只會更快產出難以收拾的變更。</dd></dl>
+      <div class="callout success"><strong>答案</strong>具備什麼條件，就放手到哪一層。每一層都以前一層為前提。</div>
+      <div class="table-wrap"><table><thead><tr><th>層級</th><th>已具備</th><th>可以放手到</th></tr></thead><tbody><tr><td>0</td><td>什麼都沒有</td><td>人在旁邊看，每次改動都審</td></tr><tr><td>1</td><td>一個命令能在乾淨環境跑完檢查</td><td>無人看管實作，由人合併</td></tr><tr><td>2</td><td>再加上分支保護和獨立審查</td><td>每週例行維護，自動開 PR</td></tr><tr><td>3</td><td>再加上功能開關、分階段發布，並演練過還原</td><td>低風險變更自動合併</td></tr></tbody></table></div>
+      <div class="interactive-card" id="selfcheck">
+        <h3>自評：你的專案可以放手到哪一層</h3>
+        <div class="chk-grid"><label class="chk"><input type="checkbox" data-key="ci" /> <span>一個命令能在乾淨環境跑完檢查</span></label><label class="chk"><input type="checkbox" data-key="protect" /> <span>主分支有分支保護</span></label><label class="chk"><input type="checkbox" data-key="review" /> <span>有獨立審查</span></label><label class="chk"><input type="checkbox" data-key="flag" /> <span>有功能開關</span></label><label class="chk"><input type="checkbox" data-key="stage" /> <span>分階段發布</span></label><label class="chk"><input type="checkbox" data-key="rollback" /> <span>演練過還原</span></label></div>
+        <div class="kpi-card" aria-live="polite"><div class="kpi-title">目前層級</div><div class="kpi-num" id="lv">0</div><div id="lvText"></div><div class="src" id="lvNext"></div></div>
+      </div>
+
+      <h2 id="q6">06. 怎麼知道真的變好？</h2>
+      <dl class="ctx"><dt>串文說到哪裡</dt><dd>沒有提供成效指標。</dd><dt>為什麼重要</dt><dd>PR 變多不等於品質變好。筆者自己的試跑也缺少改善前的數字，因此還無法證明有效。</dd></dl>
+      <div class="callout success"><strong>答案</strong>主要看還原率，而且要先有改善前的數字。可以從 Git 和 PR 紀錄回推前三個月。</div>
+      <ul><li><strong>看四個數字</strong>：合併後 30 天內的還原率、審查一次通過率、每個 PR 的人工審查時間、每個合併 PR 的花費。</li><li><strong>判斷方式</strong>：PR 變多但還原率也上升，就退回<a href="#q5">第 05 節</a>的上一層。</li><li><strong>樣本少時</strong>：個人專案應逐件看原因，不要只看百分比。</li></ul>
+
+      <h2>07. 先做哪一項</h2>
+      <ol><li><strong>問題 2 和 3</strong>：多半只要改設定和任務寫法。</li><li><strong>問題 6</strong>：取得改善前的基準。</li><li><strong>問題 1 的模型審查</strong>：沒有基準就先做，做完也無法證明有沒有用。</li></ol>
+      <p>問題 4 和 5 在日常開發中逐步補。</p>
+
+      <h2>08. 來源與限制</h2>
+      <ul><li>Boris 的串文讀自 Threads，官方文章與文件透過網頁摘要工具讀取。套用設定或引用數字前，請回原文確認。</li><li>官方文章：<a href="https://claude.com/resources/articles/auto-mode-default-in-claude-code" target="_blank" rel="noopener">auto mode</a>、<a href="https://claude.dev/blog/solving-code-review-at-anthropic/" target="_blank" rel="noopener">code review</a></li><li>官方文件：<a href="https://code.claude.com/docs/en/permissions" target="_blank" rel="noopener">權限</a>、<a href="https://code.claude.com/docs/en/auto-mode-config" target="_blank" rel="noopener">auto mode 設定</a>、<a href="https://code.claude.com/docs/en/cli-reference" target="_blank" rel="noopener">CLI 參數</a>、<a href="https://code.claude.com/docs/en/routines" target="_blank" rel="noopener">排程任務</a>、<a href="https://code.claude.com/docs/en/cloud-environments" target="_blank" rel="noopener">雲端環境</a>，2026-12-24 查閱</li><li>標明「筆者」的數字來自小型試跑，樣本少，只在少數環境試過。</li></ul>
+    </article>
+    <aside class="toc-sidebar"><h4>章節目錄</h4><ul id="tocList" class="toc-list"></ul></aside>
+  </div>
+  <script src="../../shared/reader.js"></script>
+  <script>
+    (function () {
+      const need = [["ci"], ["protect", "review"], ["flag", "stage", "rollback"]];
+      const can = ["人在旁邊看，每次改動都審", "無人看管實作，由人合併", "每週例行維護，自動開 PR", "低風險變更自動合併"];
+      const inputs = [...document.querySelectorAll("#selfcheck input")];
+      const label = (key) => inputs.find((i) => i.dataset.key === key).nextElementSibling.textContent;
+      function update() {
+        const on = new Set(inputs.filter((i) => i.checked).map((i) => i.dataset.key));
+        let level = 0;
+        while (level < need.length && need[level].every((k) => on.has(k))) level++;
+        document.getElementById("lv").textContent = level;
+        document.getElementById("lvText").textContent = can[level];
+        const missing = level < need.length ? need[level].filter((k) => !on.has(k)).map(label) : [];
+        document.getElementById("lvNext").textContent = missing.length ? "到下一層還缺：" + missing.join("、") : "條件都具備了，仍要持續看還原率。";
+      }
+      inputs.forEach((i) => i.addEventListener("change", update));
+      update();
+    })();
+  </script>
+</body>
+</html>

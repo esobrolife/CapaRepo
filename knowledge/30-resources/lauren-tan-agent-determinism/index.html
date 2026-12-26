@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lauren Tan：把 Agent 的判斷推進確定性檢查</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>" />
+  <link rel="stylesheet" href="../../shared/reader.css" />
+  <style>.fig-scroll{overflow-x:auto}.fig-scroll svg{min-width:620px}</style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="m-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker><marker id="m-danger" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--danger)"/></marker><marker id="m-success" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--success)"/></marker></defs></svg>
+  <header class="topbar"><div class="topbar-inner">
+    <a class="back-link" href="../../index.html">← 返回知識庫總覽</a>
+    <button id="themeToggle" class="theme-btn" type="button">🌙 深色</button>
+  </div></header>
+  <div class="article-layout">
+    <article class="article-main">
+      <header class="article-header">
+        <div class="tag-list"><span class="badge badge-accent">參考資料 Resources</span> <span class="badge">#ai-agent</span> <span class="badge">#code-quality</span> <span class="badge">#lint</span> <span class="badge">#verification</span> <span class="badge">#architecture</span></div>
+        <h1>Lauren Tan：把 Agent 的判斷推進確定性檢查</h1>
+        <p class="subtitle">演講〈All Code Is Slop (Except Mine)〉與後續七類技術清單的圖解筆記</p>
+        <div class="meta-row"><span>更新日期：2026-12-24</span><span>・</span><span>來源檔案：<code>note.md</code></span></div>
+      </header>
+      <div class="callout"><strong>一句話重點</strong>每次糾正 agent，先問能不能改成程式碼裡的檢查，而不是在 <code>AGENTS.md</code> 多加一行。</div>
+
+      <h2>01. 時間該花在哪裡</h2>
+      <p>重點是投資 agent 的環境，讓人能信任它會做對的事。越能由程式碼決定的部分，越值得投入（2:05）。</p>
+      <div class="figure-card"><div class="fig-scroll"><svg viewBox="0 0 760 306" width="100%" role="img" aria-label="倒金字塔"><polygon points="40,20 560,20 514,80 86,80" fill="var(--success-soft)" stroke="var(--success)" stroke-width="1.8"/><text x="300" y="47" text-anchor="middle" fill="var(--text)" font-size="15" font-weight="700">程式碼庫設計</text><text x="300" y="67" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">API 設計、架構、重構</text>
+<polygon points="92,88 508,88 462,148 138,148" fill="var(--success-soft)" stroke="var(--success)" stroke-width="1.8"/><text x="300" y="115" text-anchor="middle" fill="var(--text)" font-size="15" font-weight="700">靜態分析與測試</text><text x="300" y="135" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">lint、型別系統、編譯器、測試</text>
+<polygon points="144,156 456,156 410,216 190,216" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8"/><text x="300" y="183" text-anchor="middle" fill="var(--text)" font-size="15" font-weight="700">驗證</text><text x="300" y="203" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">執行期驗證、形式化驗證</text>
+<polygon points="196,224 404,224 358,284 242,284" fill="var(--warning-soft)" stroke="var(--warning)" stroke-width="1.8"/><text x="300" y="251" text-anchor="middle" fill="var(--text)" font-size="15" font-weight="700">文字指示</text><text x="300" y="271" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">rules、skills</text>
+<path d="M600 24 L600 284" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/>
+<text x="616" y="46" text-anchor="start" fill="var(--text)" font-size="13" font-weight="700">投入最多</text>
+<text x="616" y="66" text-anchor="start" fill="var(--text-muted)" font-size="12.5" font-weight="400">確定性、可重現</text>
+<text x="616" y="262" text-anchor="start" fill="var(--text)" font-size="13" font-weight="700">投入最少</text>
+<text x="616" y="282" text-anchor="start" fill="var(--text-muted)" font-size="12.5" font-weight="400">需要 agent 判斷</text></svg></div><div class="figure-caption">圖 1：倒金字塔。前兩層直接用程式碼限制 agent，文字指示只占一小部分</div></div>
+
+      <h2>02. 為什麼程式碼庫本身最重要</h2>
+      <p>程式碼庫是 agent 最大的輸入之一。壞模式留著，就會被當成範例複製（4:06、7:12）。</p>
+      <div class="figure-card"><div class="fig-scroll"><svg viewBox="0 0 760 290" width="100%" role="img" aria-label="壞模式擴散與阻斷對照"><text x="20" y="28" text-anchor="start" fill="var(--danger)" font-size="14" font-weight="700">只靠文字提醒</text>
+<rect x="20" y="42" width="150" height="64" rx="10" fill="var(--surface)" stroke="var(--danger)" stroke-width="1.8"/><text x="95.0" y="69.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">壞模式進入程式碼</text><text x="95.0" y="89.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">例如計時器補丁</text>
+<rect x="215" y="42" width="150" height="64" rx="10" fill="var(--surface)" stroke="var(--danger)" stroke-width="1.8"/><text x="290.0" y="69.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">下一個 agent 讀到</text><text x="290.0" y="89.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">以為是既定做法</text>
+<rect x="410" y="42" width="150" height="64" rx="10" fill="var(--surface)" stroke="var(--danger)" stroke-width="1.8"/><text x="485.0" y="69.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">照樣複製</text><text x="485.0" y="89.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">再用註解合理化</text>
+<rect x="605" y="42" width="135" height="64" rx="10" fill="var(--danger-soft)" stroke="var(--danger)" stroke-width="1.8"/><text x="672.5" y="69.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">到處擴散</text><text x="672.5" y="89.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">效能變差</text>
+<path d="M170 74H213" fill="none" stroke="var(--danger)" stroke-width="2" marker-end="url(#m-danger)"/>
+<path d="M365 74H408" fill="none" stroke="var(--danger)" stroke-width="2" marker-end="url(#m-danger)"/>
+<path d="M560 74H603" fill="none" stroke="var(--danger)" stroke-width="2" marker-end="url(#m-danger)"/>
+<path d="M485 106 C485 142,290 142,290 110" fill="none" stroke="var(--danger)" stroke-width="2" marker-end="url(#m-danger)" stroke-dasharray="6 4"/>
+<text x="20" y="178" text-anchor="start" fill="var(--success)" font-size="14" font-weight="700">改成確定性檢查</text>
+<rect x="20" y="192" width="150" height="64" rx="10" fill="var(--surface)" stroke="var(--danger)" stroke-width="1.8"/><text x="95.0" y="229.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">agent 寫出壞模式</text>
+<rect x="215" y="192" width="150" height="64" rx="10" fill="var(--surface)" stroke="var(--success)" stroke-width="1.8"/><text x="290.0" y="219.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">lint 擋下</text><text x="290.0" y="239.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">訊息指向根因</text>
+<rect x="410" y="192" width="150" height="64" rx="10" fill="var(--surface)" stroke="var(--success)" stroke-width="1.8"/><text x="485.0" y="219.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">修正根本問題</text><text x="485.0" y="239.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">而非繞過</text>
+<rect x="605" y="192" width="135" height="64" rx="10" fill="var(--success-soft)" stroke="var(--success)" stroke-width="1.8"/><text x="672.5" y="219.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">只留下好範例</text><text x="672.5" y="239.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">供後續 agent 參考</text>
+<path d="M170 224H213" fill="none" stroke="var(--success)" stroke-width="2" marker-end="url(#m-success)"/>
+<path d="M365 224H408" fill="none" stroke="var(--success)" stroke-width="2" marker-end="url(#m-success)"/>
+<path d="M560 224H603" fill="none" stroke="var(--success)" stroke-width="2" marker-end="url(#m-success)"/></svg></div><div class="figure-caption">圖 2：同一個壞模式，寫成文字與寫成檢查的不同結局</div></div>
+
+      <h2>03. 糾正 agent 的決策流程</h2>
+      <div class="figure-card"><div class="fig-scroll"><svg viewBox="0 0 760 434" width="100%" role="img" aria-label="糾正 agent 的決策流程"><rect x="150" y="14" width="260" height="44" rx="10" fill="var(--danger-soft)" stroke="var(--danger)" stroke-width="1.8"/><text x="280.0" y="41.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">agent 犯錯，需要糾正</text>
+<path d="M280 58V82" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/>
+<rect x="150" y="84" width="260" height="54" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/><text x="280.0" y="116.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">設計能讓錯誤無法發生嗎？</text>
+<path d="M410 111H488" fill="none" stroke="var(--success)" stroke-width="2" marker-end="url(#m-success)"/>
+<text x="448" y="103" text-anchor="middle" fill="var(--success)" font-size="13" font-weight="700">能</text>
+<rect x="490" y="84" width="250" height="54" rx="10" fill="var(--success-soft)" stroke="var(--success)" stroke-width="1.8"/><text x="615.0" y="106.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">改 API 或架構</text><text x="615.0" y="126.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">例如封裝進框架 API</text>
+<path d="M280 138V174" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/>
+<text x="296" y="161" text-anchor="start" fill="var(--text-muted)" font-size="13" font-weight="700">不能</text>
+<rect x="150" y="176" width="260" height="54" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/><text x="280.0" y="208.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">機器能靜態判定嗎？</text>
+<path d="M410 203H488" fill="none" stroke="var(--success)" stroke-width="2" marker-end="url(#m-success)"/>
+<text x="448" y="195" text-anchor="middle" fill="var(--success)" font-size="13" font-weight="700">能</text>
+<rect x="490" y="176" width="250" height="54" rx="10" fill="var(--success-soft)" stroke="var(--success)" stroke-width="1.8"/><text x="615.0" y="198.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">加 lint、型別或測試</text><text x="615.0" y="218.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">例如禁用 useEffect、import 邊界</text>
+<path d="M280 230V266" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/>
+<text x="296" y="253" text-anchor="start" fill="var(--text-muted)" font-size="13" font-weight="700">不能</text>
+<rect x="150" y="268" width="260" height="54" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/><text x="280.0" y="300.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">執行後能看出來嗎？</text>
+<path d="M410 295H488" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/>
+<text x="448" y="287" text-anchor="middle" fill="var(--accent)" font-size="13" font-weight="700">能</text>
+<rect x="490" y="268" width="250" height="54" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8"/><text x="615.0" y="290.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">加執行期或形式化驗證</text><text x="615.0" y="310.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">例如 UI 屬性測試</text>
+<path d="M280 322V358" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/>
+<text x="296" y="345" text-anchor="start" fill="var(--text-muted)" font-size="13" font-weight="700">不能</text>
+<rect x="150" y="360" width="260" height="60" rx="10" fill="var(--warning-soft)" stroke="var(--warning)" stroke-width="1.8"/><text x="280.0" y="385.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">最後才寫成文字規則</text><text x="280.0" y="405.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">用 evals 確認真的有效</text></svg></div><div class="figure-caption">圖 3：糾正 agent 時的決策流程（依演講與貼文整理）</div></div>
+
+      <h2>04. 實例：用目錄與 lint 建立邊界</h2>
+      <p>Electron 的主執行緒程式碼常被 agent 匯入 renderer。與其提醒，不如直接禁止（6:10）。</p>
+      <div class="figure-card"><div class="fig-scroll"><svg viewBox="0 0 760 216" width="100%" role="img" aria-label="Electron 目錄邊界"><rect x="20" y="30" width="270" height="110" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8"/><text x="155.0" y="71.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">Electron renderer</text><text x="155.0" y="91.0" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">畫面與互動</text><text x="155.0" y="109.0" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">混入 main 程式碼會造成卡頓</text>
+<rect x="470" y="30" width="270" height="110" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8"/><text x="605.0" y="71.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">Electron main</text><text x="605.0" y="91.0" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">主執行緒程式碼</text><text x="605.0" y="109.0" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">獨立的頂層目錄</text>
+<path d="M290 66H330" fill="none" stroke="var(--danger)" stroke-width="2" marker-end="url(#m-danger)"/>
+<path d="M470 104H430" fill="none" stroke="var(--danger)" stroke-width="2" marker-end="url(#m-danger)"/>
+<line x1="380" y1="20" x2="380" y2="152" stroke="var(--danger)" stroke-width="3" stroke-dasharray="8 5"/>
+<circle cx="380" cy="86" r="22" fill="var(--surface)" stroke="var(--danger)" stroke-width="3"/><path d="M371 77L389 95M389 77L371 95" stroke="var(--danger)" stroke-width="3"/>
+<rect x="230" y="164" width="300" height="40" rx="10" fill="var(--surface)" stroke="var(--danger)" stroke-width="1.8"/><text x="380.0" y="189.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">依賴圖分析 + lint 禁止互相 import</text></svg></div><div class="figure-caption">圖 4：用目錄結構表達脈絡，再由工具強制執行邊界</div></div>
+
+      <h2>05. 驗證：從審程式碼改為審產物</h2>
+      <p>形式化驗證使用 TLA+ 與 Lean，UI 屬性測試使用 Bombadil。她說形式化驗證仍在實驗，不是萬靈丹（9:45–11:47）。</p>
+      <div class="figure-card"><div class="fig-scroll"><svg viewBox="0 0 760 266" width="100%" role="img" aria-label="驗證流程"><rect x="20" y="20" width="190" height="60" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/><text x="115.0" y="45.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">Feature map</text><text x="115.0" y="65.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">功能清單與共同詞彙</text>
+<rect x="20" y="98" width="190" height="60" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/><text x="115.0" y="123.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">自訂 CLI</text><text x="115.0" y="143.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">重複使用、可測試</text>
+<rect x="20" y="176" width="190" height="60" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/><text x="115.0" y="201.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">除錯工具</text><text x="115.0" y="221.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">例如 Chrome DevTools</text>
+<rect x="290" y="88" width="170" height="80" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8"/><text x="375.0" y="123.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">Agent 自己執行</text><text x="375.0" y="143.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">操作、觀察、除錯</text>
+<path d="M210 50 C250 50,250 110,288 114" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/>
+<path d="M210 128H288" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/>
+<path d="M210 206 C250 206,250 146,288 142" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/>
+<rect x="530" y="20" width="210" height="96" rx="10" fill="var(--success-soft)" stroke="var(--success)" stroke-width="1.8"/><text x="635.0" y="54.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">驗證產物</text><text x="635.0" y="74.0" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">影片、截圖、圖表</text><text x="635.0" y="92.0" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">形式化驗證結果</text>
+<rect x="530" y="170" width="210" height="66" rx="10" fill="var(--surface)" stroke="var(--success)" stroke-width="1.8"/><text x="635.0" y="198.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">人審查產物</text><text x="635.0" y="218.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">確認意圖與結果相符</text>
+<path d="M460 116 C495 108,495 72,528 68" fill="none" stroke="var(--success)" stroke-width="2" marker-end="url(#m-success)"/>
+<path d="M635 116V168" fill="none" stroke="var(--success)" stroke-width="2" marker-end="url(#m-success)"/>
+<path d="M530 204 C400 226,375 210,375 170" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)" stroke-dasharray="6 4"/>
+<text x="420" y="244" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">發現落差就回饋</text></svg></div><div class="figure-caption">圖 5：人改看驗證產物，不必逐行讀程式碼</div></div>
+
+      <h2>06. 七類技術地圖</h2>
+      <p>清單出自 X 貼文，是她從演講萃取的非完整列舉。演講本身沒有逐條講這七類。</p>
+      <div class="figure-card"><div class="fig-scroll"><svg viewBox="0 0 760 376" width="100%" role="img" aria-label="七類技術地圖"><text x="20" y="22" text-anchor="start" fill="var(--text-muted)" font-size="13" font-weight="700">類別與代表技術</text>
+<text x="650" y="22" text-anchor="middle" fill="var(--text-muted)" font-size="13" font-weight="700">演講涵蓋程度</text>
+<rect x="20" y="34" width="540" height="40" rx="8" fill="var(--success-soft)" stroke="var(--success)" stroke-width="1.5"/>
+<text x="36" y="59" text-anchor="start" fill="var(--text)" font-size="14" font-weight="700">1 程式碼庫結構</text>
+<text x="210" y="59" text-anchor="start" fill="var(--text-muted)" font-size="13" font-weight="400">型別、深模組、codemod、刪死碼</text>
+<circle cx="616" cy="54" r="8" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.5"/>
+<circle cx="642" cy="54" r="8" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.5"/>
+<circle cx="668" cy="54" r="8" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.5"/>
+<text x="702" y="59" text-anchor="start" fill="var(--text-muted)" font-size="12.5" font-weight="400">多</text>
+<rect x="20" y="82" width="540" height="40" rx="8" fill="var(--success-soft)" stroke="var(--success)" stroke-width="1.5"/>
+<text x="36" y="107" text-anchor="start" fill="var(--text)" font-size="14" font-weight="700">2 靜態分析</text>
+<text x="210" y="107" text-anchor="start" fill="var(--text-muted)" font-size="13" font-weight="400">自訂 lint、架構邊界、死碼偵測</text>
+<circle cx="616" cy="102" r="8" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.5"/>
+<circle cx="642" cy="102" r="8" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.5"/>
+<circle cx="668" cy="102" r="8" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.5"/>
+<text x="702" y="107" text-anchor="start" fill="var(--text-muted)" font-size="12.5" font-weight="400">多</text>
+<rect x="20" y="130" width="540" height="40" rx="8" fill="var(--success-soft)" stroke="var(--success)" stroke-width="1.5"/>
+<text x="36" y="155" text-anchor="start" fill="var(--text)" font-size="14" font-weight="700">3 測試</text>
+<text x="210" y="155" text-anchor="start" fill="var(--text-muted)" font-size="13" font-weight="400">E2E、property-based、fuzz、mutation</text>
+<circle cx="616" cy="150" r="8" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.5"/>
+<circle cx="642" cy="150" r="8" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.5"/>
+<circle cx="668" cy="150" r="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5"/>
+<text x="702" y="155" text-anchor="start" fill="var(--text-muted)" font-size="12.5" font-weight="400">部分</text>
+<rect x="20" y="178" width="540" height="40" rx="8" fill="var(--success-soft)" stroke="var(--success)" stroke-width="1.5"/>
+<text x="36" y="203" text-anchor="start" fill="var(--text)" font-size="14" font-weight="700">4 形式化方法</text>
+<text x="210" y="203" text-anchor="start" fill="var(--text-muted)" font-size="13" font-weight="400">TLA+、Lean、Coq、Z3</text>
+<circle cx="616" cy="198" r="8" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.5"/>
+<circle cx="642" cy="198" r="8" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.5"/>
+<circle cx="668" cy="198" r="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5"/>
+<text x="702" y="203" text-anchor="start" fill="var(--text-muted)" font-size="12.5" font-weight="400">部分</text>
+<rect x="20" y="226" width="540" height="40" rx="8" fill="var(--success-soft)" stroke="var(--success)" stroke-width="1.5"/>
+<text x="36" y="251" text-anchor="start" fill="var(--text)" font-size="14" font-weight="700">5 執行期</text>
+<text x="210" y="251" text-anchor="start" fill="var(--text-muted)" font-size="13" font-weight="400">invariants、模擬測試、canary</text>
+<circle cx="616" cy="246" r="8" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.5"/>
+<circle cx="642" cy="246" r="8" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.5"/>
+<circle cx="668" cy="246" r="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5"/>
+<text x="702" y="251" text-anchor="start" fill="var(--text-muted)" font-size="12.5" font-weight="400">部分</text>
+<rect x="20" y="274" width="540" height="40" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5"/>
+<text x="36" y="299" text-anchor="start" fill="var(--text)" font-size="14" font-weight="700">6 回饋迴圈</text>
+<text x="210" y="299" text-anchor="start" fill="var(--text-muted)" font-size="13" font-weight="400">CI gates、沙盒、快速測試、evals</text>
+<circle cx="616" cy="294" r="8" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.5"/>
+<circle cx="642" cy="294" r="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5"/>
+<circle cx="668" cy="294" r="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5"/>
+<text x="702" y="299" text-anchor="start" fill="var(--text-muted)" font-size="12.5" font-weight="400">少</text>
+<rect x="20" y="322" width="540" height="40" rx="8" fill="var(--warning-soft)" stroke="var(--warning)" stroke-width="1.5"/>
+<text x="36" y="347" text-anchor="start" fill="var(--text)" font-size="14" font-weight="700">7 Agent 判斷</text>
+<text x="210" y="347" text-anchor="start" fill="var(--text-muted)" font-size="13" font-weight="400">rules、skills、prompts、review</text>
+<circle cx="616" cy="342" r="8" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.5"/>
+<circle cx="642" cy="342" r="8" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.5"/>
+<circle cx="668" cy="342" r="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5"/>
+<text x="702" y="347" text-anchor="start" fill="var(--text-muted)" font-size="12.5" font-weight="400">部分</text></svg></div><div class="figure-caption">圖 6：七類技術地圖。綠色以工具判定為主，藍色讓檢查可被 agent 使用，黃色需要判斷（涵蓋程度為本筆記判斷）</div></div>
+
+      <h2>07. 導入順序</h2>
+      <div class="figure-card"><div class="fig-scroll"><svg viewBox="0 0 760 260" width="100%" role="img" aria-label="導入順序階梯"><rect x="20" y="150" width="168" height="62" rx="10" fill="var(--success-soft)" stroke="var(--success)" stroke-width="1.8"/><text x="104.0" y="176.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">1 加 lint 規則</text><text x="104.0" y="196.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">擋住新的壞模式</text>
+
+<path d="M120 150 C120 126,170 128,202 128" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/>
+<rect x="204" y="108" width="168" height="62" rx="10" fill="var(--success-soft)" stroke="var(--success)" stroke-width="1.8"/><text x="288.0" y="134.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">2 清理舊模式</text><text x="288.0" y="154.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">移除壞範例</text>
+<rect x="204" y="176" width="168" height="42" fill="var(--border)" opacity=".5"/>
+<path d="M304 108 C304 84,354 86,386 86" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/>
+<rect x="388" y="66" width="168" height="62" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8"/><text x="472.0" y="92.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">3 強化驗證</text><text x="472.0" y="112.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">agent 能自我檢查</text>
+<rect x="388" y="134" width="168" height="84" fill="var(--border)" opacity=".5"/>
+<path d="M488 66 C488 42,538 44,570 44" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/>
+<rect x="572" y="24" width="168" height="62" rx="10" fill="var(--warning-soft)" stroke="var(--warning)" stroke-width="1.8"/><text x="656.0" y="50.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">4 自動化外層</text><text x="656.0" y="70.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">排程、雲端 agent</text>
+<rect x="572" y="92" width="168" height="126" fill="var(--border)" opacity=".5"/>
+<text x="380" y="246" text-anchor="middle" fill="var(--danger)" font-size="13.5" font-weight="700">跳過前三步就自動化，只會更快產出更多 slop</text></svg></div><div class="figure-caption">圖 7：先打地基，最後才自動化</div></div>
+      <div class="figure-card"><div class="fig-scroll"><svg viewBox="0 0 760 150" width="100%" role="img" aria-label="新版本自動 fuzz 流程"><rect x="14" y="40" width="130" height="68" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/><text x="79.0" y="79.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">切出新版本</text>
+<rect x="164" y="40" width="130" height="68" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/><text x="229.0" y="79.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">啟動 agent 專案</text>
+<rect x="314" y="40" width="130" height="68" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/><text x="379.0" y="69.5" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">Fuzz 整個 App</text><text x="379.0" y="89.5" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">像真人操作</text>
+<rect x="464" y="40" width="130" height="68" rx="10" fill="var(--surface)" stroke="var(--success)" stroke-width="1.8"/><text x="529.0" y="79.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">逐一開修正 PR</text>
+<rect x="614" y="40" width="130" height="68" rx="10" fill="var(--surface)" stroke="var(--success)" stroke-width="1.8"/><text x="679.0" y="79.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">自動合併</text>
+<path d="M144 74H162" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/>
+<path d="M294 74H312" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/>
+<path d="M444 74H462" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/>
+<path d="M594 74H612" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/></svg></div><div class="figure-caption">圖 8：地基穩固後的外層自動化：每次發版的自動找錯流程（15:55）</div></div>
+
+      <h2>08. 成果數字</h2>
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-title">團隊單月 PR</div><div class="kpi-num">11,000</div></div>
+        <div class="kpi-card"><div class="kpi-title">PR 還原率（約）</div><div class="kpi-num">0.5%</div></div>
+        <div class="kpi-card"><div class="kpi-title">10 月貢獻人數（約）</div><div class="kpi-num">227</div></div>
+        <div class="kpi-card"><div class="kpi-title">講者個人單月 PR</div><div class="kpi-num">3,000</div></div>
+      </div>
+      <p>以上為講者自述，未獨立查證。</p>
+
+      <h2>09. 來源與限制</h2>
+      <ul>
+        <li>演講：<a href="https://www.youtube.com/watch?v=O_zcc6Xl12g">YouTube</a>（2026-11-14 上架，17:31）與<a href="https://ai.engineer/talks/O_zcc6Xl12g-all-code-is-slop-except-mine">官方文字整理</a></li>
+        <li>七類清單：<a href="https://x.com/poteto/status/2130046873268334977">X 貼文</a>，內文為人工複製，網址與日期 2026-12-07 來自二手引用</li>
+        <li>「7-Layer Deterministic Agent Engineering Checklist」不是原文用語</li>
+        <li>依 YouTube 自動字幕整理，時間為約略起點。圖為本筆記重繪，未核對原投影片</li>
+      </ul>
+    </article>
+    <aside class="toc-sidebar"><h4>章節目錄</h4><ul id="tocList" class="toc-list"></ul></aside>
+  </div>
+  <script src="../../shared/reader.js"></script>
+</body>
+</html>

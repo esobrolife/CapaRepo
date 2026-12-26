@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boris Cherny：12 項 Claude Code 工作方式（2026-12）</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📚</text></svg>" />
+  <link rel="stylesheet" href="../../shared/reader.css" />
+  <style>
+    .fig-scroll{overflow-x:auto}
+    .fig-scroll svg{min-width:680px}
+    .src{margin:-4px 0 8px;font-size:.85rem;color:var(--text-muted)}
+    .badge-danger{background:var(--danger-soft);color:var(--danger)}
+    .article-main h3{scroll-margin-top:80px}
+    td .badge{white-space:nowrap}
+    td:first-child,th{white-space:nowrap}
+    pre{white-space:pre-wrap;overflow-wrap:anywhere}
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="m-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker><marker id="m-danger" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--danger)"/></marker><marker id="m-success" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--success)"/></marker></defs></svg>
+  <header class="topbar"><div class="topbar-inner">
+    <a class="back-link" href="../../index.html">← 返回知識庫總覽</a>
+    <button id="themeToggle" class="theme-btn" type="button">🌙 深色</button>
+  </div></header>
+  <div class="article-layout">
+    <article class="article-main">
+      <header class="article-header">
+        <div class="tag-list"><span class="badge badge-accent">參考資料 Resources</span> <span class="badge">#ai-agent</span> <span class="badge">#claude-code</span> <span class="badge">#workflow</span> <span class="badge">#verification</span> <span class="badge">#automation</span></div>
+        <h1>Boris Cherny：12 項 Claude Code 工作方式（2026-12）</h1>
+        <p class="subtitle">Claude Code 創造者 2026-12-23 串文的圖解筆記</p>
+        <div class="meta-row"><span>更新日期：2026-12-25</span><span>・</span><span>來源檔案：<code>note.md</code></span><span>・</span><span><a href="https://www.threads.com/@boris_cherny/post/DhTZKwek_om" target="_blank" rel="noopener">原始串文</a></span></div>
+      </header>
+
+      <div class="callout"><strong>重點</strong>他把執行搬到雲端、把調度交給 Projects，自己只講目標和做決定。前提是 Claude 能自己驗證成果。</div>
+      <p>內文為中文轉述，提示詞只寫大意。逐字原文請開各項連結。</p>
+
+      <h2>01. 和以前相比，改了什麼</h2>
+      <div class="table-wrap"><table><thead><tr><th>面向</th><th>以前</th><th>現在</th><th>項目</th></tr></thead><tbody><tr><td>調度</td><td>開多個終端機分頁，人來回切換</td><td>在 Projects 交代，由 Claude 調度 subagent</td><td><a href="#tip-1">1</a></td></tr><tr><td>執行位置</td><td>本機</td><td>雲端</td><td><a href="#tip-2">2</a></td></tr><tr><td>權限</td><td>逐次按同意</td><td>auto mode</td><td><a href="#tip-3">3</a></td></tr><tr><td>提示詞</td><td>逐步指示並盯進度</td><td>像對同事一樣講目標</td><td><a href="#tip-6">6</a></td></tr><tr><td>任務大小</td><td>修一個測試、一個 bug</td><td>整組問題，並持續維持</td><td><a href="#tip-12">12</a></td></tr><tr><td>驗證</td><td>讓 Claude 檢查自己的成果</td><td><strong>不變</strong>，他認為和一年前一樣重要</td><td><a href="#tip-4">4</a></td></tr></tbody></table></div>
+      <div class="figure-card"><div class="fig-scroll"><svg viewBox="0 0 800 260" width="100%" role="img" aria-label="以前與現在的調度方式"><text x="20" y="26" text-anchor="start" fill="var(--danger)" font-size="14" font-weight="700">以前：人在分頁之間切換</text><rect x="20" y="110" width="90" height="54" rx="10" fill="var(--danger-soft)" stroke="var(--danger)" stroke-width="1.8"/><text x="65.0" y="142.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">人</text><rect x="196" y="42" width="150" height="40" rx="10" fill="var(--surface)" stroke="var(--danger)" stroke-width="1.8"/><text x="271.0" y="67.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">分頁 1・checkout 1</text><path d="M110 137 L194 62" fill="none" stroke="var(--danger)" stroke-width="2" marker-start="url(#m-danger)" marker-end="url(#m-danger)"/><rect x="196" y="94" width="150" height="40" rx="10" fill="var(--surface)" stroke="var(--danger)" stroke-width="1.8"/><text x="271.0" y="119.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">分頁 2・checkout 2</text><path d="M110 137 L194 114" fill="none" stroke="var(--danger)" stroke-width="2" marker-start="url(#m-danger)" marker-end="url(#m-danger)"/><rect x="196" y="146" width="150" height="40" rx="10" fill="var(--surface)" stroke="var(--danger)" stroke-width="1.8"/><text x="271.0" y="171.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">分頁 3・checkout 3</text><path d="M110 137 L194 166" fill="none" stroke="var(--danger)" stroke-width="2" marker-start="url(#m-danger)" marker-end="url(#m-danger)"/><rect x="196" y="198" width="150" height="40" rx="10" fill="var(--surface)" stroke="var(--danger)" stroke-width="1.8"/><text x="271.0" y="223.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">分頁 4・checkout 4</text><path d="M110 137 L194 218" fill="none" stroke="var(--danger)" stroke-width="2" marker-start="url(#m-danger)" marker-end="url(#m-danger)"/><path d="M376 20V250" stroke="var(--border)" stroke-width="1.5"/><text x="400" y="26" text-anchor="start" fill="var(--success)" font-size="14" font-weight="700">現在：Claude 調度，人做決定</text><rect x="400" y="110" width="80" height="54" rx="10" fill="var(--success-soft)" stroke="var(--success)" stroke-width="1.8"/><text x="440.0" y="142.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">人</text><rect x="536" y="104" width="96" height="66" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8"/><text x="584.0" y="133.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">Project</text><text x="584.0" y="153.0" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">Claude 調度</text><path d="M480 126H534" fill="none" stroke="var(--success)" stroke-width="2" marker-end="url(#m-success)"/><path d="M536 150H482" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)" stroke-dasharray="6 4"/><text x="508" y="116" text-anchor="middle" fill="var(--success)" font-size="12" font-weight="700">目標</text><text x="508" y="170" text-anchor="middle" fill="var(--accent-text)" font-size="12" font-weight="700">需要決定</text><rect x="676" y="54" width="104" height="42" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/><text x="728.0" y="80.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">subagent</text><path d="M632 137 L674 75" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/><rect x="676" y="116" width="104" height="42" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/><text x="728.0" y="142.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">subagent</text><path d="M632 137 L674 137" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/><rect x="676" y="178" width="104" height="42" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/><text x="728.0" y="204.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">subagent</text><path d="M632 137 L674 199" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/></svg></div><div class="figure-caption">圖 1：以前人負責讓每個分頁不停工，現在只在 Claude 需要協助時介入（自繪示意）</div></div>
+
+      <h2>02. 執行環境</h2>
+      <h3 id="tip-1">1/ 95% 在 Projects，5% 在 Tag</h3><p class="src">第 1 項・<a href="https://www.threads.com/@boris_cherny/post/DhTZLKfEwGE" target="_blank" rel="noopener">原文</a>・<a href="https://www.threads.com/@boris_cherny/post/DhTZL0yk0aE" target="_blank" rel="noopener">續篇</a></p><ul><li>多分頁、多 checkout 的做法會切碎注意力，時間都花在切換上。</li><li>現在同時進行幾個 Project。Claude 調度 subagent 做事，需要協助時才回來找他，一次能推進的工作比單一 session 多。</li><li>不用 Projects 時，就在 Slack 裡用 Tag。他已很少用 CLI，但說很多同事仍偏好 CLI，沒有一體適用的做法。</li><li>入口：Claude 桌面版的 Code 分頁，建立 project。</li></ul>
+      <h3 id="tip-2">2/ 全部在雲端執行</h3><p class="src">第 2 項・<a href="https://www.threads.com/@boris_cherny/post/DhTZMPXE8ly" target="_blank" rel="noopener">原文</a>・<a href="https://www.threads.com/@boris_cherny/post/DhTZNAqk-Ap" target="_blank" rel="noopener">續篇</a></p><ul><li>本機的痛點：筆電不能闔上、要維護多份 checkout 並清理舊 worktree、同時跑太多 <code>tsc</code> 會讓筆電當掉。</li><li>約六個月前全部改到雲端。做完初始設定後，Claude 可無人看管跑數小時、數天到數週。</li><li>仍留在本機的例子：查 Wi-Fi 變慢的原因、清理硬碟。</li></ul>
+      <h3 id="tip-3">3/ 一律使用 auto mode</h3><p class="src">第 3 項・<a href="https://www.threads.com/@boris_cherny/post/DhTZNbNkxcd" target="_blank" rel="noopener">原文</a>・<a href="https://www.threads.com/@boris_cherny/post/DhTZN1-k6xG" target="_blank" rel="noopener">續篇</a></p><ul><li>由第二個 Claude 判斷每個工具呼叫能否放行，減少人工按同意。</li><li>他說會越用越準。誤擋時執行 <code>/permissions</code>，可只放行這次，或以後都放行。</li><li>他說 auto mode 免費且所有方案預設包含。適用範圍見第 07 節的補充。</li></ul>
+
+      <h2>03. 交代任務與提供資訊</h2>
+      <h3 id="tip-6">6/ 講想要的結果，不規定步驟</h3><p class="src">第 6 項・<a href="https://www.threads.com/@boris_cherny/post/DhTZPyME0ae" target="_blank" rel="noopener">原文</a>・<a href="https://www.threads.com/@boris_cherny/post/DhTZQJmE3I-" target="_blank" rel="noopener">續篇</a></p><ul><li>以處理 flaky test 為例，下面兩種寫法只列大意。</li></ul>
+      <div class="two-col">
+        <div class="callout danger"><strong>不好的寫法</strong>指定掃描哪個資料夾、每個測試跑 5 次、結果寫進哪個檔案、再開新 agent 逐一複查，最後列清單等人決定修哪些。</div>
+        <div class="callout success"><strong>好的寫法</strong>修掉所有 flaky test 的根因，用 CI 資料找出它們，要徹底，每週做一次。</div>
+      </div>
+      <p>好的版本仍交代了四件事：目標、資料來源、完成標準、頻率。（這個歸納是本筆記整理）</p>
+      <h3 id="tip-7">7/ 給 Claude 你在用的工具</h3><p class="src">第 7 項・<a href="https://www.threads.com/@boris_cherny/post/DhTZQovE47P" target="_blank" rel="noopener">原文</a>・<a href="https://www.threads.com/@boris_cherny/post/DhTZRBmE8UI" target="_blank" rel="noopener">續篇</a></p><ul><li>Claude 判斷錯誤或看不到全局時，他會問：當時缺了什麼資訊？</li><li>每個 session 都接上的 MCP：GitHub、Datadog、Slack、BigQuery、Google Docs 等，讓 Claude 看到和他一樣的脈絡。</li></ul>
+      <h3 id="tip-8">8/ 把原則和威脅模型寫進 repo</h3><p class="src">第 8 項・<a href="https://www.threads.com/@boris_cherny/post/DhTZRj9E7UM" target="_blank" rel="noopener">原文</a>・<a href="https://www.threads.com/@boris_cherny/post/DhTZSFOE2B8" target="_blank" rel="noopener">續篇</a></p><ul><li>他開始嘗試放 <code>docs/PRODUCT.md</code>、<code>docs/DESIGN.md</code>、<code>docs/SECURITY.md</code>，讓團隊和 Claude 共用同一套原則。</li><li>威脅模型特別有用。沒寫時，Claude 可能假設最壞情況而過度保守。</li></ul>
+
+      <h2>04. 驗證與品質</h2>
+      <h3 id="tip-4">4/ 讓 Claude 能檢查自己的成果</h3><p class="src">第 4 項・<a href="https://www.threads.com/@boris_cherny/post/DhTZOTSkwvs" target="_blank" rel="noopener">原文</a>・<a href="https://www.threads.com/@boris_cherny/post/DhTZO-8E4w5" target="_blank" rel="noopener">續篇</a></p><ul><li>要能端到端測試：桌面版內建的 iOS 模擬器、可操作網站的 Chrome 擴充功能，或能啟動服務的 Docker container。</li><li>做法是建立名為 <code>verify</code> 的 skill，放在相關的 <code>.claude/skills/</code>。可以有多個，也可以巢狀放置，Claude 會挑適合的用。</li><li>寫法見第 06 節。</li></ul>
+      <div class="figure-card"><div class="fig-scroll"><svg viewBox="0 0 780 190" width="100%" role="img" aria-label="verify 迴圈"><rect x="20" y="40" width="140" height="60" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/><text x="90.0" y="66.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">修改程式</text><text x="90.0" y="86.0" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">會改變產品行為</text><rect x="210" y="40" width="140" height="60" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/><text x="280.0" y="66.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">建置</text><text x="280.0" y="86.0" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">直接給命令</text><rect x="400" y="40" width="160" height="60" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/><text x="480.0" y="66.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">設法弄壞它</text><text x="480.0" y="86.0" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">從使用者入口操作</text><rect x="610" y="40" width="150" height="60" rx="10" fill="var(--success-soft)" stroke="var(--success)" stroke-width="1.8"/><text x="685.0" y="66.0" text-anchor="middle" fill="var(--text)" font-size="14.5" font-weight="700">回報證據</text><text x="685.0" y="86.0" text-anchor="middle" fill="var(--text-muted)" font-size="12.5" font-weight="400">做了什麼、看到什麼</text><path d="M160 70H208" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/><path d="M350 70H398" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#m-accent)"/><path d="M560 70H608" fill="none" stroke="var(--success)" stroke-width="2" marker-end="url(#m-success)"/><path d="M480 100 C480 168,90 168,90 104" fill="none" stroke="var(--danger)" stroke-width="2" marker-end="url(#m-danger)" stroke-dasharray="6 4"/><text x="285" y="172" text-anchor="middle" fill="var(--danger)" font-size="13" font-weight="700">發現問題就回去修，再驗一次</text></svg></div><div class="figure-caption">圖 2：verify skill 讓 Claude 自己走完這個迴圈（自繪示意）</div></div>
+      <h3 id="tip-9">9/ 自動化審查、stewarding 與核准</h3><p class="src">第 9 項・<a href="https://www.threads.com/@boris_cherny/post/DhTZSk9E5_7" target="_blank" rel="noopener">原文</a>・<a href="https://www.threads.com/@boris_cherny/post/DhTZTCrE1D5" target="_blank" rel="noopener">續篇</a></p><ul><li>在 Anthropic，多數 code review、stewarding（修測試與建置、處理審查留言，直到 PR 能合併）和 PR 核准由 Claude 完成。</li><li>他說這減輕了人的負擔，也提升可靠度和品質，因為 Claude 看得比人仔細。</li><li>在 session 內可用 <code>/code-review medium</code>，最後一個字是 effort，要便宜快速就用 <code>low</code>。他自己都在 CI 跑。</li></ul>
+      <h3 id="tip-10">10/ 用 Claude 做最佳化</h3><p class="src">第 10 項・<a href="https://www.threads.com/@boris_cherny/post/DhTZTfPE4Wz" target="_blank" rel="noopener">原文</a>・<a href="https://www.threads.com/@boris_cherny/post/DhTZT56k9Pt" target="_blank" rel="noopener">續篇</a></p><ul><li>他認為從 Opus 4.8 起 Claude 很擅長最佳化，用在 CI 時間、bundle 大小和產品效能。</li><li>要搭配<a href="#tip-4">第 4 項</a>，Claude 才能自己量測與驗證。</li><li>範例都有明確數字（大意）：CI 時間的 p90 低於 5 分鐘並每週調整；點按鈕後頁面在 500 ms 內載入，反覆測到達標為止。</li></ul>
+
+      <h2>05. 持續運作與放大範圍</h2>
+      <h3 id="tip-5">5/ 大量使用 routines</h3><p class="src">第 5 項・<a href="https://www.threads.com/@boris_cherny/post/DhTZPYzk3et" target="_blank" rel="noopener">原文</a></p><ul><li>每週排程的維護工作：刪死碼、fuzzing 找當機、把已上線的實驗併回主程式、加速 CI、縮小 bundle、更新文件。</li><li>直接請 Claude 或 Tag 建立即可，提示詞不必雕琢。</li></ul>
+      <h3 id="tip-11">11/ 請 Claude 用影片與 artifact 解釋程式碼</h3><p class="src">第 11 項・<a href="https://www.threads.com/@boris_cherny/post/DhTZUSKk3Wu" target="_blank" rel="noopener">原文</a>・<a href="https://www.threads.com/@boris_cherny/post/DhTZD81ky53" target="_blank" rel="noopener">續篇</a></p><ul><li>用在陌生的 codebase，或 Claude 建好的複雜系統。看完可以追問取捨、關鍵決策和核心系統。</li><li>他也把這些內容附進 code review，或拿來和同事討論設計。</li></ul>
+      <h3 id="tip-12">12/ 交代你覺得太難的事</h3><p class="src">第 12 項・<a href="https://www.threads.com/@boris_cherny/post/DhTZVi1E0hN" target="_blank" rel="noopener">原文</a>・<a href="https://www.threads.com/@boris_cherny/post/DhTZV_4k_xt" target="_blank" rel="noopener">續篇</a></p><ul><li>他認為這是最多人做錯的一項：模型一直變強，用法卻停在剛開始的時候。</li><li>修一個測試 → 修好全部並維持。</li><li>修一個 bug → 監看回饋佇列，逐一修正並驗證。</li><li>做一小塊 → 設計並建置整個系統，關鍵架構決策再找人。</li><li>現在做不到，就過一兩個月再試。</li></ul>
+      <div class="callout"><strong>留言補充：effort 用 medium</strong>讀者問截圖裡為何是 Opus 5.6 medium。他說幾乎所有事都用 medium，因為在這個模型上能力和 high 差不多、成本較低。每個模型不同，應查 system card，或直接用預設值。（<a href="https://www.threads.com/@boris_cherny/post/DhTqlLDk_j4" target="_blank" rel="noopener">原文</a>）</div>
+
+      <h2>06. 圖片與影片內容</h2>
+      <p>原圖版權屬於作者，這裡以文字說明並附連結。</p>
+      <div class="table-wrap"><table><thead><tr><th>項目</th><th>內容</th><th>值得注意的地方</th></tr></thead><tbody><tr><td><a href="https://www.threads.com/@boris_cherny/post/DhTZLKfEwGE/media" target="_blank" rel="noopener">第 1 項</a></td><td>名為 CC Sandboxing 的 Project。左側是 Claude 的夜間進度報告，右側是任務面板</td><td>報告把待核准的 PR 依主題和需要誰核准分成 7 列，並說明他一個人核准就能先合併哪幾列。右側任務標示正在等他，列出已完成步驟、卡住的原因和產出的 PR</td></tr><tr><td><a href="https://www.threads.com/@boris_cherny/post/DhTZMPXE8ly/media" target="_blank" rel="noopener">第 2 項</a></td><td>執行位置選單</td><td>三個選項：Cloud（已勾選）、Local（需開桌面版）、Other machines</td></tr><tr><td><a href="https://www.threads.com/@boris_cherny/post/DhTZOTSkwvs/media" target="_blank" rel="noopener">第 4 項</a></td><td>Claude Code CLI 實際使用的 verify skill</td><td>全文很短，只有觸發條件和三個步驟</td></tr><tr><td><a href="https://www.threads.com/@boris_cherny/post/DhTZD81ky53" target="_blank" rel="noopener">第 11 項</a></td><td>約 17 秒的影片，解說他的開源專案 json-schema-to-typescript</td><td>每階段只顯示名稱、檔案路徑和一句說明</td></tr></tbody></table></div>
+      <div class="figure-card"><div class="fig-scroll"><svg viewBox="0 0 960 136" width="100%" role="img" aria-label="影片的九個階段"><rect x="14" y="16" width="512" height="104" rx="12" fill="var(--warning-soft)" stroke="var(--warning)" stroke-width="1.6"/><text x="270.0" y="42" text-anchor="middle" fill="var(--text)" font-size="14" font-weight="700">JSON Schema</text><rect x="20" y="60" width="88" height="40" rx="8" fill="var(--surface)" stroke="var(--warning)" stroke-width="1.4"/><text x="64" y="84" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="700">prenormalizer</text><rect x="124" y="60" width="88" height="40" rx="8" fill="var(--surface)" stroke="var(--warning)" stroke-width="1.4"/><text x="168" y="84" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="700">dereferencer</text><rect x="228" y="60" width="88" height="40" rx="8" fill="var(--surface)" stroke="var(--warning)" stroke-width="1.4"/><text x="272" y="84" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="700">linker</text><rect x="332" y="60" width="88" height="40" rx="8" fill="var(--surface)" stroke="var(--warning)" stroke-width="1.4"/><text x="376" y="84" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="700">validator</text><rect x="436" y="60" width="88" height="40" rx="8" fill="var(--surface)" stroke="var(--warning)" stroke-width="1.4"/><text x="480" y="84" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="700">normalizer</text><rect x="534" y="16" width="200" height="104" rx="12" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6"/><text x="634.0" y="42" text-anchor="middle" fill="var(--text)" font-size="14" font-weight="700">語法樹 AST</text><rect x="540" y="60" width="88" height="40" rx="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.4"/><text x="584" y="84" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="700">parser</text><rect x="644" y="60" width="88" height="40" rx="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.4"/><text x="688" y="84" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="700">optimizer</text><rect x="742" y="16" width="200" height="104" rx="12" fill="var(--success-soft)" stroke="var(--success)" stroke-width="1.6"/><text x="842.0" y="42" text-anchor="middle" fill="var(--text)" font-size="14" font-weight="700">TypeScript</text><rect x="748" y="60" width="88" height="40" rx="8" fill="var(--surface)" stroke="var(--success)" stroke-width="1.4"/><text x="792" y="84" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="700">generator</text><rect x="852" y="60" width="88" height="40" rx="8" fill="var(--surface)" stroke="var(--success)" stroke-width="1.4"/><text x="896" y="84" text-anchor="middle" fill="var(--text)" font-size="11.5" font-weight="700">formatter</text></svg></div><div class="figure-caption">圖 3：影片用同一份範例資料走完 9 個階段，底色依資料型態切換（依影片畫面重繪）</div></div>
+      <h3>verify skill 的寫法</h3>
+      <ol>
+        <li><strong>寫明何時用、何時不用</strong>：改變 CLI 行為的修改在交付前要用，只改文件或測試時不用。</li>
+        <li><strong>先建置</strong>：直接給命令和執行目錄。</li>
+        <li><strong>設法弄壞它</strong>：用 workflow 找邊界情況，例如異常或超大輸入、中途按 Escape、同一件事做兩次、不同啟動參數、關閉 flag。</li>
+        <li><strong>回報證據</strong>：說明跑了什麼、看到什麼，無法建置或啟動就附錯誤。</li>
+      </ol>
+      <p>依這個結構改寫的通用範本，不是原文：</p>
+      <pre><code>---
+name: verify
+description: 實際執行這次改動並設法弄壞它。會改變產品行為的修改，交付前必用；只改文件或測試時不用。
+---
+
+在 &lt;子專案目錄&gt; 執行。
+
+1. 建置：&lt;建置命令&gt;
+2. 從使用者入口操作這次改動，至少試過：異常與超長輸入、中途取消、重複執行、重新開啟後的狀態、關閉功能開關
+3. 列出實際執行的操作和看到的結果。無法建置或啟動時，附上錯誤訊息</code></pre>
+
+      <h2>07. 官方文章的補充</h2>
+      <p>以下來自他在串文中連結的兩篇官方文章，不是串文內容。</p>
+      <h3>Auto mode</h3>
+      <p class="src"><a href="https://claude.com/resources/articles/auto-mode-default-in-claude-code" target="_blank" rel="noopener">官方文章</a>・2026-08-07，10-22 有更新說明</p>
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-title">人工審核擋下危險命令</div><div class="kpi-num">13.6%</div></div>
+        <div class="kpi-card"><div class="kpi-title">auto mode 擋下危險命令</div><div class="kpi-num">89%</div></div>
+        <div class="kpi-card"><div class="kpi-title">付費測試者人數</div><div class="kpi-num">1,053</div></div>
+      </div>
+      <div class="callout warn"><strong>「免費」有適用範圍</strong>官方文章說 Pro、Max、Ultra、Team 不再計算分類器的額外用量。Enterprise 與 API 在文中仍需自行開啟，文意顯示當時仍會計費。這比串文說的「所有方案」窄，使用前先查現行文件。</div>
+      <p>連續擋下 3 次，或單一 session 累計 20 次，就退回人工核准。官方也說它不能消除風險，高風險的正式環境變更仍建議人工檢查。</p>
+      <h3>Code review</h3>
+      <p class="src"><a href="https://claude.dev/blog/solving-code-review-at-anthropic/" target="_blank" rel="noopener">官方文章</a>・2026-10-15</p>
+      <div class="table-wrap"><table><thead><tr><th>風險</th><th>例子</th><th>需要的人工核准</th></tr></thead><tbody><tr><td><span class="badge badge-interactive">低</span></td><td>文件、文案、內部功能、flag 後的新增</td><td>0，但自動審查與安全檢查須通過</td></tr><tr><td><span class="badge badge-accent">中</span></td><td>一般產品變更</td><td>1 人</td></tr><tr><td><span class="badge badge-danger">高</span></td><td>最高風險的程式碼與指定路徑</td><td>2 人</td></tr></tbody></table></div>
+      <ul><li>風險由分類器判定，不由作者決定。指定的敏感路徑和 CI workflow 檔一定要人看。</li><li>Agent 的核准不算人工核准。</li><li>較寬鬆的流程只適用於信任名單上的作者，文中沒有講清楚低風險變更是否也受此限制。</li><li>6 月到 9 月，Claude Code 的合併 PR 數增加超過一倍，需要還原的比例下降超過 40%（官方自述）。</li></ul>
+
+      <h2>08. 套用順序</h2>
+      <p>這一節是本筆記的建議，不是 Boris 的說法。</p>
+      <ol>
+        <li>先在一個 repo 建立 <code>verify</code> skill，確認 Claude 能從使用者入口跑完一次。</li>
+        <li>再開 auto mode 或改到雲端，讓它跑得更久。</li>
+        <li>挑一項維護工作排成每週一次，看過幾次結果再增加。</li>
+        <li>最後才放大任務範圍。</li>
+      </ol>
+      <p>沒有驗證就拉長無人看管的時間，只會累積更多沒檢查過的產出。這和 <a href="../lauren-tan-agent-determinism/index.html">Lauren Tan 的導入順序</a>一致：先強化驗證，再自動化外層流程。</p>
+
+      <div class="callout"><strong>延伸閱讀</strong>這份指南沒談到獨立驗證、權限邊界、停止條件等問題，答案見 <a href="../agent-autonomy-six-questions/index.html">放手給 Agent 之前</a>。</div>
+
+      <h2>09. 來源與限制</h2>
+      <ul><li>原始串文：<a href="https://www.threads.com/@boris_cherny/post/DhTZKwek_om" target="_blank" rel="noopener">Threads</a>，2026-12-23 19:36 UTC（台灣時間 12-24 03:36），共 25 則，全部讀過。</li><li>同步發表於 <a href="https://x.com/bcherny/status/2135821781680509089" target="_blank" rel="noopener">X</a>。X 無法自動讀取，沒有逐字比對兩邊內容。</li><li>圖片看過原圖，影片以 9 個時間點的畫面整理，未確認有無旁白。產生影片的 <a href="https://claude.ai/code/cshk_01VZTty5FLrbx8apND1fHQ1ZV71VoPrsZAZu2qhLPSMsGz" target="_blank" rel="noopener">session</a> 需登入，沒有讀取。</li><li>第 07 節的兩篇官方文章是透過網頁摘要工具讀取，引用數字前請回原文確認。</li><li>他任職於 Anthropic，用量條件和一般使用者不同。多則留言質疑這套做法需要近乎無限的 token，也有人說 Projects 和雲端 session 比本機分頁更耗用量；另有讀者表示每月 100 美元的方案已經夠用。串文沒有提供成本數字。</li><li>部分媒體把「修 flaky test」列進第 5 項的每週維護清單。Threads 原文的清單沒有這項，它出現在第 6 項的提示詞範例。</li></ul>
+    </article>
+    <aside class="toc-sidebar"><h4>章節目錄</h4><ul id="tocList" class="toc-list"></ul></aside>
+  </div>
+  <script src="../../shared/reader.js"></script>
+</body>
+</html>
