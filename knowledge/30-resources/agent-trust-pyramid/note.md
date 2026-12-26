@@ -2,7 +2,7 @@
 title: 從盯著 Agent，到放心交給它：五層信任金字塔
 category: 30-resources
 tags: [ai-agent, code-quality, workflow, verification, framework]
-updated: 2026-12-26
+updated: 2026-12-27
 summary: 用五層金字塔說明怎麼讓 AI agent 寫的程式越用越穩：看得見、守得住、找得到、學得會、帶得走。每層說明做法與過關條件，附可複製的範本，並說明從哪裡開始
 interactive: true
 visibility: public
@@ -225,26 +225,28 @@ git worktree remove --force ../replay
 
 ## 用 Product Studio 實作
 
-前面的做法可以自己動手，也可以交給工具。Product Studio 是筆者依這套想法做的九支 agent Skill，從構想到驗收各有一支負責，每支都能單獨使用。五層由這幾支處理：
+前面的做法可以自己動手，也可以交給工具。Product Studio 是筆者依這套想法做的十支 agent Skill，一支對一個效果，叫了就做完。五層由這幾支處理：
 
 | 層 | Skill | 做什麼 |
 | :--- | :--- | :--- |
-| 1 看得見 | `product-feature-map`、修錯紀錄 | 建立功能地圖，改完程式後跟著更新。每修一個錯就記下它屬於哪一類、為什麼沒擋到 |
-| 2 守得住 | `product-setup`、`product-dev` | 專案開頭裝一次檢查，並用過去的修正確認擋得住。平常寫的時候就避開容易重犯的錯 |
-| 3 找得到 | `product-qa` | 從使用者的入口實際操作，驗證成功、失敗和復原。獨立審查還在測試，沒有包含在內 |
-| 4 學得會 | `product-studio tune` | 同一類的錯再出現時提醒使用者。叫它之後依紀錄補強、補上、縮小或移除檢查，改完留給使用者看過再提交 |
-| 5 帶得走 | `product-setup` | 在下一個專案的開頭使用。內建十二類容易重犯的錯，依專案的內容挑出適用的 |
+| 1 看得見 | `ps-feature-map`、修錯紀錄 | 替指定的路徑建立功能地圖，平常改程式時會自動核對和更新。每修一個錯就記下它屬於哪一類、為什麼沒擋到 |
+| 2 守得住 | `ps-setup`、`ps-dev`、`ps-fix` | 專案開頭把審查一次裝齊，並用過去的修正確認擋得住。平常寫的時候就避開容易重犯的錯，修錯時一併檢查相同的寫法 |
+| 3 找得到 | `ps-e2e-qa` | 從使用者的入口實際操作，驗證成功、失敗和復原，交出能不能交付的結論。獨立審查還在測試，沒有包含在內 |
+| 4 學得會 | `ps-tune-rule`、`ps-refactor` | 同一類的錯再出現時提醒使用者。前者依紀錄調整審查規則，後者把容易改錯的程式整理好，先列做法讓使用者選 |
+| 5 帶得走 | `ps-setup` | 在下一個專案的開頭使用。內建十二類容易重犯的錯，依專案的內容挑出適用的 |
 
-動手之前的事由另外四支負責：`product-discovery` 釐清為誰做、做到哪裡，`product-sysarch` 決定架構，`product-design` 設計操作流程，`product-planner` 排出先後。入口是 `product-studio`，它依委託挑出需要的步驟，照順序做完。
+動手之前的事由另外三支負責：`ps-plan` 把想法寫成規格並切成可以單獨驗收的工作，`ps-sysarch` 決定架構，`ps-design` 設計操作流程。
 
-用法是跟 agent 說一句話：
+用法是叫名稱，後面不用接參數：
 
-| 想做的事 | 怎麼說 |
+| 想做的事 | 叫哪一支 |
 | :--- | :--- |
-| 從構想做出第一個能用的版本 | `$product-studio mvp 做一個借書登記網頁` |
-| 替既有產品加功能 | `$product-studio feature 訂單可以匯出成 CSV` |
-| 先規劃，不動程式 | `$product-studio plan 會員系統` |
-| 第一次裝提交前檢查 | `$product-setup` |
-| 同樣的錯又出現，或檢查太吵 | `$product-studio tune` |
+| 從構想做出能用的產品 | `$ps-plan`，看過清單後 `$ps-setup`、`$ps-dev` |
+| 替既有產品加功能 | `$ps-dev` |
+| 修錯 | `$ps-fix` |
+| 覺得某個功能太亂 | `$ps-refactor` |
+| 第一次裝提交前的審查 | `$ps-setup` |
+| 同樣的錯又出現，或審查太吵 | `$ps-tune-rule` |
+| 要交付了 | `$ps-e2e-qa` |
 
 Product Studio 還在調整，目前尚未公開。
