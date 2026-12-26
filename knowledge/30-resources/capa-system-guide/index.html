@@ -28,7 +28,7 @@
         <h1>CapaRepo + KnowRepo 雙倉系統架構與建置指南</h1>
         <p class="subtitle">跨 Codex、Antigravity (agy) 與 Claude Code 的雙倉管理系統：公私分流、Bundles 多選掛載、互動式知識庫與新使用者建置藍圖</p>
         <div class="meta-row">
-          <span>更新日期：2026-12-09</span>
+          <span>更新日期：2026-12-27</span>
           <span>・</span>
           <span>支援平台：macOS / Windows / Linux</span>
         </div>
@@ -46,15 +46,15 @@
           <text x="40" y="46" fill="var(--accent-text)" font-size="16" font-weight="700">CapaRepo（Public Repo）</text>
           <text x="40" y="68" fill="var(--text-muted)" font-size="12">可隨時公開分享・無任何本機私有資訊</text>
           <text x="40" y="94" fill="var(--text)" font-size="13">• docs/rules/base.md（通用核心與自動歸位規則）</text>
-          <text x="40" y="116" fill="var(--text)" font-size="13">• skills/{default,company,marketing,blender,photo}/</text>
+          <text x="40" y="116" fill="var(--text)" font-size="13">• skills/（平放）＋ bundles.json（決定誰載入）</text>
           <text x="40" y="138" fill="var(--text)" font-size="13">• knowledge/（公開知識同步區）＋ 掛載面板 :8766</text>
 
           <!-- KnowRepo -->
           <rect x="420" y="18" width="340" height="145" rx="14" fill="var(--surface)" stroke="var(--warning)" stroke-width="2" />
           <text x="440" y="46" fill="var(--warning)" font-size="16" font-weight="700">KnowRepo（Private Repo）</text>
           <text x="440" y="68" fill="var(--text-muted)" font-size="12">個人私有版控・互動閱讀入口 :8765</text>
-          <text x="440" y="94" fill="var(--text)" font-size="13">• 00-inbox ~ 40-archive（雙檔 note.md + index.html）</text>
-          <text x="440" y="116" fill="var(--text)" font-size="13">• private-skills/{default,company}/（對稱掛載）</text>
+          <text x="440" y="94" fill="var(--text)" font-size="13">• 00-inbox ~ 40-archive（note.md + index.html）</text>
+          <text x="440" y="116" fill="var(--text)" font-size="13">• private-skills/（平放，成套的多包一層）</text>
           <text x="440" y="138" fill="var(--text)" font-size="13">• private-config/（專案清單、公司補充規則）</text>
 
           <!-- Sync arrow -->
@@ -114,13 +114,28 @@
             <tr>
               <td><strong>安裝新 Skill</strong></td>
               <td>直接對 Agent 說「幫我找並安裝 XX 方面的 Skill」</td>
-              <td>依 <code>base.md</code> 自動歸位至正確的 Repo 與 Bundle（自製加 <code>eso-</code>、外部補 <code>SOURCE.md</code>）。</td>
+              <td>依 <code>base.md</code> 自動歸位至正確的 Repo 與分組（自製依指定名稱，沒有指定就加 <code>eso-</code>，外部補 <code>SOURCE.md</code>）。</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <h2>3. 多人／團隊共用版（Common Repo）改造重點</h2>
+      <h2>3. Skill 怎麼放、怎麼分組</h2>
+      <p><strong>放在哪裡和給誰用，是兩件事。</strong>資料夾只決定公開或私人，哪些專案會載入由 <code>bundles.json</code> 決定。</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>項目</th><th>做法</th></tr></thead>
+          <tbody>
+            <tr><td><strong>位置</strong></td><td>公開的放 <code>CapaRepo/skills/&lt;skill&gt;/</code>，私人的放 <code>KnowRepo/private-skills/&lt;skill&gt;/</code>，都平放，不依分組建資料夾。</td></tr>
+            <tr><td><strong>成套的 Skill</strong></td><td>必須一起使用的一組可以多包一層 <code>&lt;套件&gt;/&lt;skill&gt;/</code>，附一份 <code>README.md</code>。掛載時仍是每支各自連結。</td></tr>
+            <tr><td><strong>分組</strong></td><td>只寫在 <code>bundles.json</code>。<code>default</code> 每個專案都載入，其他依專案在管理面板勾選。個人的分組放在 <code>KnowRepo/private-config/bundles.json</code>。</td></tr>
+            <tr><td><strong>命名</strong></td><td>自製的依指定名稱，沒有指定就加 <code>eso-</code>。一整套可以共用自己的前綴。外部引入的保留原名。</td></tr>
+            <tr><td><strong>用途</strong></td><td>一支對一個效果，叫了就做完，不必再接參數。出現第二種用途時，就拆成兩支。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>4. 多人／團隊共用版（Common Repo）改造重點</h2>
       <p>
         本架構原本就具備跨平台、<code>.local.env</code> 隔離與 Bundles 模組化特性；若未來要轉為<strong>團隊多人共同發 PR 維護的 Common Repo</strong>，只需調整以下 3 項：
       </p>
@@ -141,7 +156,7 @@
             </tr>
             <tr>
               <td><strong>自製 Skill 前綴</strong></td>
-              <td>個人前綴 <code>eso-</code></td>
+              <td>依指定名稱，沒有指定就用 <code>eso-</code></td>
               <td>改為團隊統一前綴（如 <code>&lt;team&gt;-</code>），同步更新 <code>base.md</code> 與 <code>validate_repo.py</code></td>
             </tr>
             <tr>
@@ -153,7 +168,7 @@
         </table>
       </div>
 
-      <h2>4. 一鍵建置 Prompt（依需求直接複製給 Coding Agent）</h2>
+      <h2>5. 一鍵建置 Prompt（依需求直接複製給 Coding Agent）</h2>
       <div class="two-col">
         <div class="info-box">
           <h3>情境 A：個人使用（雙倉版）</h3>

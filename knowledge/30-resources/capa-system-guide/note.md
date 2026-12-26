@@ -2,7 +2,7 @@
 title: CapaRepo + KnowRepo 雙倉系統架構與建置指南
 category: 30-resources
 tags: [ai-agent, workflow, knowledge-base, bundles, guide]
-updated: 2026-12-09
+updated: 2026-12-27
 summary: 完整紀錄 Public Home Repo（CapaRepo）與 Private 互動知識庫（KnowRepo）的雙倉設計、Bundles 多選掛載與新使用者建置指引
 interactive: false
 visibility: public
@@ -16,27 +16,34 @@ visibility: public
 
 | 面向 | `CapaRepo`（Public Git Repo） | `KnowRepo`（Private Git Repo） |
 | :--- | :--- | :--- |
-| **定位** | 共用規則、公開 Skill Bundles、掛載工具、公開知識同步區 | 個人私有知識庫、私人專案清單、私人 Skills、公司補充規則 |
+| **定位** | 共用規則、公開 Skills 與分組、掛載工具、公開知識同步區 | 個人私有知識庫、私人專案清單、私人 Skills、公司補充規則 |
 | **分享性** | 100% 可公開分享，不含任何本機路徑或私人資料 | 永遠私有版控，不對外公開 |
 | **耦合方式** | 透過不進 Git 的 `.local.env` 讀取 `CAPA_REPO_DIR` / `PRIVATE_REPO_DIR` / `KNOWLEDGE_DIR`；無 `.local.env` 時可獨立降級運作 | 透過網頁開關或 `export-public.py` 僅將標記 `visibility: public` 的知識同步至 `CapaRepo/knowledge/` |
 
-## 2. Skill 分層：Bundles 多選 ＋ 命名規範
+## 2. Skill 怎麼放、怎麼分組
 
-- **領域 Bundles（避免無關技能浪費 Token 或誤觸發）**：
-  - `default/`：全專案預設通用（必含）。
-  - `company/`：公司專案補充規則（`company.md`）與限定技能。
-  - `marketing/`、`blender/`、`photo/` 等：依專案需求在管理面板多選勾選。
-  - Private 端採**自動對稱支援**：`KnowRepo/private-skills/<bundle>/` 若存在即一併掛載，無需預建空目錄。
-- **自製 vs 外部識別（不增加資料夾深度）**：
-  - 自製 Skill 統一加上 `eso-` 前綴（例如 `eso-knowledge-author`、`eso-writing`）。
-  - 外部引入 Skill 保留原名，附帶 `SOURCE.md` 與原 `LICENSE`，並排除 `node_modules/` 與 `.git/`。
+**放在哪裡和給誰用，是兩件事。** 資料夾只決定公開或私人，哪些專案會載入由 `bundles.json` 決定。
+
+- **平放，不依分組建資料夾**：
+  - `CapaRepo/skills/<skill>/`：公開的 Skill。
+  - `KnowRepo/private-skills/<skill>/`：私人的 Skill。
+  - **套件資料夾**：必須一起使用、會互相引用的一組 Skill，可以多包一層 `<套件>/<skill>/`，附一份 `README.md` 說明整套。掛載時仍是每支各自連結。
+- **分組（Bundles）只寫在 `bundles.json`**：
+  - `default`：全專案預設載入。
+  - `company`：公司專案的補充規則（`company.md`）與限定 Skill。
+  - `marketing`、`blender`、`photo` 等：依專案需求在管理面板勾選，避免無關的 Skill 浪費 Token 或誤觸發。
+  - 個人調整的分組放在 `KnowRepo/private-config/bundles.json`，會整份取代公開版的預設。
+- **命名**：
+  - 自製 Skill 依指定的名稱，沒有指定就加 `eso-` 前綴，例如 `eso-knowledge-author`。一整套的 Skill 可以共用自己的前綴，方便搜尋，也避免和外部撞名。
+  - 外部引入的 Skill 保留原名，附帶 `SOURCE.md` 與原 `LICENSE`，並排除 `node_modules/` 與 `.git/`。
+- **一支對一個效果**：名稱就是做完會得到的結果，叫了就做完，不必再接參數。同一支出現第二種用途時，就拆成兩支。
 
 ## 3. 專案層級掛載（方案 B）與零指令操作
 
 - 啟動方式：雙擊 `CapaRepo/開啟專案掛載管理.command`（macOS）或 `.bat`（Windows），自動於 `http://127.0.0.1:8766/` 開啟面板（重開時自動優雅停掉舊服務）。
 - 掛載動作（`scripts/setup_links.py`）：
   1. 在目標專案建立 `.capa/rules/` 與 `.capa/.local.env` 軟連結。
-  2. 將勾選的 Bundles 內所有 Skills 同步軟連結至 `.agents/skills/`、`.claude/skills/`、`.gemini/skills/`。
+  2. 將勾選的 Bundles 內所有 Skills 同步軟連結至 `.agents/skills/`、`.claude/skills/`、`.gemini/skills/`。Antigravity 不讀指向專案外的連結，另外在 `.agent/skills/` 放一份同步的副本，改了 Skill 要重新同步。
   3. 將所有掛載路徑寫入目標專案的 `.git/info/exclude`（不動 `.gitignore`，絕不覆蓋既有 `AGENTS.md` / `CLAUDE.md`）。
 
 ## 4. 人機雙棲互動式知識庫（`KnowRepo`）
@@ -69,11 +76,12 @@ KnowRepo/（獨立 Private Git Repo，與 CapaRepo 同層）
 ├── 00-inbox/ 10-areas/ 20-projects/ 30-resources/ 40-archive/ templates/
 ├── private-config/
 │   ├── managed-projects.json       # 專案掛載清單（由 project-hub 自動讀寫）
+│   ├── bundles.json                # 個人的 Skill 分組
 │   ├── projects.md                 # 本機專案導航清單
 │   └── rules/company.md            # 公司補充規則（選用）
-└── private-skills/
-    ├── default/                    # 私人通用技能
-    └── company/                    # 公司內部機密技能（選用）
+└── private-skills/                 # 平放，分組寫在 bundles.json
+    ├── <skill>/SKILL.md            # 單獨使用的 Skill
+    └── <套件>/<skill>/SKILL.md     # 必須一起使用的一組
 ```
 
 最後複製 `CapaRepo/.local.env.example` 為 `CapaRepo/.local.env` 並填入本機的 `CAPA_REPO_DIR`、`PRIVATE_REPO_DIR` 與 `KNOWLEDGE_DIR` 即可完成串接。
@@ -85,7 +93,7 @@ KnowRepo/（獨立 Private Git Repo，與 CapaRepo 同層）
 | 面向 | 個人版（本系統現況） | 團隊共用版（Common Repo） |
 | :--- | :--- | :--- |
 | **公開知識維護權** | 統一在個人 `KnowRepo` 寫作，由 `export-public.py` 單向覆寫同步至 `CapaRepo/knowledge/` | 拿掉個人單向覆寫；團隊直接在 Common Repo 的 `knowledge/` 發 PR 維護，內建 `scripts/build-index.py` 並由 CI 檢查索引同步 |
-| **自製 Skill 前綴** | 個人前綴 `eso-` | 改為團隊或倉庫統一前綴（例如 `<team>-`），並同步更新 `docs/rules/base.md` 與 `scripts/validate_repo.py` |
+| **自製 Skill 前綴** | 依指定名稱，沒有指定就用 `eso-` | 改為團隊或倉庫統一前綴（例如 `<team>-`），並同步更新 `docs/rules/base.md` 與 `scripts/validate_repo.py` |
 | **團隊協作防線** | `docs/rules/base.md` ＋ `.github/workflows/validate.yml` | 新增 `CONTRIBUTING.md`（PR 規範、Bundle 分類、`SOURCE.md`／授權檢查），並於 CI 額外驗證 `knowledge/` 索引是否最新 |
 
 > 即使轉為團隊 Common Repo，每位成員仍可透過本機未版控的 `.local.env` 掛載各自的私人知識庫或私人 Skills，互不干擾。
