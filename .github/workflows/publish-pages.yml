@@ -1,0 +1,76 @@
+name: Publish knowledge
+run-name: Pages ${{ inputs.digest }}
+on:
+  workflow_dispatch:
+    inputs:
+      asset_id:
+        description: ID of the local publisher's draft asset
+        required: true
+        type: string
+      digest:
+        description: Expected site.zip SHA-256
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: capa-pages
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    # GitHub limits access to draft releases to principals with push access.
+    permissions:
+      contents: write
+    steps:
+      - name: Receive only this repository's staged website
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET_ID: ${{ inputs.asset_id }}
+          DIGEST: ${{ inputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$ASSET_ID" =~ ^[1-9][0-9]*$ && "$DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          gh api --hostname github.com -H 'Accept: application/octet-stream' \
+            "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" > site.zip
+          printf '%s  site.zip\n' "$DIGEST" | shasum -a 256 -c -
+          python3 -I - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import stat
+          out = Path('_site')
+          out.mkdir()
+          with ZipFile('site.zip') as site:
+              required = {'index.html', 'knowledge/index.html', 'knowledge/manifest.js',
+                          'knowledge/shared/reader.js', 'knowledge/shared/reader.css'}
+              if required.difference(site.namelist()) or sum(f.file_size for f in site.infolist()) >= 95 * 1024 * 1024 + 1:
+                  raise ValueError('incomplete or oversized site')
+              for f in site.infolist():
+                  p = Path(f.filename)
+                  if (p.is_absolute() or p.as_posix() != f.filename or any(s.startswith('.') for s in p.parts)
+                          or stat.S_ISLNK(f.external_attr >> 16) or p.suffix.lower() not in
+                          {'.html', '.js', '.css', '.svg', '.png', '.webp', '.jpg', '.jpeg', '.gif', '.avif', '.woff', '.woff2'}
+                          or (f.filename != 'index.html' and p.parts[0] != 'knowledge')):
+                      raise ValueError('unexpected site file')
+                  dest = out / p
+                  dest.parent.mkdir(exist_ok=True, parents=True)
+                  with dest.open('xb') as stream:
+                      stream.write(site.read(f))
+          PY
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: _site
+          retention-days: 1
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
