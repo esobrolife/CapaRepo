@@ -147,6 +147,19 @@ class KnowRepo(unittest.TestCase):
         self.assertEqual(backup.read_text(),"keep previous backup")
         self.assertTrue((self.capa/".local-projects.json.migrated.1").exists())
 
+    def test_initial_index_works_with_a_non_utf8_default(self):
+        # The isolated child does not inherit the panel's UTF-8 mode. Simulate
+        # a legacy default while allowing the command to set its own encoding.
+        def legacy_default(*args, **kwargs):
+            if args[0] == sys.executable and not any(a.startswith("utf8") for a in args[1:]):
+                args = (sys.executable, "-X", "utf8=0", *args[1:])
+            return self.command(*args, **kwargs)
+
+        with patch.dict(os.environ, {"LC_ALL": "C"}), patch.object(manager, "run", legacy_default):
+            self.create()
+        self.assertIn("知識庫索引", (self.know / "_index.md").read_text(encoding="utf-8"))
+        self.assertEqual(self.call("/knowrepo/api/notes")["notes"], [])
+
     def test_restore_and_reconnect_offline(self):
         self.create()
         self.original(sys.executable,"-B","scripts/notes.py","add","--title","Knowledge",cwd=self.know)

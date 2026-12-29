@@ -20,7 +20,7 @@
 - 成功 重新開啟面板後仍可讀取私人知識庫、便簽板與個人分組。僅建立時推送空白架構。
 - 失敗 同名目錄、已存在的遠端、非私人庫、帳號或設定變更都不能直接覆蓋。遠端建庫後若中斷，先核對 GitHub，保留已完成的資料。
 - 驗證 `python3 -B tests/test_knowrepo.py -v` 通過。HTTP 面板配合本機 Git 遠端，GitHub 帳號、建庫與權限回應為測試替身。Chrome 實測建立、還原、切換本機資料夾及開啟知識庫和便簽板。
-- 結構 make_initial 只取指定範本、閱讀程式和公版分組。`templates/knowrepo/scripts/build-index.py` 建立私人索引，接上後由 `scripts/capa_core.py` 合併本機設定。發布另見 knowledge-publishing。
+- 結構 make_initial 只取指定範本、閱讀程式和公版分組。建立私人索引時以 `-I -X utf8` 執行 `templates/knowrepo/scripts/build-index.py`，確保 Windows 子程序可以輸出中文。非 UTF-8 預設環境由 test_initial_index_works_with_a_non_utf8_default 覆蓋。接上後由 `scripts/capa_core.py` 合併本機設定。發布另見 knowledge-publishing。
 
 ## open-local-pages
 

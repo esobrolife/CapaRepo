@@ -241,7 +241,8 @@ def make_initial(folder, login):
     for key, data in defaults.items():
         (folder / key).write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     files.update(defaults)
-    run(sys.executable, "-I", "-B", "scripts/build-index.py", cwd=folder)
+    # Isolated Python ignores PYTHONUTF8. The builder writes Chinese to a pipe.
+    run(sys.executable, "-I", "-X", "utf8", "-B", "scripts/build-index.py", cwd=folder)
     files.update(("_index.md", "manifest.js"))
     run("git", "init", "-b", "main", cwd=folder)
     run("git", "add", "--force", "--", *sorted(files), cwd=folder)
