@@ -1516,7 +1516,7 @@ class HubHandler(BaseHTTPRequestHandler):
                 self.send_json(200, res)
                 return
 
-            # --- Plugins 管理（呼叫 claude / agy / codex 官方 CLI） ---
+            # --- Plugins 管理（Codex 本機開關，其他工具沿用 CLI） ---
             if url_path == "/api/plugins/action":
                 tool = str(data.get("tool") or "").strip()
                 action = str(data.get("action") or "").strip()

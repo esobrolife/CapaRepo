@@ -32,7 +32,7 @@
 - **平放 Skill 總庫 ＋ `bundles.json` 單一分組來源**：檔案存放與邏輯分組徹底解耦，同一支 Skill 可跨多個 Bundle 複用，不會出現目錄與介面不同步的問題。
 - **外部 GitHub Skill 展開、更新與升格**：貼上任一 GitHub Repo URL（含子路徑）即可展開所有 `SKILL.md` 預覽並勾選安裝至本機外部快取區（`.local-skills/`，不進 Git）；支援子路徑精準比對上游新版一鍵更新，常用時一鍵升格收錄至 Repo 並自動產生 `SOURCE.md`。
 - **單筆與全部更新**：按「全部更新」可一次確認所有檢查到的新版。成功更新後統一同步掛載，依儲存庫各自 commit、push 到目前分支的追蹤上游。訊息只列出收錄或上次更新日期 → 本次更新日期，相同日期組合合併。外部快取只提交已版控的來源清單。忽略檔若與更新後的檔案內容完全相同可正常更新。更新會覆蓋或移除本機檔案、目標有未提交變更或分支尚未同步時會略過，推送失敗會保留本機提交並顯示結果。
-- **三家工具原生 Plugins 管理**：透過 `claude plugin`、`agy plugin`、`codex plugin` 官方 CLI（及 `~/.codex/config.toml` 原子更新）在同一頁集中管理各工具 Plugins，不改寫內部資料庫、零衝突。
+- **三家工具原生 Plugins 管理**：透過 `claude plugin`、`agy plugin`、`codex plugin` 官方 CLI（及所選 Codex 設定目錄中 `config.toml` 的原子更新）在同一頁集中管理各工具 Plugins，不改寫內部資料庫、零衝突。
 - **純 `CapaRepo` 獨立開箱 ＋ `KnowRepo` 無痛升級**：沒有私人知識庫也能獨立運作（本機清單自動存於 `.local-*.json`，絕不進 Public Git）；日後補建 `KnowRepo` 並設定 `.local.env` 時，既有本機設定會**自動合併繼承並備份**，不遺失任何資料。
 - **本機專案批次掃描與舊 Skills 一鍵整理**：剛 clone 下來可選開發總目錄自動掃描所有 Git 專案批次加入；內建「🧹 整理本機 Skills」盤點五大工具全域目錄與專案內舊副本，**自動保護專案 Git 版控 Skills（如 BMAD）**、區分獨立 Skill 與已由 Plugin 提供的舊副本，重複項一鍵安全移至垃圾桶（絕不永久刪除）。
 - **自動化規範檢查（CI）**：內建 `scripts/validate_repo.py` 與 GitHub Actions，防止誤推私密檔、本機絕對路徑、`node_modules` 或缺漏 `SOURCE.md`。
@@ -63,7 +63,11 @@
 ![Skills 與 Bundles 拖拉管理](docs/screenshots/skills-bundles-hub.png)
 
 ### 4. 三家工具原生 Plugins 管理（`🔌 Plugins 管理`）
-在一處檢視與控制 **Claude Code**、**Antigravity (agy)** 與 **Codex** 各自的 Plugins 與 Marketplaces（支援三家統一 ON／OFF 開關、安裝、更新與移除；本機未安裝的工具會自動略過）：
+在一處檢視與控制 **Claude Code**、**Antigravity (agy)** 與 **Codex** 各自的 Plugins，並依工具提供的功能管理 Marketplace、外掛安裝、更新與移除。
+
+Codex 的本機外掛依完整 ID 合併，每個設定目錄各有一欄。頁面只讀本機設定和快取，不查詢遠端目錄。版本來自安裝內容，單一目錄才有的外掛會標為個別安裝。設定讀取失敗時先檢查提示。
+
+使用共用安裝時，由 Agent 從任一受管目錄呼叫 `scripts/codex_plugins.py`。每個第三方外掛只保留一份使用中的安裝。點「共用預設」可同時切換跟隨的目錄，單獨切換某一欄會保留例外，點「跟隨預設」即可取消。變更後開啟新的 Codex 對話。詳見[安裝、更新與復原](docs/rules/plugins.md)。
 
 ![三家工具原生 Plugins 管理](docs/screenshots/plugins-hub.png)
 

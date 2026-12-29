@@ -13,6 +13,7 @@
 
 從本檔在總庫的實體位置解析下列連結。也可在總庫執行 `python3 -B scripts/read_rules.py <專案目錄> --topic <主題>`。多項任務可重複指定 `--topic`。一般開發無須預先載入詳細作業規範。
 
+- **plugins**　使用者要從任一 Codex 目錄搜尋、安裝或更新 Plugin 時，先讀[共用外掛規則](plugins.md)。已加入共用管理的第三方外掛使用總庫腳本，保留各目錄的開關。
 - **skills**　每次建立、引入、安裝或更新 Skill 前，先重讀[分流、查重、命名與同步](skills.md)。先查私庫、公庫和本機快取，更新回原主檔。新建自製 Skill 預設私人，使用 `PRIVATE_REPO_DIR/private-skills/` 及個人分組。跨專案或加入 `default` 不代表同意公開。只有明確指定且適合公開的項目才進公庫。不要自行改用單一工具的全域目錄。
 - **mounts**　調整 Bundle、掛載、同步或自動讀取前，讀[掛載流程](mounts.md)。沿用既有分組、受管標記與 `.git/info/exclude`，不得修改目標 `.gitignore` 或覆蓋既有 `AGENTS.md`、`CLAUDE.md`。不擴大到未選定的專案。
 - **knowledge**　查詢先讀 `KNOWLEDGE_DIR/_index.md` 再定位需要的筆記。每次寫入、更新、搬移或刪除前，先重讀[知識庫分類、格式、索引與同步](knowledge.md)。預設私人，僅匯出已確認公開的內容。先保護目的端未保存的變更。

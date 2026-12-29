@@ -1298,6 +1298,23 @@
     }
 
     /* Plugins Tab */
+    .codex-scroll { overflow-x: auto; }
+    .codex-table { width: 100%; border-collapse: collapse; font-size: .89rem; font-variant-numeric: tabular-nums; }
+    .codex-table th, .codex-table td { padding: 11px 14px; text-align: center; white-space: nowrap; border-bottom: 1px solid var(--border); }
+    .codex-table th:first-child { text-align: left; }
+    .codex-table thead th, .codex-note, .codex-table small { font-size: .79rem; color: var(--text-muted); }
+    .codex-table small { display: block; font-weight: 400; margin-top: 3px; }
+    .codex-table tbody tr:hover { background: var(--surface-muted); }
+    .codex-switch, .codex-follow { font: inherit; cursor: pointer; border: 0; }
+    .codex-switch { display: inline-flex; align-items: center; gap: 6px; padding: 5px 13px; border-radius: 24px; font-weight: 600; color: var(--text-muted); background: var(--surface-muted); }
+    .codex-switch::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .codex-switch[aria-checked="true"] { color: var(--success); background: var(--success-soft); }
+    .codex-follow { display: block; margin: 3px auto 0; padding: 2px 4px; background: transparent; font-size: .76rem; color: var(--accent-text); }
+    .codex-follow:hover { text-decoration: underline; }
+    .codex-switch:hover { outline: 1px solid currentColor; }
+    .codex-switch:disabled { opacity: .6; cursor: wait; }
+
+
     .plugin-tool-section {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -1318,6 +1335,8 @@
     }
     .plugin-tool-title {
       display: flex;
+      flex-wrap: wrap;
+      overflow-wrap: anywhere;
       align-items: center;
       gap: 8px;
       font-weight: 800;
@@ -1357,6 +1376,27 @@
       border: 1px solid var(--border);
       background: var(--surface);
       font-size: 0.76rem;
+    }
+
+    .mp-browse {
+      color: var(--accent);
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      font: inherit;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .mp-results { max-height: 260px; overflow-y: auto; }
+    .mp-entry {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 0;
+      gap: 6px;
+      overflow-wrap: anywhere;
     }
 
     /* User-level entry points are separate from project-specific bundles. */
@@ -1708,11 +1748,11 @@
     <section id="panelPlugins" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnPlugins" hidden>
       <div class="page-head">
         <div>
-          <h1>Plugins 管理（各工具原生 CLI）</h1>
-          <p class="subtitle">背後直接呼叫 <code>claude plugin</code>、<code>agy plugin</code>、<code>codex plugin</code> 官方指令管理，不改寫內部資料庫、零衝突（變更後重開該工具新 Session 生效）</p>
+          <h1>Plugins 管理</h1>
+          <p class="subtitle">Codex 顯示本機設定與版本。請由 Agent 安裝或更新外掛，變更開關後開啟新的對話。</p>
         </div>
         <div class="head-actions">
-          <button id="refreshPluginsBtn" class="btn" type="button">🔄 重新掃描三家 Plugins</button>
+          <button id="refreshPluginsBtn" class="btn" type="button">🔄 重新掃描 Plugins</button>
         </div>
       </div>
 
@@ -1722,7 +1762,7 @@
       </div>
 
       <div id="pluginsContainer">
-        <div class="empty-state">點擊「🔄 重新掃描三家 Plugins」或切換此分頁以載入已安裝清單...</div>
+        <div class="empty-state">點擊「🔄 重新掃描 Plugins」或切換此分頁以載入已安裝清單...</div>
       </div>
     </section>
   </main>
@@ -2022,7 +2062,7 @@
       let isRenderingSideBundles = false;
       let currentPreviewSkillId = null;
       let skillUpdatesMap = {}; // { [skillId]: { status, hasUpdate, upstreamCommit, upstreamDate, upstreamMessage, ... } }
-      let pluginsByTool = null; // { claude, agy, codex }
+      let pluginsByTool = null; // 以伺服器回傳的工具或設定目錄 ID 分組
       let pluginsLoading = false;
       let pluginToolFilter = "all";
       let pluginSearchQuery = "";
@@ -3818,14 +3858,13 @@
       });
 
       // ==================== TAB 3: PLUGINS MANAGEMENT ====================
-      const TOOL_ORDER = ["claude", "agy", "codex"];
       const TOOL_ICONS = { claude: "🟣", agy: "🔵", codex: "🟢" };
 
       async function loadPlugins(singleTool = null, force = false) {
         pluginsLoading = true;
         refreshPluginsBtn.disabled = true;
         if (!singleTool && pluginsByTool === null) {
-          pluginsContainerEl.innerHTML = `<div class="empty-state">⏳ 正在透過官方 CLI 掃描 Claude Code / Antigravity / Codex 已安裝的 Plugins...</div>`;
+          pluginsContainerEl.innerHTML = `<div class="empty-state">⏳ 正在讀取 Codex 本機設定及 Claude Code、Antigravity 的外掛清單…</div>`;
         }
         try {
           const params = new URLSearchParams();
@@ -3848,17 +3887,142 @@
         }
       }
 
+      function pluginCount(st, compact = false) {
+        if (st.error && !st.plugins.length) return "查詢失敗";
+        const count = st.plugins.length;
+        if (st.fromConfig) return compact ? `設定 ${count}` : `${count} 個已設定`;
+        if (!st.available) return "未安裝";
+        return compact ? String(count) : `${count} 個已安裝`;
+      }
+
+      function codexMatrix() {
+        const profiles = Object.entries(pluginsByTool)
+          .filter(([, st]) => st.tool === "codex")
+          .sort(([, a], [, b]) => (a.profile || "").localeCompare(b.profile || ""));
+        const rows = new Map();
+        for (const [key, st] of profiles) {
+          for (const plugin of st.plugins) {
+            if (!rows.has(plugin.id)) rows.set(plugin.id, new Map());
+            rows.get(plugin.id).set(key, plugin);
+          }
+        }
+        return { profiles, rows };
+      }
+
+      function pluginGroups() {
+        return ["codex", ...Object.keys(pluginsByTool).filter(key => pluginsByTool[key].tool !== "codex")];
+      }
+
+      let changingCodex = false;
+      function renderCodexTable(query) {
+        const { profiles, rows } = codexMatrix();
+        const section = document.createElement("section");
+        section.className = "plugin-tool-section";
+        const title = st => st.label.replace(/^Codex（(.+)）$/, "$1");
+        section.innerHTML = `
+          <div class="plugin-tool-head">
+            <div class="plugin-tool-title">Codex <span class="badge">${rows.size} 個外掛</span></div>
+            <span class="codex-note">個別開關會保留設定，按「跟隨預設」可取消例外。</span>
+          </div>`;
+        for (const [, st] of profiles) {
+          if (!st.error && !st.warning) continue;
+          const warning = document.createElement("div");
+          warning.className = "callout callout-warn";
+          warning.textContent = st.label + "　" + (st.error || st.warning);
+          section.appendChild(warning);
+        }
+        const wrap = document.createElement("div");
+        wrap.className = "codex-scroll";
+        wrap.innerHTML = `<table class="codex-table" aria-label="Codex 外掛與各目錄開關">
+          <thead><tr><th scope="col">外掛 / 來源</th><th scope="col">版本</th><th scope="col">共用預設</th>
+          ${profiles.map(([, st]) => `<th scope="col" title="${escapeHtml(st.profile)}">${escapeHtml(title(st))}</th>`).join("")}
+          </tr></thead><tbody></tbody></table>`;
+        const body = wrap.querySelector("tbody");
+        const sorted = [...rows.values()].sort((a, b) => {
+          const rank = row => [...row.values()].some(p => p.shared) ? 0 : row.values().next().value.builtin ? 2 : 1;
+          return rank(a) - rank(b);
+        });
+        for (const members of sorted) {
+          const items = [...members.values()];
+          const p = items[0];
+          const shared = [...members].find(([, x]) => x.shared);
+          const hay = [p.id, ...items.flatMap(x => x.skills || []), ...[...members.keys()].map(k => pluginsByTool[k].label)];
+          if (query && !hay.join(" ").toLowerCase().includes(query)) continue;
+          const row = body.insertRow();
+          const versions = new Set(items.map(x => x.version || "—"));
+          const label = shared ? "共用" : p.builtin ? "內建" : "個別安裝";
+          row.innerHTML = `<th scope="row">${escapeHtml(p.name)}<small>${escapeHtml(p.marketplace)} · ${label}</small></th>
+            <td>${versions.size > 1 ? "各自版本" : escapeHtml([...versions][0])}</td>`;
+          function button(cell, key, act, text, desc, checked) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.textContent = text;
+            btn.className = checked === undefined ? "codex-follow" : "codex-switch";
+            if (checked !== undefined) {
+              btn.setAttribute("role", "switch");
+              btn.setAttribute("aria-checked", String(checked));
+            }
+            btn.setAttribute("aria-label", p.id + " " + desc);
+            btn.disabled = changingCodex;
+            btn.onclick = async () => {
+              if (changingCodex || pluginsLoading) return;
+              changingCodex = true;
+              refreshPluginsBtn.disabled = true;
+              section.querySelectorAll("button").forEach(b => b.disabled = true);
+              try {
+                await executePluginAction(key, act, p.id, p.name + " 已更新，請開啟新的 Codex 對話");
+              } finally {
+                changingCodex = false;
+                refreshPluginsBtn.disabled = false;
+                renderPluginsList();
+              }
+            };
+            cell.appendChild(btn);
+          }
+          const defaultCell = row.insertCell();
+          if (shared) {
+            const [key, x] = shared;
+            button(defaultCell, key, x.defaultEnabled ? "default-off" : "default-on",
+              x.defaultEnabled ? "開" : "關", "共用預設", x.defaultEnabled);
+          } else defaultCell.textContent = "—";
+          for (const [key, st] of profiles) {
+            const cell = row.insertCell();
+            const x = members.get(key);
+            if (st.error || st.warning || !x || (x.shared && !x.linked)) {
+              cell.textContent = st.error ? "讀取失敗" : st.warning ? "待核對" : !x ? "—" : "連結異常";
+              continue;
+            }
+            button(cell, key, x.enabled ? "disable" : "enable", x.enabled ? "開" : "關", title(st), x.enabled);
+            if (x.override) button(cell, key, "follow", "跟隨預設", title(st) + " 跟隨預設");
+            if (versions.size > 1) {
+              const info = document.createElement("small");
+              info.textContent = x.version || "—";
+              cell.appendChild(info);
+            }
+          }
+        }
+        if (!body.rows.length) {
+          const cell = body.insertRow().insertCell();
+          cell.colSpan = profiles.length + 3;
+          cell.textContent = query ? "沒有符合條件的 Codex 外掛" : "未列出任何本機外掛";
+        }
+        section.appendChild(wrap);
+        pluginsContainerEl.appendChild(section);
+      }
+
       function renderPluginToolFilters() {
         pluginToolFiltersEl.innerHTML = "";
         if (!pluginsByTool) return;
-        const total = TOOL_ORDER.reduce((acc, t) => acc + ((pluginsByTool[t] && pluginsByTool[t].plugins) ? pluginsByTool[t].plugins.length : 0), 0);
+        const keys = pluginGroups();
+        const codexCount = codexMatrix().rows.size;
+        if (!keys.includes(pluginToolFilter)) pluginToolFilter = "all";
+        const total = keys.reduce((count, key) => count + (key === "codex" ? codexCount : pluginsByTool[key].plugins.length), 0);
         const defs = [
           { key: "all", label: `全部 (${total})` },
-          ...TOOL_ORDER.map((t) => {
+          ...keys.map((t) => {
+            if (t === "codex") return { key: t, label: "🟢 Codex (" + codexCount + ")" };
             const st = pluginsByTool[t];
-            const cnt = st && st.plugins ? st.plugins.length : 0;
-            const suffix = st && !st.available ? "未安裝" : String(cnt);
-            return { key: t, label: `${TOOL_ICONS[t]} ${st ? st.label : t} (${suffix})` };
+            return { key: t, label: `${TOOL_ICONS[st.tool]} ${st.label} (${pluginCount(st, true)})` };
           }),
         ];
         defs.forEach((d) => {
@@ -3883,10 +4047,11 @@
       function renderPluginsList() {
         if (!pluginsByTool) return;
         const q = pluginSearchQuery.trim().toLowerCase();
-        const visibleTools = pluginToolFilter === "all" ? TOOL_ORDER : [pluginToolFilter];
+        const visibleTools = pluginToolFilter === "all" ? pluginGroups() : [pluginToolFilter];
         pluginsContainerEl.innerHTML = "";
 
         visibleTools.forEach((toolKey) => {
+          if (toolKey === "codex") return renderCodexTable(q);
           const st = pluginsByTool[toolKey];
           if (!st) return;
 
@@ -3896,7 +4061,7 @@
           const allPlugs = st.plugins || [];
           const filteredPlugs = allPlugs.filter((p) => {
             if (!q) return true;
-            const hay = `${p.id} ${p.name} ${p.marketplace} ${(p.skills || []).join(" ")}`.toLowerCase();
+            const hay = `${st.label} ${st.profile || ""} ${p.id} ${p.name} ${p.marketplace} ${(p.skills || []).join(" ")}`.toLowerCase();
             return hay.includes(q);
           });
 
@@ -3908,24 +4073,26 @@
                 ${caps.marketplaceUpdate ? `<button class="btn btn-sm" type="button" data-paction="mp-update-all">↻ 更新 Marketplaces</button>` : ""}
               </div>
             `
-            : `<span class="badge badge-unlinked">本機未偵測到 ${escapeHtml(toolKey)} CLI</span>`;
+            : `<span class="badge badge-unlinked">本機未偵測到 ${escapeHtml(st.tool)} CLI</span>`;
 
           sec.innerHTML = `
             <div class="plugin-tool-head">
               <div class="plugin-tool-title">
-                <span>${TOOL_ICONS[toolKey] || "🔌"} ${escapeHtml(st.label)}</span>
-                <span class="badge ${st.available ? "badge-linked" : "badge-unlinked"}">${st.available ? `${allPlugs.length} 個已安裝` : "未安裝"}</span>
+                <span>${TOOL_ICONS[st.tool] || "🔌"} ${escapeHtml(st.label)}</span>
+                ${st.profile ? `<code class="plugin-sub">${escapeHtml(st.profile)}</code>` : ""}
+                <span class="badge ${st.available ? "badge-linked" : "badge-unlinked"}">${pluginCount(st)}</span>
               </div>
               ${headBtns}
             </div>
           `;
 
-          if (st.error) {
-            const errBox = document.createElement("div");
-            errBox.className = "callout callout-danger";
-            errBox.style.margin = "12px 16px";
-            errBox.textContent = st.error;
-            sec.appendChild(errBox);
+          for (const [message, style] of [[st.error, "danger"], [st.warning, "warn"]]) {
+            if (!message) continue;
+            const box = document.createElement("div");
+            box.className = `callout callout-${style}`;
+            box.style.margin = "12px 16px";
+            box.textContent = message;
+            sec.appendChild(box);
           }
 
           // Marketplaces bar (if supported and present)
@@ -3938,13 +4105,16 @@
                 ${st.marketplaces
                   .map((m) => `
                     <span class="mp-chip" title="${escapeHtml(m.source || m.location || "")}">
-                      <span>${escapeHtml(m.name)}</span>
+                      ${caps.browseMarketplace
+                        ? `<button class="mp-browse" type="button" data-browse-mp="${escapeHtml(m.name)}" aria-expanded="false" title="查看可用外掛">${escapeHtml(m.name)}</button>`
+                        : `<span>${escapeHtml(m.name)}</span>`}
                       ${!m.builtin ? `<button class="bundle-skill-remove" type="button" data-rm-mp="${escapeHtml(m.name)}" title="移除 Marketplace">✕</button>` : `<span style="font-size:0.68rem; color:var(--text-muted);">內建</span>`}
                     </span>
                   `)
                   .join("")}
               </div>
             `;
+            if (caps.browseMarketplace) bindMarketplaceBrowser(mpBar, toolKey, st);
             mpBar.querySelectorAll("[data-rm-mp]").forEach((b) => {
               b.addEventListener("click", async () => {
                 const mpName = b.getAttribute("data-rm-mp");
@@ -3955,17 +4125,19 @@
             sec.appendChild(mpBar);
           }
 
-          if (!st.available) {
+          if (!st.available && !st.fromConfig) {
             const empty = document.createElement("div");
             empty.className = "empty-state";
             empty.style.padding = "20px";
-            empty.textContent = `此電腦未安裝 ${toolKey} CLI，已自動略過。`;
+            empty.textContent = `此電腦未安裝 ${st.tool} CLI，已自動略過。`;
             sec.appendChild(empty);
           } else if (!filteredPlugs.length) {
             const empty = document.createElement("div");
             empty.className = "empty-state";
             empty.style.padding = "20px";
-            empty.textContent = q ? "沒有符合搜尋條件的 Plugin" : "目前尚未安裝任何 Plugin";
+            if (st.error && !allPlugs.length) empty.textContent = "未取得外掛清單，請重新掃描。";
+            else if (st.fromConfig && !allPlugs.length) empty.textContent = "這個目錄的設定檔中沒有外掛。";
+            else empty.textContent = q ? "沒有符合搜尋條件的 Plugin" : "目前尚未安裝任何 Plugin";
             sec.appendChild(empty);
           } else {
             filteredPlugs.forEach((p) => {
@@ -4060,10 +4232,65 @@
         });
       }
 
+      function bindMarketplaceBrowser(bar, toolKey, state) {
+        const results = document.createElement("div");
+        results.className = "mp-results";
+        results.setAttribute("aria-live", "polite");
+        results.hidden = true;
+        bar.appendChild(results);
+        let request = 0;
+        bar.querySelectorAll("[data-browse-mp]").forEach((button) => {
+          button.addEventListener("click", async () => {
+            const current = ++request;
+            const previous = bar.querySelector('[aria-expanded="true"]');
+            if (previous) previous.setAttribute("aria-expanded", "false");
+            results.hidden = previous === button;
+            if (results.hidden) return;
+
+            const target = button.dataset.browseMp;
+            button.setAttribute("aria-expanded", "true");
+            results.textContent = `正在查詢 ${target}…`;
+            try {
+              const res = await api("/api/plugins/action", "POST", {
+                tool: toolKey, action: "marketplace-list", target,
+              });
+              if (current !== request || !bar.isConnected) return;
+              if (res.tool !== toolKey || res.marketplace !== target) throw new Error("查詢來源已變更，請重試。");
+              results.textContent = res.entries.length ? "" : "此 Marketplace 沒有可列出的外掛。";
+              for (const item of res.entries) {
+                const row = document.createElement("div");
+                row.className = "mp-entry";
+                const name = document.createElement("code");
+                name.textContent = item.version ? `${item.id}  v${item.version}` : item.id;
+                row.appendChild(name);
+                if (item.installed) {
+                  row.append("已安裝");
+                } else {
+                  const choose = document.createElement("button");
+                  choose.type = "button";
+                  choose.className = "btn btn-sm";
+                  choose.textContent = "選擇安裝";
+                  choose.addEventListener("click", () => {
+                    openPluginActionDialog(toolKey, "install", state);
+                    pluginActionInput.value = item.id;
+                  });
+                  row.appendChild(choose);
+                }
+                results.appendChild(row);
+              }
+            } catch (err) {
+              if (current === request && bar.isConnected) results.textContent = err.message;
+            }
+          });
+        });
+      }
+
       async function executePluginAction(tool, action, target, successMsg) {
         try {
           const res = await api("/api/plugins/action", "POST", { tool, action, target });
-          if (pluginsByTool && res.toolState) {
+          if (pluginsByTool && res.codexStates) {
+            Object.assign(pluginsByTool, res.codexStates);
+          } else if (pluginsByTool && res.toolState) {
             pluginsByTool[tool] = res.toolState;
           }
           renderPluginsTab();
@@ -4076,8 +4303,9 @@
         }
       }
 
-      function openPluginActionDialog(tool, action, toolState) {
-        pluginDialogCtx = { tool, action };
+      function openPluginActionDialog(toolKey, action, toolState) {
+        pluginDialogCtx = { tool: toolKey, action };
+        const tool = toolState.tool;
         pluginActionInput.value = "";
         pluginActionMpList.hidden = true;
         pluginActionMpList.innerHTML = "";
