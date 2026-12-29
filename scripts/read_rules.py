@@ -41,6 +41,7 @@ def read_paths(path):
 
 
 TOPICS = {
+    "plugins": ("rules/plugins.md",),
     "skills": ("rules/skills.md", "rules/mounts.md"),
     "mounts": ("rules/mounts.md",),
     "knowledge": ("rules/knowledge.md",),
