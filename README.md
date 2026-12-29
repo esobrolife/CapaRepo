@@ -41,10 +41,10 @@
 
 ## 介面預覽
 
-雙擊根目錄的 **`開啟專案掛載管理.command`**（macOS）或 **`開啟專案掛載管理.bat`**（Windows）即可開啟本機管理面板（預設 `http://127.0.0.1:8766`，重複開啟會自動平滑重啟舊服務）：
+雙擊根目錄的 **`開啟專案掛載管理.command`**（macOS）或 **`開啟專案掛載管理.bat`**（Windows）即可開啟本機管理面板（預設 `http://127.0.0.1:8766`，重複開啟會自動平滑重啟舊服務）。macOS 雙擊過一次後，之後直接開網址就能用，可用頁首的「開機後自動啟動」開關決定重新開機後要不要也能直接開。「掛載管理」「知識庫」「便簽板」一直都在頁首。未連接 KnowRepo 時，首次開啟會詢問是否啟用後兩項。略過後點任一入口可再次開啟同一個對話框。
 
 ### 1. 專案掛載（`🔗 專案掛載`）
-免打指令，除了單筆新增，也可點 **「🔎 掃描母資料夾加入專案」** 一次找出開發總目錄下的 Git 專案批次納管（首次空清單時畫面會顯示 3 步驟新手引導卡）。左側為各專案多選 **Skill Bundles** 並撥動開關即完成 Link／Unlink；右側 **「🧩 可用 Skills」** 精簡側欄支援按 `/` 快搜 Skill 或 Bundle、一鍵展開／收合全部與點擊直開詳情視窗；頂部偵測到待整理舊 Skills 時會出現提醒橫幅，右上角可直接點 **「📚 公開知識庫」** 離線閱讀本機公開知識：
+免打指令，除了單筆新增，也可點 **「🔎 掃描母資料夾加入專案」** 一次找出開發總目錄下的 Git 專案批次納管（首次空清單時畫面會顯示 3 步驟新手引導卡）。左側為各專案多選 **Skill Bundles** 並撥動開關即完成 Link／Unlink；右側 **「🧩 可用 Skills」** 精簡側欄支援按 `/` 快搜 Skill 或 Bundle、一鍵展開／收合全部與點擊直開詳情視窗；頂部偵測到待整理舊 Skills 時會出現提醒橫幅：
 
 ![CapaRepo 專案掛載管理面板](docs/screenshots/project-hub.png)
 
@@ -71,15 +71,15 @@ Codex 的本機外掛依完整 ID 合併，每個設定目錄各有一欄。頁�
 
 ![三家工具原生 Plugins 管理](docs/screenshots/plugins-hub.png)
 
-### 5. 公開知識庫總覽頁（[線上預覽](https://esobrolife.github.io/CapaRepo/knowledge/) / 離線開啟 `knowledge/index.html`）
-供對外分享與離線閱讀的純靜態知識庫入口，支援關鍵字搜尋、分類／標籤篩選與深淺色主題：
+### 5. [公開知識庫](https://esobrolife.github.io/CapaRepo/knowledge/)
+讀者可以搜尋、篩選及閱讀文章。公開網站獨立部署到 GitHub Pages。新版 CapaRepo 的工作目錄只附空白範本與發布工具，文章原稿和備份留在同層的私人 KnowRepo。公開網頁與附件仍可被下載，舊 Git 歷史也會保留。
 
 ![公開知識庫總覽頁](docs/screenshots/knowledge-hub.png)
 
-### 6. 私人知識庫（`KnowRepo`，選用搭配，雙擊 `開啟知識庫.command` / `.bat`）
+### 6. 私人知識庫（`KnowRepo`，選用搭配，從切換列或雙擊 `開啟知識庫.command` / `.bat` 開啟）
 若希望擁有自己的私有知識庫與私人 Skills（不進公開 `CapaRepo`），可依下方「3 分鐘快速上手」建立獨立的 Private Git Repo `KnowRepo`，透過本機 `.local.env` 鬆耦合串接：
 * **人機雙棲**：每篇知識同時保存 `note.md`（給 AI 依 `_index.md` 快速檢索）與好閱讀的 `index.html`（內容形式完全自由，可搭配圖片、表格、圖表或互動試算）。
-* **安全預設與一鍵公開**：所有筆記預設 `visibility: private`；在總覽頁點卡片右上角 **「🌐 公開 / 🔒 私人」** 即時同步公開篇目至本機 `CapaRepo/knowledge/`，確認後點右上角 **「☁️ 推送至 GitHub」**（會先顯示驗證帳號與目標倉庫防呆確認）一鍵發布。
+* **自行選擇發布內容**。新筆記預設私人，卡片的公開標記只決定下次可發布的變更。按「發布變更」勾選文章，預覽後確認。
 * **私有資產獨立版控**：同步收納你的私人專案清單、個人 `bundles.json`、外部來源清單 `external-skills.json`（`private-config/`）與不公開的私人 Skills（`private-skills/`），掛載時與 `CapaRepo` 自動對稱整合。
 
 ![私人知識庫總覽頁](docs/screenshots/private-knowledge-hub.png)
@@ -100,17 +100,20 @@ CapaRepo/
 │   ├── coding-standards.md         # 通用編碼慣例
 │   ├── glossary.md                 # 術語表
 │   └── screenshots/                # README 介面截圖
+├── templates/knowrepo/             # 建立空白私人庫用的程式與啟動檔
 ├── skills/                         # 公開 Skill 總庫（每支一個子目錄，成套的可多一層套件資料夾，分組看 bundles.json）
-├── knowledge/                      # 公開知識庫同步區（開啟 index.html 可離線閱讀）
+├── templates/knowrepo/             # 空白知識庫、便簽板與閱讀器，建立時複製到同層 KnowRepo
 ├── .github/workflows/validate.yml  # GitHub Actions 自動化規範檢查
 └── scripts/
     ├── ai_rules.py                 # 使用者層級規則入口，支援啟用、檢視及停用
     ├── read_rules.py               # 唯讀核對總庫與專案掛載規則
     ├── capa_core.py                # 共用核心（設定自動遷移、平放掃描、bundles.json 與更新日期）
+    ├── knowrepo_manager.py / knowrepo-setup.js  # 私人庫的建立、還原與本機連接
     ├── local_audit.py              # 母目錄專案批次掃描與本機舊 Skills 盤點／納管／安全清理
     ├── plugin_manager.py           # 三家工具官方 Plugin CLI 橋接模組（claude / agy / codex）
-    ├── project-hub.py / .html      # 專案掛載、Skills／Bundles 與 Plugins 管理面板（port 8766）
-    ├── web_service.py              # macOS 開網址自動啟動面板與知識庫（launchd，選用）
+    ├── project-hub.py / .html      # 管理面板，也提供知識庫與便簽板的網頁和切換列（port 8766）
+    ├── live_server.py              # 改過程式後，重新整理頁面就換成新版
+    ├── web_service.py              # macOS 開網址自動啟動（launchd，由 .command 裝好）
     ├── setup_links.py              # 跨平台核心掛載腳本（symlink + agy .agent/skills 實體同步）
     ├── validate_repo.py            # 本機與 CI 規範驗證腳本
     └── setup-links.sh              # Shell 薄外殼
@@ -121,15 +124,18 @@ CapaRepo/
 ## 給新使用者的 3 分鐘快速上手
 
 ### 1. 直接開箱使用（不需建立私人知識庫也能用）
+
+公版目前只附 [`eso-knowledge-author`](skills/eso-knowledge-author/SKILL.md)，掛載 `default` 時會一起載入。`company`、`marketing`、`blender` 和 `photo` 保留空白分組。需要其他技能時，可從「Skills 與 Bundles」匯入，再加入自己的分組。
+
 1. Clone 本儲存庫：
    ```bash
    git clone https://github.com/esobrolife/CapaRepo.git
    ```
-2. 啟動管理面板：
-   * **macOS**：雙擊 `開啟專案掛載管理.command`
-   * **Windows**：雙擊 `開啟專案掛載管理.bat`
-   * **Linux / 終端機**：`python3 scripts/project-hub.py`
-   * **macOS 免啟動（選用）**：執行一次 `python3 scripts/web_service.py install`，之後直接開 `http://127.0.0.1:8766/`（有 `KnowRepo` 時還有 `http://127.0.0.1:8765/`）就會自動啟動，閒置 30 分鐘自動結束，重新開機後仍有效。移動儲存庫後要重跑一次，不需要時改用 `uninstall`。
+2. 啟動管理面板，需要 [Python](https://www.python.org/downloads/) 3.9 以上（指令叫 `python3` 或 `python` 都可以，啟動檔會自己找。下文的指令以 `python3` 為例，只有 `python` 時請換掉）：
+   * **macOS**：雙擊一次 `開啟專案掛載管理.command`，會設定好並開啟網頁。之後直接開 `http://127.0.0.1:8766/` 即可，重新開機後也一樣。第一次可能跳出背景項目通知，或詢問能否讀取這個資料夾，請允許。移動儲存庫後再雙擊一次。
+   * **Windows**：每次開機後先雙擊 `開啟專案掛載管理.bat`，視窗開著時網址都能用。
+   * **Linux / 終端機**：執行 `python3 scripts/project-hub.py`，視窗開著時網址都能用。
+   * **關閉 macOS 的自動啟動**：切換頁首的「開機後自動啟動」。關掉後目前照常能用，重新開機後要先雙擊一次，之後雙擊也不會自己打開。服務平常不佔資源，開網址才啟動，閒置 30 分鐘自動結束。要完全移除時執行 `python3 scripts/web_service.py uninstall`。
 3. 在「AI 自動讀取 CapaRepo 規則」中，為常用工具按「啟用自動讀取」。若只需要通用規則，開新對話即可。
 4. 需要各專案的技能與補充規則時，依畫面 3 步驟完成收編與掛載。
    * **① 批次建立專案清單**：點 **「🔎 掃描母資料夾加入專案」** 選你的開發總目錄，自動找出全部 Git 專案（並標註內含多少本地 Skills），勾選一次加入。
@@ -139,20 +145,36 @@ CapaRepo/
 
 > **使用小提醒**：只要在面板進行「掛載／切換 Bundle、增刪 Skill、或 Plugin ON／OFF 開關」，回到對應 Coding Agent **開一個新 Session** 即可完整生效。
 
-### 2. 想建立屬於自己的 Private 知識庫（`KnowRepo`）？
-如果你想搭配獨立的私有互動知識庫並將專案清單／個人 Bundles 納入私人版控（既有的 `.local-*.json` 會在接上後自動合併繼承，不會遺失設定）：
+### 2. 設定 KnowRepo（選用）
 
-1. 在 `CapaRepo` 目錄下啟動你的 Coding Agent（Codex / agy / Claude Code）。
-2. 直接貼上以下提示詞給 Agent：
-   > 請閱讀 `docs/rules/base.md` 與 `knowledge/30-resources/capa-system-guide/note.md`，幫我在 `CapaRepo` 同層建立一個獨立的 Private Git Repo `KnowRepo`（含互動閱讀入口 `index.html`、`shared/` 樣式與本地 Chart.js、`scripts/build-index.py`、`export-public.py`、`serve.py`、啟動檔與 `private-config/`、`private-skills/`），並幫我設定好本機的 `CapaRepo/.local.env`。
+第一次開啟管理面板，或點頁首的「知識庫」「便簽板」，在提示裡按 **啟用 KnowRepo**。需要 [Git](https://git-scm.com/downloads)。建立與還原也需要 [GitHub CLI](https://cli.github.com/)，尚未登入時按「登入 GitHub」，到瀏覽器貼上剪貼簿中的一次性代碼完成授權。
+
+| 你的狀況 | 選擇 | 確認後會做什麼 |
+| --- | --- | --- |
+| 第一次使用 | 建立全新 KnowRepo | 在目前 GitHub 個人帳號建立 Private 儲存庫，確認可見度後只推送空白知識庫、便簽板、通用程式和預設分組。 |
+| 換電腦 | 從 GitHub 還原 | 依名稱下載自己帳號下的私人庫。還原後請核對專案路徑，按需要重新掛載並安裝 Plugin。 |
+| 已經有本機副本 | 連接本機 KnowRepo | 選取 Git 根目錄即可，離線也能使用。面板會執行該庫的知識庫程式，只連接信任的來源。 |
+
+建立與還原都會使用與 CapaRepo 同層的 `KnowRepo/`，不覆蓋既有目錄。確認前請核對帳號與位置。接上後，面板會更新本機 `.local.env`，合併本機專案清單、個人分組和外部 Skill 來源。詳見 [KnowRepo 說明](templates/knowrepo/README.md)。
+
+選「稍後再說」後仍可使用掛載管理。已連接時，可從 **私人庫連接** 查看 GitHub 可見度、開啟資料夾或切換本機副本。若建立途中斷線，先核對遠端和本機資料夾。有完整本機副本就直接連接，只有遠端完成時選還原。
+
+### 3. 備份和公開文章（選用）
+
+| 知識庫操作 | 會發生什麼 |
+| --- | --- |
+| 備份至 GitHub | 核對帳號與私人庫後，提交 KnowRepo 內所有未忽略的變更，連同本機未推送的提交推到自己的 Private 儲存庫。需使用 main，且 origin 與推送目的地相同。 |
+| 發布變更 | 勾選要發布、更新或撤下的文章，啟用 Pages 之前也可先在本機預覽單篇或整站。未勾選的項目保留原來的線上版本。發布不會代為備份原稿。 |
+| 查看網站 | 開啟自己的 Pages。尚未啟用時先進入設定。 |
+
+第一次發布請核對 GitHub CLI 登入帳號和網址。確認後，面板會沿用或建立個人帳號下的 CapaRepo 公開 Fork，啟用 Actions 與 Pages，並驗證空白網站或接回原有網站。不會更改本機 origin。若 GitHub 要求本人允許 Actions，依提示完成再試。現有同名非 Fork、自訂網域和非 main 預設分支不會自動改寫。
+
+- **挑選文章**。卡片切為公開後，新的文章顯示「待發布」。已上線文章的 HTML、附件或公開索引欄位變動時顯示「待更新」。切回私人或移除原稿後顯示「待撤下」。撤下要在「發布變更」勾選並確認才生效，原稿可留在 KnowRepo。只修改 Markdown 內文時也要更新 HTML。
+- **確認內容**。本機組裝整個網站，包含閱讀器、公開索引、文章的 index.html 和 assets 內支援的圖片、字型、CSS 與 JS。檔案即使沒被 HTML 引用也可能公開。請勿放入私人附件。站點解壓後上限為 95 MiB。便簽、note.md、私人設定與技能不會打包。
+- **發布與還原**。本機上傳網站壓縮檔至暫存的 GitHub Release 草稿。Actions 核對檔案後部署至 Pages，面板檢查線上版本並清理草稿。文章不會寫入 Git 分支。請定期備份 KnowRepo 的 private-config/publishing.json 與 published-site.zip。換機、快照損壞或網站已在別處更新時，按「重新連接」取得最新版本再選擇。
+- **既有官方網站移轉**。舊版網站仍從 main 根目錄發布時，先單獨將 [發布流程](.github/workflows/publish-pages.yml) 放上 main，保留原網站檔案。用新版面板接回原有文章，核對篇數並成功部署新版網站後，再推送移除舊網站目錄的變更。不要直接以空白範本覆蓋線上內容。
 
 ---
-
-## 照片工具的本機設定
-
-`photo-grader` 會從 `PATH` 尋找 `rawtherapee-cli`。若要指定執行檔或照片目錄，可將技能目錄中的 `config.example.toml` 複製為 `config.toml` 後修改。已有個人設定時請保留原檔。
-
-`photo-grader` 與 `photo-toolkit` 各自的 `config.toml` 和共用的 `skills/config.toml` 僅供本機使用。公版只收錄範本。
 
 ## 終端機掛載與驗證指令（選用）
 

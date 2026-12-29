@@ -1,0 +1,9 @@
+.DS_Store
+Thumbs.db
+__pycache__/
+*.tmp
+*.swp
+.env
+.local.env
+/private-skills/config.toml
+/private-skills/*/config.toml

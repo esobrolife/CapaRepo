@@ -71,15 +71,16 @@ class ValidateRepoTests(unittest.TestCase):
         self.write("image.png", b"\x89PNG\0" + LOCAL_PATH.encode())
         self.check(0)
 
-    def test_only_public_notes_may_enter_the_public_library(self):
-        note = "knowledge/10-areas/topic/note.md"
-        self.write(note, NOTE.format("visibility: public"))
+    def test_knowledge_data_stays_in_knowrepo(self):
         self.write("docs/note.md", NOTE.format("visibility: private"))
+        self.write("templates/knowrepo/index.html", "<body>reader")
         self.check(0)
-        for field in ("visibility: private", "tags: []"):
-            with self.subTest(field=field):
-                self.write(note, NOTE.format(field))
-                self.assertIn(note, self.check(1))
+        for name in ("knowledge/10-areas/topic/note.md", "knowledge/index.html",
+                     "templates/knowrepo/30-resources/topic/note.md", "templates/knowrepo/manifest.js",
+                     "templates/knowrepo/00-inbox/board/notes.json", "private-config/published-site.zip"):
+            with self.subTest(name=name):
+                self.write(name, NOTE.format("visibility: public"))
+                self.assertIn(name, self.check(1))
 
     def test_credential_files_are_blocked_but_examples_are_allowed(self):
         self.write(".env.example", "KEY=")

@@ -35,12 +35,8 @@
 - **數據視覺化**：有統計數據或比較結論時，優先使用本地版 Chart.js（`shared/vendor/chart.umd.min.js`）製作圖表，搭配結構化表格與列表，確保 **100% 離線可瀏覽**。
 - **互動元件**：遇到適合參數試算或情境模擬的主題（例如 EPS × PE 試算股價、報酬率試算、方案比較），主動在 `index.html` 加入原生 HTML/JS 互動元件（如 `<input type="range">` 滑桿即時連動計算結果），並於 Frontmatter 標記 `interactive: true`。
 
-## 4 自動更新總覽入口、公開同步與漸進式揭露
-- 每次新增、修改、搬移或刪除知識後，確認知識庫與公庫目錄均有效。匯出會重建目的分類目錄，先保護未保存的更動，必要時用全新隔離目錄預演。確認後執行下列命令。
-  ```bash
-  python3 "${KNOWLEDGE_DIR:?}/scripts/build-index.py" &&
-  python3 "${KNOWLEDGE_DIR:?}/scripts/export-public.py" "${CAPA_REPO_DIR:?}/knowledge"
-  ```
-  核對總覽入口資料 `manifest.js`、純文字索引 `_index.md`，以及將標記 `visibility: public` 的知識同步至 `CapaRepo/knowledge/`。
-- 使用者亦可在瀏覽器透過 `開啟知識庫.command` 打開總覽頁，直接點擊卡片上的「公開／私人」開關一鍵切換並自動同步。
+## 4 更新私人索引與管理發布
+- 每次新增、修改、搬移或刪除知識後，核對私人庫位置，執行 `python3 "${KNOWLEDGE_DIR:?}/scripts/build-index.py"`。確認 `manifest.js` 及 `_index.md` 指向正確的原稿與網頁。不要把文章複製到公庫。
+- 新筆記預設私人。更新既有文章保留原可見度，除非使用者要求變更。`visibility: public` 是本機的公開意願。撰寫或更新文章不授權提交、推送或發布。
+- 知識庫的「備份至 GitHub」會提交並推送私人庫。「發布變更」會在本機組裝所選網頁與附件，確認後才部署。未選項目保留上次網站內容。撤下文章時切為私人，再選擇該項並確認發布。公開文章的 `assets/` 只放可以對外提供的檔案。
 - **漸進式檢索**：日常寫程式不預設載入整個知識庫；需要查詢知識時，先讀 `${KNOWLEDGE_DIR}/_index.md` 定位，再只讀取需要的 `note.md`。

@@ -1,0 +1,48 @@
+#publishBtn, #pubDialog .primary { background:#245bc5; color:white; border:1px solid #245bc5; }
+#publishBtn:hover, #pubDialog .primary:hover { background:#194aac; }
+#publicLink { color:var(--accent-text); text-decoration:none; }
+#pubDialog { width:min(550px,calc(100vw - 24px)); max-height:88dvh; padding:0;
+  border:1px solid var(--border); border-radius:18px; background:var(--surface);
+  color:var(--text); box-shadow:0 20px 60px #02061740; overflow-wrap:anywhere; }
+#pubDialog::backdrop { background:rgb(15 23 42 / 48%); backdrop-filter:blur(3px); }
+#pubDialog[open] { display:flex; flex-direction:column; }
+#pubDialog header, #pubDialog footer { padding:16px 21px; display:flex; gap:10px;
+  align-items:center; justify-content:space-between; flex-wrap:wrap; }
+#pubDialog header { border-bottom:1px solid var(--border); }
+#pubDialog h2 { font-size:1.08rem; margin:0; outline:none; }
+#pubDialog footer { border-top:1px solid var(--border); justify-content:flex-end; }
+#pubDialog footer:empty { display:none; }
+#pubDialog button, #pubDialog .link { cursor:pointer; color:inherit; background:var(--surface);
+  border-radius:9px; font:inherit; font-weight:600; font-size:.86rem;
+  border:1px solid var(--border); padding:8px 12px; text-decoration:none; }
+#pubDialog button:enabled:hover, #pubDialog .link:hover { border-color:var(--accent); }
+#pubDialog button:disabled { opacity:.56; cursor:default; }
+#pubDialog #pubClose { border:0; padding:5px; }
+#pubDialog section { overflow:auto; padding:18px 22px; font-size:.92rem; }
+#pubDialog p { margin:0 0 12px; }
+#pubDialog small { color:var(--text-muted); display:block; line-height:1.6; }
+#pubDialog .target { background:var(--surface-muted); border-radius:10px; padding:12px; margin-bottom:12px; }
+#pubDialog strong { font-size:.94rem; }
+#pubDialog .choice { display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--border); padding:12px 0; }
+#pubDialog label { display:flex; align-items:center; flex:1; gap:9px; cursor:pointer; }
+#pubDialog input { flex-shrink:0; width:17px; height:17px; margin:0; accent-color:var(--accent); }
+#pubDialog .text { border:0; padding:5px; font-size:.8rem; color:var(--accent-text); }
+#pubDialog #pubCount { margin:14px 0 0; font-weight:600; }
+#pubDialog #pubError { margin:12px 0 0; color:#b42318; }
+[data-theme=dark] #pubDialog #pubError { color:#ffb4a8; }
+.pub-state { display:inline-flex; align-items:center; gap:6px; font-size:.77rem;
+  font-weight:600; color:var(--text-muted); white-space:nowrap; }
+.pub-state::before { content:""; border-radius:100%; width:7px; height:7px; background:#94a3b8; }
+.pub-state.add::before { background:#e38a15; }
+.pub-state.remove::before { background:#e34a46; }
+.pub-state.update::before { background:#3981ed; }
+.pub-state.published::before { background:#18a476; }
+@media (max-width:600px) {
+  .topbar-inner { flex-wrap:wrap; padding-block:10px; gap:8px; }
+  .topbar-actions { gap:6px; }
+  .topbar-actions .sync-btn, .topbar-actions .theme-btn { font-size:.76rem; padding:6px 9px; }
+  #pubDialog section { padding:14px; }
+  #pubDialog header, #pubDialog footer { padding:12px 14px; }
+  #pubDialog .choice { display:grid; grid-template-columns:1fr auto; }
+  #pubDialog label { grid-column:1/-1; }
+}

@@ -31,9 +31,8 @@ description: 將討論結果、研究筆記、技術指南或數據分析整理�
    - 頂部放置返回總覽入口按鈕（`../../index.html`）。
    - 有圖檔時直接嵌入 `./assets/...`；有數據比較時使用本地版 `shared/vendor/chart.umd.min.js` 繪製圖表並搭配表格。
    - 適合參數試算的主題（如估值滑桿、情境模擬），主動加入原生 HTML/JS 互動元件，並將 Frontmatter 的 `interactive` 設為 `true`。
-4. **同步總覽、索引及本機公開副本**。僅在已設定的知識庫執行一次。以下變數使用前面核對的目錄，不要執行整份設定檔。先依現行規則確認目的地與未保存變更。匯出會重建目的分類資料夾，若可能誤刪內容，先在新的隔離目錄驗證。
+4. **更新私人索引**。僅在已設定的知識庫執行。使用先前核對的目錄，勿執行整份設定檔。
    ```bash
-   python3 "${KNOWLEDGE_DIR:?}/scripts/build-index.py" &&
-   python3 "${KNOWLEDGE_DIR:?}/scripts/export-public.py" "${CAPA_REPO_DIR:?}/knowledge"
+   python3 "${KNOWLEDGE_DIR:?}/scripts/build-index.py"
    ```
-   確認索引和 `manifest.js` 指向正確的雙檔，公開副本僅含核准公開的內容。同步本機副本不授權推送或發布。
+   確認 `_index.md` 和 `manifest.js` 指向正確的雙檔。不把原稿、附件或網站副本寫入 CapaRepo。公開文章的 `assets/` 只放可對外提供的檔案。更新文章不授權備份、推送或發布。需要上線或撤下時，從知識庫的「發布變更」逐篇核對。

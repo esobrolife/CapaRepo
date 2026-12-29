@@ -12,7 +12,7 @@ CapaRepo 自動化規範檢查腳本（供本機與 GitHub Actions CI 共用）�
      - 禁止目錄內出現巢狀重複的 SKILL.md
   4. bundles.json 結構合法，且所有參照的 Skill 皆存在於 skills/<skill>/
   5. scripts/*.py 語法編譯通過
-  6. knowledge/ 內的 note.md 皆標示 visibility: public
+  6. 公庫不收錄知識文章、私人索引或發布快照
 退出碼：0 通過，1 違規，2 缺少工具或必要輸入而未完成
 """
 
@@ -99,7 +99,7 @@ def check_tracked_hygiene(tracked: list[Path], errors: list[str]) -> None:
         parts = set(rel.parts)
         if parts & FORBIDDEN_PATH_PARTS:
             errors.append(f"[禁推目錄] {rel.as_posix()}")
-        if rel.name in FORBIDDEN_FILENAMES or rel.as_posix() in LOCAL_PHOTO_CONFIGS:
+        if rel.name in FORBIDDEN_FILENAMES or rel.as_posix() in LOCAL_PHOTO_CONFIGS or rel.match(".local-*.json.migrated.*"):
             errors.append(f"[禁推檔案] {rel.as_posix()}")
         if CREDENTIAL_FILES.fullmatch(rel.name):
             errors.append(f"[憑證檔] {rel.as_posix()}（請移出版控並改用環境變數，若曾推送須更換憑證）")
@@ -131,14 +131,12 @@ def check_local_paths(tracked: list[Path], errors: list[str]) -> None:
 def check_public_notes(tracked: list[Path], errors: list[str]) -> None:
     for p in tracked:
         rel = p.relative_to(ROOT)
-        if rel.parts[0] != "knowledge" or p.name != "note.md" or not p.is_file():
+        if not p.is_file():
             continue
-        visibility = parse_frontmatter(p.read_text(encoding="utf-8")).get("visibility", "")
-        if visibility.lower() != "public":
-            errors.append(
-                f"[非公開筆記] {rel.as_posix()} 的 visibility 為 '{visibility or '未填'}'"
-                "（請從公庫移除，確認要公開時改私庫原稿再匯出）"
-            )
+        template = rel.parts[:2] == ("templates", "knowrepo")
+        if (rel.parts[0] == "knowledge" or p.name == "published-site.zip"
+                or (template and p.name in {"note.md", "manifest.js", "_index.md", "notes.json", "publishing.json"})):
+            errors.append(f"[知識庫資料] {rel.as_posix()} 請將文章、索引和發布紀錄保留在 KnowRepo。")
 
 
 def check_skills(errors: list[str]) -> set[str]:

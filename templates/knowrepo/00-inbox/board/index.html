@@ -1,0 +1,1326 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>便簽板</title>
+<link rel="icon" href="data:,">
+<script>
+/* 深淺色與掛載管理、知識庫共用同一個設定，沒選過就跟著系統 */
+(() => {
+  const system = matchMedia('(prefers-color-scheme: dark)');
+  const apply = () => {
+    let saved = null;
+    try { saved = localStorage.getItem('capa-knowledge-theme'); } catch { /* storage unavailable */ }
+    document.documentElement.dataset.theme = saved || (system.matches ? 'dark' : 'light');
+  };
+  apply();
+  system.addEventListener('change', apply);
+  addEventListener('storage', apply);
+})();
+</script>
+<style>
+/* Tokens: the board is a cutting mat, notes are the only colourful objects on it. */
+:root {
+  color-scheme: light;
+  --mat: #b7c8bf;
+  --grid-minor: rgba(255, 255, 255, .26);
+  --grid-major: rgba(255, 255, 255, .6);
+  --bar: #eef2f0;
+  --bar-line: #bccac3;
+  --ink: #16231e;
+  --ink-2: #4a5a53;
+  --hover: rgba(22, 35, 30, .08);
+  --primary: #173f34;
+  --on-primary: #fff;
+  --focus: #1450d2;
+  --warn: #8a2a12;
+  --panel: #fbfcfb;
+  --card: #fafcfc;
+  --rule: rgba(70, 120, 170, .2);
+  --note-ink: #1c211d;
+  --tick: #fff;
+  --note-ink-2: #48504a;
+  --strip: rgba(40, 30, 0, .075);
+  --drop: 30, 50, 42;
+  --font: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --digits: "DIN Alternate", "Bahnschrift", "PingFang TC", system-ui, sans-serif;
+}
+[data-color=yellow] { --paper: #f8e27c; --deep: #b48c00; }
+[data-color=pink]   { --paper: #f6b9c8; --deep: #c2486c; }
+[data-color=blue]   { --paper: #abd2ef; --deep: #2b73ad; }
+[data-color=green]  { --paper: #bbdfa9; --deep: #46873a; }
+[data-color=purple] { --paper: #cfc0ec; --deep: #7554bd; }
+[data-color=gray]   { --paper: #d8dddc; --deep: #6d7a79; }
+[data-theme=dark] {
+  color-scheme: dark;
+  --mat: #1c2b27;
+  --grid-minor: rgba(200, 235, 220, .045);
+  --grid-major: rgba(200, 235, 220, .12);
+  --bar: #13201c;
+  --bar-line: #2d403a;
+  --ink: #e5eeea;
+  --ink-2: #a5b6af;
+  --hover: rgba(229, 238, 234, .1);
+  --primary: #a3d4c1;
+  --on-primary: #0f231c;
+  --focus: #8fbaff;
+  --warn: #ffb59e;
+  --panel: #182622;
+  --card: #36413e;
+  --rule: rgba(160, 200, 230, .13);
+  --note-ink: #f2f1e8;
+  --tick: #1a2522;
+  --note-ink-2: #c9cbc1;
+  --strip: rgba(255, 255, 255, .07);
+  --drop: 0, 0, 0;
+}
+[data-theme=dark] [data-color=yellow] { --paper: #655821; --deep: #d3b544; }
+[data-theme=dark] [data-color=pink]   { --paper: #6b3b4a; --deep: #e58aa5; }
+[data-theme=dark] [data-color=blue]   { --paper: #2e5070; --deep: #7bb6e4; }
+[data-theme=dark] [data-color=green]  { --paper: #3d5a37; --deep: #93c884; }
+[data-theme=dark] [data-color=purple] { --paper: #50446f; --deep: #b39de8; }
+[data-theme=dark] [data-color=gray]   { --paper: #4a5150; --deep: #a5b1af; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; flex-direction: column;
+  overflow: hidden; overscroll-behavior: none;
+  font: 14px/1.5 var(--font); color: var(--ink); background: var(--mat);
+  -webkit-text-size-adjust: 100%;
+}
+button, input, textarea { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Top bar */
+#bar {
+  flex: none; display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap;
+  padding: 8px 14px; background: var(--bar); border-bottom: 1px solid var(--bar-line); z-index: 5;
+}
+#bar h1 { margin: 0; font-size: 16px; font-weight: 600; }
+.search { position: relative; flex: 0 1 260px; min-width: 150px; }
+.search .ico { position: absolute; left: 9px; top: 9px; width: 16px; height: 16px; color: var(--ink-2); pointer-events: none; }
+.search input {
+  width: 100%; height: 34px; padding: 0 10px 0 32px;
+  border: 1px solid var(--bar-line); border-radius: 4px; background: var(--panel);
+}
+.search input::placeholder { color: var(--ink-2); opacity: 1; }
+#filters { display: flex; gap: 2px; }
+#filters button { height: 34px; padding: 0 10px; color: var(--ink-2); white-space: nowrap; border-bottom: 2px solid transparent; border-top: 2px solid transparent; }
+#filters button:hover { color: var(--ink); }
+#filters button[aria-pressed=true] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+#filters .n { margin-left: 5px; font-family: var(--digits); font-size: 13px; font-weight: 400; }
+.actions { display: flex; gap: 8px; margin-left: auto; }
+.btn {
+  height: 34px; padding: 0 13px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--bar-line); border-radius: 4px; background: var(--panel); white-space: nowrap;
+}
+.btn:hover:not(:disabled) { border-color: var(--ink-2); }
+.btn.main { background: var(--primary); border-color: var(--primary); color: var(--on-primary); font-weight: 600; }
+.btn.main:hover { filter: brightness(1.12); }
+
+#banner { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: var(--ink); color: var(--bar); z-index: 4; cursor: default; }
+#banner button { text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+
+/* Board */
+#board {
+  position: relative; flex: 1; min-height: 0; overflow: hidden; overflow: clip;
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+  background-color: var(--mat);
+}
+#board.panning { cursor: grabbing; }
+#world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; --k: 1; --inv: 1; }
+#empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 24px; text-align: center; pointer-events: none; }
+#empty p { margin: 0; max-width: 32em; }
+#empty .lead { font-size: 18px; font-weight: 600; }
+
+/* Notes, shared skeleton. ID and status always sit together in the top-left corner. */
+.note {
+  position: absolute; left: 0; top: 0; display: flex; flex-direction: column;
+  color: var(--note-ink); cursor: grab; outline: none;
+}
+.note.dragging { cursor: grabbing; }
+#world.gliding .note { transition: transform .28s cubic-bezier(.2, .7, .3, 1); }
+.head { position: relative; flex: none; display: flex; align-items: center; gap: calc(4px * var(--k)); height: calc(34px * var(--k)); padding: 0 calc(6px * var(--k)); }
+.nid {
+  height: calc(28px * var(--k)); padding: 0 calc(5px * var(--k)); border-radius: 3px;
+  font: 700 calc(21px * var(--k))/1 var(--digits); letter-spacing: .01em; white-space: nowrap;
+}
+.nid:hover { background: var(--note-ink); color: var(--paper); }
+.nid.ok { font: 600 calc(14px * var(--k))/1 var(--font); }
+.st {
+  display: inline-flex; align-items: center; gap: 4px; height: calc(24px * var(--k)); padding: 0 calc(7px * var(--k)) 0 calc(5px * var(--k));
+  border-radius: 99px; font-size: 12.5px; white-space: nowrap;
+}
+.st .ico { width: calc(15px * var(--k)); height: calc(15px * var(--k)); }
+.st:hover { background: var(--strip); }
+.note[data-status=doing] .st { background: var(--note-ink); color: var(--paper); font-weight: 600; }
+.sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.ttl { margin: 0; flex: none; font-size: 15.5px; line-height: 22px; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.bd { flex: 1 1 0; min-height: 0; margin: 0; line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; }
+.note.more .bd { -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
+.note.end .bd { -webkit-mask-image: none; mask-image: none; }
+.last { flex: none; margin: 0; font-size: 12.5px; line-height: 18px; color: var(--note-ink-2); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.last b { color: var(--note-ink); font-weight: 600; }
+.foot { flex: none; display: flex; align-items: baseline; gap: 10px; font-size: 12px; line-height: 18px; color: var(--note-ink-2); white-space: nowrap; overflow: hidden; }
+.foot .proj { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.foot .time { margin-left: auto; }
+.note[data-status=done] :is(.ttl, .bd, .last) { opacity: .68; }
+.note[data-status=done] .ttl { text-decoration: line-through; text-decoration-thickness: 1px; }
+
+/* Yours: a torn-off square sticky. Glue strip on top, bottom edge lifting off the mat. */
+.note.me { background: linear-gradient(var(--strip) calc(34px * var(--k)), transparent 0), var(--paper); border-bottom-right-radius: 54px 7px; box-shadow: 0 1px 1px rgba(var(--drop), .22), 0 16px 13px -11px rgba(var(--drop), .5); }
+.note.me .sheet { padding: 9px 13px 9px; gap: 3px; }
+
+/* Agent's: an index card with a filing tab, header rule and ruled lines, lying flat. */
+.note.ai .head { align-self: flex-start; max-width: 100%; padding-right: calc(8px * var(--k)); background: var(--paper); border-radius: 5px 5px 0 0; box-shadow: 0 0 2px rgba(var(--drop), .4); }
+.note.ai .sheet { background: var(--card); border-radius: 0 4px 4px 4px; box-shadow: 0 1px 2px rgba(var(--drop), .45); padding: 0 0 7px; }
+.note.ai .ttl { padding: 8px 14px 6px; border-bottom: 2px solid var(--deep); -webkit-line-clamp: 2; line-clamp: 2; }
+.note.ai .bd { padding: 0 14px; background: repeating-linear-gradient(transparent 0 21px, var(--rule) 21px 22px) local; }
+.note.ai .last { margin: 5px 14px 0; }
+.note.ai .foot { padding: 3px 14px 0; }
+
+.note.sel { outline: calc(2px * var(--inv)) solid var(--note-ink); outline-offset: calc(3px * var(--inv)); }
+.note:focus-visible { outline: calc(3px * var(--inv)) solid var(--focus); outline-offset: calc(3px * var(--inv)); }
+.note.dim { opacity: .13; pointer-events: none; }
+.note.arrive { animation: arrive .45s cubic-bezier(.2, .8, .3, 1); }
+.note.touched .sheet::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--deep); opacity: 0; animation: touched 1.6s ease-out; }
+@keyframes arrive { from { opacity: 0; scale: 1.12; } }
+@keyframes touched { 0%, 30% { opacity: .3; } }
+
+/* Far away only the ID, status and title need to survive. */
+#world.far .note:not(.editing) :is(.last, .foot, .st span) { display: none; }
+#world.far .note:not(.untitled) .bd { display: none; }
+#world.far .note:not(.editing) .sheet { overflow: hidden; padding: 0; }
+#world.far :is(.ttl, .untitled .bd) { flex: 0 1 auto; min-height: 0; padding: calc(4px * var(--k)) calc(5px * var(--k)); font-size: calc(12.5px * var(--k)); line-height: 1.3; font-weight: 600; border: 0; background: none; -webkit-mask-image: none; mask-image: none; }
+#world.far .head { gap: 0; padding: 0 calc(3px * var(--k)); overflow: hidden; }
+#world.far .nid { padding: 0 calc(3px * var(--k)); }
+#world.far .st { padding: 0 calc(3px * var(--k)); }
+#world.far .st .ico { width: calc(12px * var(--k)); height: calc(12px * var(--k)); }
+
+/* Unsaved strip */
+.alert { flex: none; display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; margin-top: 5px; padding: 5px 10px; background: var(--note-ink); color: var(--card); font-size: 12.5px; }
+.note.me .alert { margin: 5px -13px -9px; border-bottom-right-radius: 54px 7px; }
+.note.ai .alert { margin-bottom: -7px; }
+.alert button { text-decoration: underline; text-underline-offset: 3px; font-weight: 600; min-height: 24px; }
+.saving { color: var(--note-ink-2); opacity: 0; animation: late .1s .5s forwards; }
+@keyframes late { to { opacity: 1; } }
+
+/* In-place editor */
+.note.editing { cursor: auto; min-width: 240px; min-height: 210px; }
+.editor { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; user-select: text; -webkit-user-select: text; }
+.note.ai .editor { padding: 5px 9px 0; }
+.note.me .editor { margin: -5px -5px 0; }
+.editor :is(input, textarea) { width: 100%; border: 0; border-radius: 2px; background: var(--strip); padding: 4px 6px; outline-offset: 0; touch-action: auto; }
+.editor input { font-weight: 600; font-size: 15.5px; line-height: 22px; }
+.editor textarea { flex: 1; min-height: 40px; resize: none; line-height: 22px; }
+.editor ::placeholder { color: var(--note-ink-2); opacity: 1; font-weight: 400; }
+.editor .row { display: flex; align-items: center; gap: 12px; font-size: 12.5px; min-height: 28px; }
+.editor .row button { min-height: 28px; white-space: nowrap; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.editor .hint { margin-left: auto; color: var(--note-ink-2); text-align: right; line-height: 1.3; }
+
+/* Resize handles keep a constant on-screen size */
+.rz { position: absolute; --z: calc(10px * var(--inv)); }
+.rz[data-d=n], .rz[data-d=s] { left: 0; right: 0; height: var(--z); cursor: ns-resize; }
+.rz[data-d=e], .rz[data-d=w] { top: 0; bottom: 0; width: var(--z); cursor: ew-resize; }
+.rz[data-d*=n] { top: calc(-.8 * var(--z)); } .rz[data-d*=s] { bottom: calc(-.6 * var(--z)); }
+.rz[data-d*=w] { left: calc(-.8 * var(--z)); } .rz[data-d*=e] { right: calc(-.6 * var(--z)); }
+.rz[data-d=nw], .rz[data-d=se] { width: calc(1.6 * var(--z)); height: calc(1.6 * var(--z)); cursor: nwse-resize; }
+.rz[data-d=ne], .rz[data-d=sw] { width: calc(1.6 * var(--z)); height: calc(1.6 * var(--z)); cursor: nesw-resize; }
+.rz[data-d=se]::after { content: ""; position: absolute; right: calc(8px * var(--inv)); bottom: calc(8px * var(--inv)); width: calc(9px * var(--inv)); height: calc(9px * var(--inv)); border: solid var(--note-ink); border-width: 0 calc(2px * var(--inv)) calc(2px * var(--inv)) 0; opacity: 0; }
+.note:is(:hover, .sel) .rz[data-d=se]::after { opacity: .6; }
+.note.editing .rz { display: none; }
+@media (pointer: coarse) {
+  .rz:not([data-d=se]) { display: none; }
+  .rz[data-d=se] { width: calc(40px * var(--inv)); height: calc(40px * var(--inv)); }
+  .note:not(.sel) .rz { display: none; }
+  .editor :is(input, textarea) { font-size: 16px; }
+}
+
+/* Floating chrome */
+.float { position: absolute; z-index: 3; background: var(--panel); color: var(--ink); border: 1px solid var(--bar-line); border-radius: 5px; box-shadow: 0 3px 10px rgba(var(--drop), .28); cursor: default; }
+#tools { display: flex; padding: 3px; }
+#tools button, #zoom button { height: 34px; min-width: 34px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 3px; white-space: nowrap; }
+#tools button:hover:not(:disabled), #zoom button:hover, #menu button:hover { background: var(--hover); }
+#tools button:focus-visible, #zoom button:focus-visible, #menu button:focus-visible { outline-offset: -2px; }
+.swatch { width: 18px; height: 18px; background: var(--paper); border: 1px solid var(--deep); }
+#menu { z-index: 6; padding: 4px; min-width: 132px; }
+#menu button { display: flex; align-items: center; gap: 9px; width: 100%; height: 34px; padding: 0 10px; border-radius: 3px; text-align: left; }
+#menu [aria-checked=true] { font-weight: 600; }
+#menu [aria-checked=true]::after { content: "目前"; margin-left: auto; font-size: 12px; font-weight: 400; color: var(--ink-2); }
+#zoom { right: 14px; bottom: 14px; display: flex; padding: 3px; }
+#zoom .pct { font: 700 15px var(--digits); min-width: 56px; }
+#toasts { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; z-index: 7; display: flex; flex-direction: column; align-items: center; gap: 6px; width: max-content; max-width: calc(100% - 28px); pointer-events: none; }
+.toast { display: flex; align-items: center; gap: 14px; padding: 9px 14px; background: var(--ink); color: var(--bar); border-radius: 4px; pointer-events: auto; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; cursor: default; }
+.toast button { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+
+/* Full content panel */
+#detail { position: absolute; z-index: 5; top: 0; right: 0; bottom: 0; width: min(480px, 100%); display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--bar-line); box-shadow: -4px 0 14px rgba(var(--drop), .22); cursor: auto; touch-action: auto; user-select: text; -webkit-user-select: text; }
+#detail:focus { outline: none; }
+#detail header { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 18px; border-bottom: 1px solid var(--bar-line); }
+#detail h2 { margin: 0; flex: 1; min-width: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#detail h2 b { font: 700 20px var(--digits); margin-right: 8px; }
+#detail .stale { margin: 0; padding: 9px 18px; background: var(--hover); font-size: 13px; }
+#detail pre { flex: 1; margin: 0; padding: 16px 18px 32px; overflow: auto; font: 14px/1.75 var(--font); white-space: pre-wrap; overflow-wrap: anywhere; overscroll-behavior: contain; }
+.square { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 3px; }
+.square:hover { background: var(--hover); }
+
+dialog { width: min(680px, calc(100vw - 28px)); max-height: calc(100dvh - 40px); padding: 20px 22px; border: 1px solid var(--bar-line); border-radius: 6px; background: var(--panel); color: var(--ink); overflow: auto; }
+dialog::backdrop { background: rgba(10, 20, 16, .42); }
+dialog h2 { margin: 0 0 4px; font-size: 18px; }
+dialog p { margin: 0 0 14px; }
+.versions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.versions section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.versions h3 { margin: 0; font-size: 14px; }
+.versions .text { flex: 1; min-height: 90px; max-height: 300px; overflow: auto; padding: 10px 12px; border: 1px solid var(--bar-line); background: var(--bar); white-space: pre-wrap; overflow-wrap: anywhere; }
+#help dl { display: grid; grid-template-columns: max-content 1fr; gap: 7px 18px; margin: 12px 0 18px; }
+#help dt { font-weight: 600; } #help dd { margin: 0; }
+
+/* Shown instead of the board when the page cannot reach a server at all */
+#blocked { flex: 1; display: grid; place-content: center; justify-items: start; gap: 10px; padding: 32px; margin: 0 auto; max-width: 36em; }
+#blocked h2 { margin: 0; font-size: 20px; } #blocked p { margin: 0; }
+
+@media (max-width: 760px) {
+  #bar { padding: 7px 10px; gap: 4px 10px; }
+  .search { flex: 1; }
+  #filters { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  #filters button { padding: 0 9px; }
+  .actions { position: fixed; left: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 3; margin: 0; }
+  .actions .btn { height: 42px; box-shadow: 0 2px 7px rgba(var(--drop), .3); }
+  #zoom { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); }
+  #zoom .pct { min-width: 46px; padding: 0 2px; }
+  #zoom [data-a=in], #zoom [data-a=out] { display: none; }
+  #tools { left: 10px !important; right: 10px; top: auto !important; bottom: calc(62px + env(safe-area-inset-bottom)); justify-content: space-between; }
+  #tools button { height: 42px; min-width: 40px; }
+  #toasts { bottom: calc(114px + env(safe-area-inset-bottom)); }
+  .versions { grid-template-columns: 1fr; }
+  .versions .text { min-height: 60px; max-height: 24dvh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-search" viewBox="0 0 18 18"><circle cx="8" cy="8" r="5"/><path d="m12 12 4 4"/></symbol>
+  <symbol id="i-open" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6"/></symbol>
+  <symbol id="i-doing" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6"/><path d="M9 3a6 6 0 0 1 0 12z" fill="currentColor"/></symbol>
+  <symbol id="i-done" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6" fill="currentColor"/><path d="m6.3 9.2 2 2 3.6-4" stroke="var(--tick)"/></symbol>
+  <symbol id="i-archived" viewBox="0 0 18 18"><path d="M2.5 4h13v3h-13zM4 7v7.500h10V7M7.300 10h3.400"/></symbol>
+  <symbol id="i-restore" viewBox="0 0 18 18"><path d="M3.500 7.500h7a4 4 0 0 1 0 8H7M6.500 4.300 3.300 7.500l3.200 3.200"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 18 18"><path d="M6.500 6.500h8v8.500h-8zM11.500 6.500V3h-8v8.500h3"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 18 18"><path d="M4 2.500h7l3 3v10H4zM6.500 8h5M6.500 11h5"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 18 18"><path d="m3 15 .8-3.300L12 3.500l2.500 2.500-8.200 8.200z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 18 18"><path d="m4.500 4.500 9 9M13.500 4.500l-9 9"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 18 18"><path d="M9 3.500v11M3.500 9h11"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 18 18"><path d="M3.500 9h11"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 18 18"><path d="M3 6.500V3h3.500M11.500 3H15v3.500M15 11.500V15h-3.500M6.500 15H3v-3.500"/></symbol>
+</svg>
+
+<header id="bar">
+  <h1>便簽板</h1>
+  <label class="search"><span class="sr">搜尋便簽</span><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><input id="q" type="search" placeholder="搜尋 ID、內容或專案" autocomplete="off"></label>
+  <div id="filters" role="group" aria-label="依狀態篩選"></div>
+  <div class="actions">
+    <button class="btn" id="tidy" title="把看得到的便簽依狀態排整齊">整理</button>
+    <button class="btn main" id="add" title="快捷鍵 N">新增便簽</button>
+  </div>
+</header>
+
+<main id="board" aria-label="便簽板面">
+  <div id="world"></div>
+  <div id="banner" role="status" hidden><span></span><button type="button">立即重試</button></div>
+  <div id="empty" hidden><p class="lead"></p><p class="sub"></p></div>
+  <div id="tools" class="float" role="toolbar" aria-label="便簽操作" hidden>
+    <button data-a="handoff" title="複製「處理便簽 ID：標題」(C)"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg>複製交辦</button>
+    <button data-a="detail" title="看完整內容 (D)" aria-label="看完整內容"><svg class="ico" aria-hidden="true"><use href="#i-doc"/></svg></button>
+    <button data-a="edit" title="編輯 (Enter)" aria-label="編輯"><svg class="ico" aria-hidden="true"><use href="#i-edit"/></svg></button>
+    <button data-a="color" title="換顏色" aria-label="換顏色" aria-haspopup="menu"><span class="swatch"></span></button>
+    <button data-a="status" title="改狀態 (S)" aria-label="改狀態" aria-haspopup="menu"><svg class="ico" aria-hidden="true"><use href="#i-open"/></svg></button>
+    <button data-a="archive"><svg class="ico" aria-hidden="true"><use href="#i-archived"/></svg></button>
+  </div>
+  <div id="menu" class="float" role="menu" hidden></div>
+  <div id="zoom" class="float" role="group" aria-label="縮放">
+    <button data-a="out" aria-label="縮小" title="縮小 (-)"><svg class="ico" aria-hidden="true"><use href="#i-minus"/></svg></button>
+    <button data-a="reset" class="pct" title="回到 100% (0)">100%</button>
+    <button data-a="in" aria-label="放大" title="放大 (+)"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button>
+    <button data-a="fit" aria-label="看全部" title="看全部 (1)"><svg class="ico" aria-hidden="true"><use href="#i-fit"/></svg></button>
+    <button data-a="help" aria-label="操作說明" title="操作說明 (?)">?</button>
+  </div>
+  <div id="toasts" role="status" aria-live="polite"></div>
+  <aside id="detail" aria-label="便簽完整內容" tabindex="-1" hidden>
+    <header><h2><b></b><span></span></h2><button class="btn" data-a="copy">複製全文</button><button class="square" data-a="close" aria-label="關閉"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <p class="stale" hidden>便簽上的文字改過了，下方「詳細內容」可能還沒跟上，以便簽為準。</p>
+    <pre tabindex="0"></pre>
+  </aside>
+</main>
+
+<section id="blocked" hidden>
+  <h2>這個頁面要透過本機伺服器開啟</h2>
+  <p>直接打開檔案讀不到便簽。請到 KnowRepo 資料夾，雙擊「開啟便簽板.command」（Windows 用 .bat），瀏覽器會自動開到正確的位置。</p>
+</section>
+
+<dialog id="conflict" aria-labelledby="cf-title">
+  <h2 id="cf-title"></h2>
+  <p>你存檔前，這張便簽已經被改過。選一個版本留下，另一個會被取代。</p>
+  <div class="versions">
+    <section><h3>我的</h3><div class="text" data-v="mine"></div><button class="btn main" data-a="mine">保留我的</button></section>
+    <section><h3>最新的</h3><div class="text" data-v="theirs"></div><button class="btn" data-a="theirs">改用最新的</button></section>
+  </div>
+</dialog>
+
+<dialog id="help" aria-labelledby="hp-title">
+  <h2 id="hp-title">操作說明</h2>
+  <dl>
+    <dt>雙擊空白處、N</dt><dd>新增便簽</dd>
+    <dt>雙擊便簽、Enter</dt><dd>編輯，⌘/Ctrl+Enter 或點外面儲存，Esc 取消</dd>
+    <dt>點 ID</dt><dd>複製 ID</dd>
+    <dt>C、D、S、Delete</dt><dd>選取便簽後：複製交辦、看完整內容、改狀態、移除</dd>
+    <dt>方向鍵</dt><dd>移動便簽，加 Shift 移動較遠，加 Alt/⌥ 調整大小</dd>
+    <dt>Tab、句點</dt><dd>走訪便簽，按句點進入便簽的操作列</dd>
+    <dt>拖空白處、雙指捲動</dt><dd>平移板面</dd>
+    <dt>⌘/Ctrl+滾輪、雙指開合</dt><dd>縮放。0 回 100%，1 看全部</dd>
+    <dt>觸控</dt><dd>點一下選取，再拖曳移動。沒選取時單指平移</dd>
+    <dt>/</dt><dd>搜尋</dd>
+  </dl>
+  <form method="dialog"><button class="btn">關閉</button></form>
+</dialog>
+
+<template id="tpl">
+  <article class="note" tabindex="0">
+    <div class="head"><button class="nid" type="button" tabindex="-1"></button><button class="st" type="button" tabindex="-1" aria-haspopup="menu"><svg class="ico" aria-hidden="true"><use/></svg><span></span></button></div>
+    <div class="sheet">
+      <h2 class="ttl"></h2><p class="bd"></p>
+      <p class="last"><b>最近</b> <span></span></p>
+      <div class="foot"><span class="who"></span><span class="proj"></span><time class="time"></time></div>
+      <div class="alert" hidden><span></span></div>
+    </div>
+  </article>
+</template>
+
+<script>
+(() => {
+'use strict';
+
+const API = '../../api/notes';
+const POLL_MS = 2000, TIMEOUT_MS = 8000;
+const SIZE = { minW: 160, maxW: 900, minH: 120, maxH: 1200 };
+const ZOOM = { min: .1, max: 3 };
+const STATUS = { open: '待處理', doing: '進行中', done: '完成', archived: '封存' };
+const COLORS = { yellow: '黃', pink: '粉紅', blue: '藍', green: '綠', purple: '紫', gray: '灰' };
+const FILTERS = { all: '全部', open: '待處理', doing: '進行中', done: '完成', archived: '封存' };
+const DRAFT = 'knowrepo.board.draft.', VIEW = 'knowrepo.board.view', LAST_COLOR = 'knowrepo.board.color';
+const LAUNCH_HINT = `請到 KnowRepo 資料夾雙擊「開啟便簽板${/Win/.test(navigator.platform) ? '.bat' : '.command'}」`;
+
+const SAVE_KEY = matchMedia('(pointer: coarse)').matches ? '' : `${/Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl'} Enter 儲存`;
+
+const $ = (s, root = document) => root.querySelector(s);
+const board = $('#board'), world = $('#world'), tools = $('#tools'), menu = $('#menu'), detail = $('#detail');
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const same = (a, b) => String(a ?? '').trim() === String(b ?? '').trim();
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const narrow = matchMedia('(max-width: 760px)');
+
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch { /* storage unavailable */ } },
+};
+
+/* ---------- State ----------
+ * rec.server   last accepted server copy (null until a new note is created)
+ * rec.pending  content fields not confirmed yet: {fields, base, rev, state, error}
+ *              base: server value each field was changed from, so a 409 on other fields can merge
+ *              state: queued | saving | failed | conflict | draft
+ * rec.edit     open editor: {title, body, rev, base}
+ * rec.lay      layout on screen, layDirty until the server confirms it
+ */
+const recs = new Set();
+const byId = new Map(), byEl = new WeakMap();
+let tick = 0;              // orders requests against applied data
+let snapVersion = null;    // version of the last full snapshot, used for ?since=
+let loaded = false, online = null;
+let sel = null, editing = null, gesture = null;
+let filter = 'all', query = '';
+const V = { x: 40, y: 40, s: 1 };
+let box = { left: 0, top: 0, width: 1, height: 1 };
+
+function newRec(init) {
+  const el = $('#tpl').content.firstElementChild.cloneNode(true);
+  for (const d of ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se']) {
+    const h = document.createElement('div');
+    h.className = 'rz'; h.dataset.d = d; el.append(h);
+  }
+  const rec = { id: '', key: '', server: null, ver: -1, tick: 0, pending: null, edit: null,
+    lay: null, laySeq: 0, layDirty: false, layBusy: false, layFail: false, el, ...init };
+  recs.add(rec); byEl.set(el, rec);
+  if (rec.id) byId.set(rec.id, rec);
+  return rec;
+}
+function dropRec(rec) {
+  recs.delete(rec); if (rec.id) byId.delete(rec.id);
+  if (sel === rec) sel = null;
+  if (editing === rec) editing = null;
+  rec.el.remove(); unpersist(rec); refresh();
+}
+function shown(rec) {
+  return { id: '', title: '', body: '', author: 'me', status: 'open', color: rec.newColor || 'yellow', project: '', last: '',
+    ...rec.server, ...rec.pending?.fields };
+}
+const isBusy = rec => rec.edit || rec.pending || (gesture && gesture.rec === rec);
+const nameOf = rec => rec.id || '新便簽';
+
+/* ---------- Drafts survive reloads ---------- */
+let warnedStorage = false;
+function persist(rec) {
+  const key = DRAFT + (rec.key || rec.id);
+  if (!rec.pending && !rec.edit && !(rec.layDirty && rec.layFail)) return store.del(key);
+  const ok = store.set(key, { v: 1, id: rec.id, key: rec.key, base: rec.server, lay: rec.id && !rec.layDirty ? null : rec.lay,
+    pend: rec.pending && { fields: rec.pending.fields, base: rec.pending.base, rev: rec.pending.rev, draft: rec.pending.state === 'draft' },
+    edit: rec.edit && { title: rec.edit.title, body: rec.edit.body, rev: rec.edit.rev, base: rec.edit.base } });
+  if (!ok && !warnedStorage) { warnedStorage = true; toast('瀏覽器存不下草稿，存檔前請不要重新整理'); }
+}
+const unpersist = rec => { if (rec.key) store.del(DRAFT + rec.key); if (rec.id) store.del(DRAFT + rec.id); };
+function restoreDrafts() {
+  const keys = [];
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(DRAFT)) keys.push(k); } } catch { return; }
+  for (const k of keys) {
+    const d = store.get(k);
+    if (!d || d.v !== 1 || !(d.lay || d.base)) { store.del(k); continue; }
+    const rec = newRec({ id: d.id || '', key: d.key || '', server: d.base || null, lay: d.lay || { ...d.base.layout } });
+    if (d.lay && d.id) { rec.layDirty = rec.layFail = true; }
+    const fields = { ...d.pend?.fields }, was = { ...d.edit?.base, ...d.pend?.base };
+    let rev = d.pend?.rev, draft = !!d.pend?.draft;
+    if (d.edit) {
+      const base = d.edit.base || {};
+      if (d.edit.title !== base.title) fields.title = d.edit.title;
+      if (d.edit.body !== base.body) fields.body = d.edit.body;
+      if (!d.pend) rev = d.edit.rev;
+      draft = draft || 'title' in fields || 'body' in fields;
+    }
+    const empty = rec.id ? !Object.keys(fields).length : !String(fields.title || '').trim() && !String(fields.body || '').trim();
+    if (empty && !rec.layDirty) { dropRec(rec); store.del(k); continue; }
+    if (!empty) rec.pending = { fields, base: was, rev, state: draft ? 'draft' : 'failed', auto: !draft, tries: 0, error: '' };
+    mount(rec);
+  }
+}
+addEventListener('storage', e => {          // another tab finished or discarded this draft
+  if (!e.key?.startsWith(DRAFT) || e.newValue) return;
+  const id = e.key.slice(DRAFT.length);
+  for (const rec of recs) if ((rec.key || rec.id) === id && rec.pending?.state === 'draft' && !rec.edit) {
+    if (rec.id) { rec.pending = null; render(rec); } else dropRec(rec);
+  }
+});
+
+/* ---------- Network ---------- */
+async function api(method, path, body) {
+  const started = ++tick, ctl = new AbortController(), t = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(path, { method, cache: 'no-store', signal: ctl.signal,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+    let data = null;
+    try { data = await res.json(); } catch { /* truncated or not JSON */ }
+    if (!data && res.ok) return { status: 0, data: null, started, net: true };
+    return { status: res.status, data, started, net: false };
+  } catch { return { status: 0, data: null, started, net: true }; } finally { clearTimeout(t); }
+}
+
+/* A reply counts only if it was requested after what we already show, or carries a newer version. */
+function accept(rec, note, version, started) {
+  if (started < rec.tick && version < rec.ver) return false;
+  rec.server = note; rec.ver = version; rec.tick = ++tick;
+  if (!rec.layDirty && !(gesture?.rec === rec)) rec.lay = { ...note.layout };
+  return true;
+}
+function adopt(rec, note) {
+  const other = byId.get(note.id);
+  if (other && other !== rec) { recs.delete(other); other.el.remove(); if (sel === other) sel = rec; }
+  if (rec.id === note.id) return;
+  unpersist(rec);
+  rec.id = note.id; byId.set(note.id, rec);
+}
+
+function queue(rec, fields, rev, base = rec.server) {
+  const p = rec.pending, was = {};
+  if (base) for (const f of Object.keys(fields)) was[f] = base[f];
+  if (p) { Object.assign(p.fields, fields); p.base = { ...was, ...p.base }; if (p.state !== 'saving' && p.state !== 'conflict') p.state = 'queued'; p.tries = 0; }
+  else rec.pending = { fields: { ...fields }, base: was, rev: rev ?? rec.server?.rev, state: 'queued', error: '', tries: 0 };
+  persist(rec); render(rec); flush(rec);
+}
+/* Drop the fields the server now has. Anything typed meanwhile goes out as a follow-up. */
+function settle(rec, note, sent, compare) {
+  const p = rec.pending; if (!p) return;
+  const oldRev = p.rev;
+  for (const f of Object.keys(p.fields)) if (compare ? same(note[f], p.fields[f]) : p.fields[f] === sent[f]) delete p.fields[f];
+  if (rec.edit && (rec.edit.rev === oldRev || rec.edit.rev == null)) rec.edit.rev = note.rev;
+  if (Object.keys(p.fields).length) { rebase(p, note); flush(rec); } else rec.pending = null;
+}
+function rebase(p, note) {
+  p.base = Object.fromEntries(Object.keys(p.fields).map(f => [f, note[f]]));
+  p.rev = note.rev; p.state = 'queued';
+}
+async function flush(rec) {
+  const p = rec.pending;
+  if (!p || p.state === 'saving' || p.state === 'conflict') return;
+  p.state = 'saving'; p.error = '';
+  const creating = !rec.id, sent = { ...p.fields }, sentLay = { ...rec.lay }, laySeq = rec.laySeq;
+  let r;
+  if (creating) {
+    delete sent.status;                      // new notes always start as open
+    r = await api('POST', API, { ...sent, layout: sentLay, clientKey: rec.key });
+  } else r = await api('PATCH', `${API}/${rec.id}`, { ...sent, rev: p.rev });
+  if (!recs.has(rec) || rec.pending !== p) return;
+  const note = r.data?.note;
+  if ((r.status === 200 || r.status === 201) && note) {
+    if (creating) {
+      if (rec.laySeq === laySeq) rec.layDirty = false; else rec.layDirty = true;
+      adopt(rec, note);
+    }
+    accept(rec, note, r.data.version, r.started);
+    settle(rec, note, sent, creating && r.status === 200);
+    setOnline(true);
+    if (creating && rec.layDirty && gesture?.rec !== rec) saveLayout(rec);
+  } else if (r.status === 409 && note) {
+    if (note.rev >= (rec.server?.rev ?? 0)) accept(rec, note, rec.ver, r.started);
+    if (Object.keys(sent).every(f => same(note[f], sent[f]))) settle(rec, note, sent, true);   // our earlier try did land
+    else if (Object.keys(p.fields).every(f => same(note[f], p.fields[f]) || (p.base && f in p.base && same(note[f], p.base[f])))) {
+      rebase(p, note); flush(rec); return;   // the other side changed different fields, so both can stand
+    } else { p.state = 'conflict'; if (!editing && !$('dialog[open]')) openConflict(rec); }
+  } else {
+    p.state = 'failed'; p.auto = r.net || r.status >= 500; p.tries++;
+    p.nextAt = Date.now() + Math.min(30000, 1000 * 2 ** p.tries);
+    p.error = r.net ? '' : r.data?.error || `伺服器回應 ${r.status}`;
+    if (r.net) setOnline(false);
+  }
+  persist(rec); render(rec); announce(rec);
+}
+async function saveLayout(rec) {
+  persist(rec);
+  if (!rec.id || rec.layBusy || !rec.layDirty) return;    // unsaved notes send their layout with POST
+  rec.layBusy = true;
+  const seq = rec.laySeq, r = await api('PATCH', `${API}/${rec.id}`, { layout: { ...rec.lay } });
+  rec.layBusy = false;
+  if (!recs.has(rec)) return;
+  if (r.status === 200 && r.data?.note) {
+    rec.layFail = false;
+    if (rec.laySeq === seq) rec.layDirty = false;
+    accept(rec, r.data.note, r.data.version, r.started);
+    if (rec.layDirty && gesture?.rec !== rec) saveLayout(rec);
+  } else if (r.net || r.status >= 500) {
+    rec.layFail = true; if (r.net) setOnline(false);
+  } else {
+    rec.layDirty = rec.layFail = false;
+    if (rec.server) rec.lay = { ...rec.server.layout };
+    toast(`${nameOf(rec)} 的位置沒有存成功：${r.data?.error || r.status}`);
+  }
+  persist(rec); render(rec);
+}
+
+/* ---------- Polling ---------- */
+let pollTimer = 0, polling = false;
+async function poll() {
+  clearTimeout(pollTimer);
+  if (polling || document.hidden) return;
+  polling = true;
+  const r = await api('GET', snapVersion === null ? API : `${API}?since=${snapVersion}`);
+  polling = false;
+  if (r.status === 200 && r.data?.ok) {
+    if (!r.data.unchanged && Array.isArray(r.data.notes)) applySnapshot(r.data, r.started);
+    setOnline(true);
+    retryAll(false);
+  } else setOnline(false, r);
+  if (!document.hidden) pollTimer = setTimeout(poll, POLL_MS);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(pollTimer); else poll(); });
+
+function applySnapshot(data, started) {
+  const first = !loaded, seen = new Set(), arrived = [];
+  snapVersion = data.version; loaded = true;
+  for (const note of data.notes) {
+    if (!note || !/^N\d{3,}$/.test(note.id) || !note.layout) continue;
+    seen.add(note.id);
+    let rec = byId.get(note.id);
+    if (!rec && note.clientKey) {
+      rec = [...recs].find(r => !r.id && r.key === note.clientKey);
+      if (rec) {                                 // created earlier, but its reply never reached us
+        adopt(rec, note); accept(rec, note, data.version, started);
+        if (rec.pending && rec.pending.state !== 'saving') settle(rec, note, {}, true);
+        persist(rec); render(rec); continue;
+      }
+    }
+    if (!rec) {
+      rec = newRec({ id: note.id, key: '', server: note, lay: { ...note.layout }, ver: data.version, tick: ++tick });
+      mount(rec);
+      if (!first && note.author === 'ai' && note.status !== 'archived') { flash(rec, 'arrive'); arrived.push(rec); }
+      continue;
+    }
+    const before = rec.server?.rev ?? 0;
+    if (accept(rec, note, data.version, started)) {
+      if (!first && note.rev > before && note.updatedBy === 'ai' && !rec.edit) flash(rec, 'touched');
+      render(rec);
+    }
+  }
+  for (const rec of [...recs]) if (rec.id && !seen.has(rec.id) && started > rec.tick && !isBusy(rec)) dropRec(rec);
+  if (first && !store.get(VIEW)) fitAll(false);
+  const hidden = arrived.filter(r => !onScreen(r));
+  if (hidden.length) toast(hidden.length === 1 ? `Agent 新增了 ${hidden[0].id}` : `Agent 新增了 ${hidden.length} 張便簽`, '去看看', () => { fit(hidden, 1); select(hidden[0]); });
+  if (detailRec) refreshDetail();
+  refresh();
+}
+function flash(rec, cls) {
+  rec.el.classList.remove(cls); void rec.el.offsetWidth; rec.el.classList.add(cls);
+  rec.el.addEventListener('animationend', () => rec.el.classList.remove(cls), { once: true });
+}
+function retryAll(force) {
+  for (const rec of recs) {
+    const p = rec.pending;
+    if (p?.state === 'failed' && (force || (p.auto && Date.now() >= (p.nextAt || 0)))) flush(rec);
+    if (rec.layFail && !rec.layBusy && gesture?.rec !== rec) saveLayout(rec);
+  }
+}
+function setOnline(ok, r) {
+  online = ok;
+  let msg = '';
+  if (!ok) {
+    if (r && r.status === 404) msg = `目前的伺服器沒有便簽功能，可能是舊版。請關掉它，再${LAUNCH_HINT.slice(1)}。`;
+    else if (r && !r.net && r.data?.error) msg = `伺服器讀不到便簽：${r.data.error}`;
+    else msg = `連不到便簽板伺服器，改動會先留在這個瀏覽器。${LAUNCH_HINT}，連上後會自動補存。`;
+  }
+  const b = $('#banner');
+  if ($('span', b).textContent !== msg) $('span', b).textContent = msg;
+  b.hidden = ok;
+  refresh();
+}
+$('#banner button').onclick = () => { poll(); retryAll(true); };
+
+/* ---------- Rendering: note text only ever goes through textContent or .value ---------- */
+function setText(el, s) { if (el.textContent !== s) el.textContent = s; }
+function icon(name) {
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), use = document.createElementNS(NS, 'use');
+  svg.setAttribute('class', 'ico'); svg.setAttribute('aria-hidden', 'true'); use.setAttribute('href', `#i-${name}`); svg.append(use);
+  return svg;
+}
+function button(text, fn, cls) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = text; if (cls) b.className = cls; b.onclick = fn; return b;
+}
+function when(iso) {
+  const d = new Date(iso); if (isNaN(d)) return '';
+  const p = n => String(n).padStart(2, '0');
+  return d.toDateString() === new Date().toDateString() ? `${p(d.getHours())}:${p(d.getMinutes())}` : `${d.getMonth() + 1}/${d.getDate()}`;
+}
+function mount(rec) {                         // DOM order follows ID so Tab walks notes predictably
+  const n = r => r.id ? +r.id.slice(1) : Infinity;
+  const next = [...world.children].find(el => n(byEl.get(el)) > n(rec));
+  world.insertBefore(rec.el, next || null);
+  render(rec);
+}
+function place(rec) {
+  const { x, y, w, h, z } = rec.lay, s = rec.el.style;
+  s.transform = `translate(${x}px, ${y}px)`; s.width = `${w}px`; s.height = `${h}px`; s.zIndex = z;
+}
+function render(rec) {
+  const { el } = rec, n = shown(rec), color = COLORS[n.color] ? n.color : 'yellow', status = STATUS[n.status] ? n.status : 'open';
+  el.classList.toggle('ai', n.author === 'ai'); el.classList.toggle('me', n.author !== 'ai');
+  el.dataset.color = color; el.dataset.status = status; if (rec.id) el.dataset.id = rec.id;
+  const nid = $('.nid', el);
+  if (!nid.classList.contains('ok')) setText(nid, nameOf(rec));
+  nid.disabled = !rec.id; nid.title = rec.id ? `複製 ${rec.id}` : '存好後才有 ID';
+  nid.setAttribute('aria-label', rec.id ? `複製 ${rec.id}` : '新便簽');
+  $('.st use', el).setAttribute('href', `#i-${status}`);
+  setText($('.st span', el), STATUS[status]); $('.st', el).setAttribute('aria-label', `狀態：${STATUS[status]}，點一下更改`);
+  const t = $('.ttl', el), b = $('.bd', el), last = $('.last', el);
+  setText(t, n.title || ''); setText(b, n.body || ''); setText($('span', last), n.last || '');
+  el.classList.toggle('untitled', !n.title);
+  t.hidden = !!rec.edit || !n.title; b.hidden = !!rec.edit; last.hidden = !!rec.edit || !n.last;
+  setText($('.who', el), n.author === 'ai' ? 'Agent 寫的' : '我寫的');
+  setText($('.proj', el), n.project || '');
+  const time = $('.time', el), iso = n.updated || '';
+  setText(time, when(iso)); time.dateTime = iso;
+  time.title = iso ? `${n.updatedBy === 'ai' ? 'Agent' : '我'}更新於 ${new Date(iso).toLocaleString('zh-TW')}` : '';
+  $('.foot', el).hidden = !!rec.edit;
+  if (rec.edit) setText($('.editor .hint', el), rec.server && rec.edit.rev < rec.server.rev && !rec.pending ? 'Agent 剛改過這張' : SAVE_KEY);
+  renderAlert(rec);
+  el.setAttribute('aria-label', `${nameOf(rec)}${n.title ? ` ${n.title}` : ''}，${n.author === 'ai' ? 'Agent 寫的' : '我寫的'}，${STATUS[status]}${rec.pending && rec.pending.state !== 'saving' ? '，尚未儲存' : ''}`);
+  el.classList.toggle('sel', sel === rec); el.classList.toggle('editing', !!rec.edit);
+  place(rec); applyFilter(rec);
+  if (!rec.edit) el.classList.toggle('more', b.scrollHeight > b.clientHeight + 4);
+  refresh();
+}
+function renderAlert(rec) {
+  const box = $('.alert', rec.el), p = rec.pending, state = p?.state || '';
+  const key = `${state}|${p?.error || ''}|${!!rec.edit}|${!p && rec.layFail}`;
+  if (box.dataset.k === key) return;
+  box.dataset.k = key; box.className = 'alert'; box.replaceChildren();
+  const span = document.createElement('span'); box.append(span);
+  box.hidden = !!rec.edit || !(p ? state !== 'queued' : rec.layFail);
+  if (!p) { span.textContent = '位置尚未儲存'; if (rec.layFail) box.append(button('重試', () => saveLayout(rec))); return; }
+  if (state === 'saving') { box.classList.add('saving'); box.style.background = 'none'; span.textContent = '儲存中'; }
+  else box.style.background = '';
+  if (state === 'failed') { span.textContent = p.error ? `尚未儲存：${p.error}` : '尚未儲存'; box.append(button('重試', () => { flush(rec); render(rec); })); }
+  if (state === 'draft') { span.textContent = '尚未儲存的草稿'; box.append(button('儲存', () => { flush(rec); render(rec); }), button('捨棄', () => discard(rec))); }
+  if (state === 'conflict') { span.textContent = '尚未儲存，有兩個版本'; box.append(button('選擇版本', () => openConflict(rec))); }
+}
+function announce(rec) {
+  if (rec.pending?.state === 'failed' && rec.pending.error) toast(`${nameOf(rec)} 尚未儲存：${rec.pending.error}`);
+}
+function discard(rec) { rec.pending = null; if (rec.id) { persist(rec); render(rec); } else dropRec(rec); }
+
+/* ---------- Search and filter ---------- */
+function applyFilter(rec) {
+  const n = shown(rec), keep = rec.edit || (rec.pending && rec.pending.state !== 'saving');   // never hide unsaved text
+  const inStatus = filter === 'all' ? n.status !== 'archived' : n.status === filter;
+  const q = query.trim().toLowerCase();
+  const hit = !q || [rec.id, n.title, n.body, n.project].some(s => String(s || '').toLowerCase().includes(q));
+  rec.visible = !!(keep || (inStatus && hit));
+  rec.el.hidden = !(keep || inStatus);
+  const dim = !rec.el.hidden && !rec.visible;
+  rec.el.classList.toggle('dim', dim); rec.el.tabIndex = dim ? -1 : 0; rec.el.setAttribute('aria-hidden', String(dim));
+  if (!rec.visible && sel === rec) { sel = null; rec.el.classList.remove('sel'); }
+}
+function filterAll() { for (const rec of recs) applyFilter(rec); refresh(); }
+for (const [k, label] of Object.entries(FILTERS)) {
+  const b = button(label, () => { filter = k; filterAll(); }); b.dataset.f = k;
+  const n = document.createElement('span'); n.className = 'n'; b.append(n); $('#filters').append(b);
+}
+$('#q').addEventListener('input', e => { query = e.target.value; filterAll(); });
+$('#q').addEventListener('keydown', e => {
+  if (composing(e)) return;
+  if (e.key === 'Escape') { e.target.value = query = ''; filterAll(); e.target.blur(); }
+  if (e.key === 'Enter') { const hits = visibleRecs(); if (hits.length && query.trim()) { fit(hits, 1); hits[0].el.focus({ preventScroll: true }); } }
+});
+const visibleRecs = () => [...recs].filter(r => r.visible).sort((a, b) => (+a.id.slice(1) || 1e9) - (+b.id.slice(1) || 1e9));
+
+let refreshQueued = false;
+function refresh() {                           // counts, empty state and toolbar, once per frame
+  if (refreshQueued) return;
+  refreshQueued = true;
+  requestAnimationFrame(() => {
+    refreshQueued = false;
+    const count = { all: 0, open: 0, doing: 0, done: 0, archived: 0 };
+    for (const rec of recs) { const s = shown(rec).status; count[s]++; if (s !== 'archived') count.all++; }
+    for (const b of $('#filters').children) { b.setAttribute('aria-pressed', String(b.dataset.f === filter)); setText($('.n', b), String(count[b.dataset.f])); }
+    const any = [...recs].some(r => r.visible);
+    $('#tidy').disabled = !any;
+    let lead = '', sub = '';
+    if (!any) {
+      if (!loaded) { if (online === false) { lead = '還沒讀到便簽'; sub = `${LAUNCH_HINT}，再回到這一頁。`; } }
+      else if (query.trim()) { lead = `找不到「${query.trim()}」`; sub = filter === 'all' ? '搜尋不包含封存的便簽。' : `目前只搜尋「${FILTERS[filter]}」。`; }
+      else if (filter !== 'all') lead = `沒有${FILTERS[filter]}的便簽`;
+      else { lead = '板面是空的'; sub = '雙擊任何地方寫第一張，或跟 Agent 說「先記下來」。'; }
+    }
+    $('#empty').hidden = !lead; setText($('.lead', $('#empty')), lead); setText($('.sub', $('#empty')), sub);
+    placeTools();
+  });
+}
+
+/* ---------- View ---------- */
+function measure() { const r = board.getBoundingClientRect(); box = { left: r.left, top: r.top, width: r.width, height: r.height }; }
+const toWorld = (cx, cy) => ({ x: (cx - box.left - V.x) / V.s, y: (cy - box.top - V.y) / V.s });
+let viewTimer = 0;
+function applyView() {
+  world.style.transform = `translate(${V.x}px, ${V.y}px) scale(${V.s})`;
+  world.style.setProperty('--inv', 1 / V.s);
+  world.style.setProperty('--k', clamp(.72 / V.s, 1, 3));     // IDs stay readable when zoomed out
+  world.classList.toggle('far', V.s < .45);
+  let step = 20 * V.s; const major = 100 * V.s, showMinor = step >= 9;
+  const line = (c, dir) => `linear-gradient(${dir}, var(${c}) 1px, transparent 1px)`;
+  const big = major < 24 ? major * 5 : major;
+  board.style.backgroundImage = [line('--grid-major', 'to right'), line('--grid-major', 'to bottom'), ...(showMinor ? [line('--grid-minor', 'to right'), line('--grid-minor', 'to bottom')] : [])].join(',');
+  board.style.backgroundSize = [big, big, step, step].slice(0, showMinor ? 4 : 2).map(v => `${v}px ${v}px`).join(',');
+  board.style.backgroundPosition = `${V.x}px ${V.y}px`;
+  setText($('#zoom .pct'), `${Math.round(V.s * 100)}%`);
+  placeTools(); closeMenu();
+  clearTimeout(viewTimer); viewTimer = setTimeout(() => store.set(VIEW, { ...V }), 200);
+}
+function zoomAt(cx, cy, s) {
+  s = clamp(s, ZOOM.min, ZOOM.max);
+  const px = cx - box.left, py = cy - box.top, r = s / V.s;
+  V.x = px - (px - V.x) * r; V.y = py - (py - V.y) * r; V.s = s; applyView();
+}
+let animId = 0;
+function goTo(to, animate = true) {
+  cancelAnimationFrame(animId);
+  if (!animate || calm.matches) { Object.assign(V, to); return applyView(); }
+  const from = { ...V }, t0 = performance.now();
+  const step = now => {
+    const t = clamp((now - t0) / 200, 0, 1), e = 1 - (1 - t) ** 3;
+    for (const k of ['x', 'y', 's']) V[k] = from[k] + (to[k] - from[k]) * e;
+    applyView(); if (t < 1) animId = requestAnimationFrame(step);
+  };
+  animId = requestAnimationFrame(step);
+}
+function zoomTo(s) {
+  const w = toWorld(box.left + box.width / 2, box.top + box.height / 2); s = clamp(s, ZOOM.min, ZOOM.max);
+  goTo({ s, x: box.width / 2 - w.x * s, y: box.height / 2 - w.y * s });
+}
+function fit(list, max = 1, animate = true) {
+  if (!list.length) return;
+  const x0 = Math.min(...list.map(r => r.lay.x)), y0 = Math.min(...list.map(r => r.lay.y));
+  const x1 = Math.max(...list.map(r => r.lay.x + r.lay.w)), y1 = Math.max(...list.map(r => r.lay.y + r.lay.h));
+  const pad = narrow.matches ? 20 : 48, bottom = 76;
+  const s = clamp(Math.min((box.width - pad * 2) / (x1 - x0), (box.height - pad - bottom) / (y1 - y0), max), ZOOM.min, ZOOM.max);
+  goTo({ s, x: (box.width - (x1 - x0) * s) / 2 - x0 * s, y: pad + (box.height - pad - bottom - (y1 - y0) * s) / 2 - y0 * s }, animate);
+}
+const fitAll = animate => fit(visibleRecs(), 1, animate);
+function rectOf(rec) { const { x, y, w, h } = rec.lay; return { l: x * V.s + V.x, t: y * V.s + V.y, r: (x + w) * V.s + V.x, b: (y + h) * V.s + V.y }; }
+function onScreen(rec) { const r = rectOf(rec); return r.r > 40 && r.b > 40 && r.l < box.width - 40 && r.t < box.height - 40; }
+function reveal(rec, animate) {
+  const r = rectOf(rec), m = 24, bottom = box.height - (narrow.matches ? 116 : m);
+  let dx = 0, dy = 0;
+  if (r.r > box.width - m) dx = box.width - m - r.r; if (r.l + dx < m) dx = m - r.l;
+  if (r.b > bottom) dy = bottom - r.b; if (r.t + dy < m) dy = m - r.t;
+  if (dx || dy) goTo({ s: V.s, x: V.x + dx, y: V.y + dy }, animate);
+}
+new ResizeObserver(() => { measure(); placeTools(); }).observe(board);
+board.addEventListener('scroll', () => { board.scrollLeft = board.scrollTop = 0; });
+
+/* ---------- Pointer: pan, move, resize, pinch ---------- */
+const ptrs = new Map();
+let lastTap = { t: 0, x: 0, y: 0 }, usingTouch = false, keyNav = false, eatClick = false;
+const topZ = () => Math.max(0, ...[...recs].map(r => r.lay.z || 0));
+function raise(rec) {
+  const top = topZ(); if (rec.lay.z === top && [...recs].filter(r => r.lay.z === top).length === 1) return false;
+  rec.lay = { ...rec.lay, z: top + 1 }; touchLayout(rec); return true;
+}
+function touchLayout(rec) { rec.laySeq++; rec.layDirty = true; place(rec); }
+function select(rec) {
+  if (sel === rec) return;
+  const old = sel; sel = rec;
+  if (old) { old.el.classList.remove('sel', 'end'); $('.bd', old.el).scrollTop = 0; }
+  if (rec) rec.el.classList.add('sel');
+  closeMenu(); refresh();
+}
+
+document.addEventListener('pointerdown', e => {
+  keyNav = false; usingTouch = e.pointerType === 'touch'; eatClick = false;
+  if (editing && !editing.el.contains(e.target)) commitEdit();
+  if (!menu.hidden && !menu.contains(e.target)) closeMenu(true);
+}, true);
+document.addEventListener('click', e => { if (eatClick) { eatClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
+
+board.addEventListener('pointerdown', e => {
+  if (e.target.closest('.float, #banner, #detail, #toasts, .editor, .alert')) return;
+  cancelAnimationFrame(animId);
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (e.pointerType === 'touch' && ptrs.size === 2) return startPinch();
+  if (ptrs.size > 1) return;
+  const el = e.target.closest('.note'), rec = el && byEl.get(el), rz = e.target.closest('.rz');
+  const base = { id: e.pointerId, sx: e.clientX, sy: e.clientY, vx: V.x, vy: V.y, moved: false, touch: usingTouch, slop: usingTouch ? 9 : 4 };
+  if (e.button === 1) { e.preventDefault(); gesture = { ...base, kind: 'pan' }; return; }
+  if (e.button !== 0) { ptrs.delete(e.pointerId); return; }
+  if (!rec || rec.edit || (usingTouch && sel !== rec)) { gesture = { ...base, kind: 'pan', tap: rec || null }; return; }
+  const w = toWorld(e.clientX, e.clientY);
+  gesture = { ...base, kind: rz ? 'size' : 'move', dir: rz?.dataset.d, rec, tap: rec, from: { ...rec.lay }, wx: w.x, wy: w.y, dirtyBefore: rec.layDirty };
+  if (!usingTouch) { select(rec); gesture.raised = raise(rec); }
+});
+function startPinch() {
+  if (gesture?.rec) finishGesture();
+  const [a, b] = [...ptrs.values()];
+  gesture = { kind: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: V.s, w: toWorld((a.x + b.x) / 2, (a.y + b.y) / 2), moved: true };
+}
+addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId); if (!p || !gesture) return;
+  p.x = e.clientX; p.y = e.clientY;
+  const g = gesture;
+  if (g.kind === 'pinch') {
+    if (ptrs.size < 2) return;
+    const [a, b] = [...ptrs.values()], cx = (a.x + b.x) / 2 - box.left, cy = (a.y + b.y) / 2 - box.top;
+    V.s = clamp(g.s * Math.hypot(a.x - b.x, a.y - b.y) / g.d, ZOOM.min, ZOOM.max);
+    V.x = cx - g.w.x * V.s; V.y = cy - g.w.y * V.s; return applyView();
+  }
+  if (g.id !== e.pointerId) return;
+  if (!g.moved) {
+    if (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < g.slop) return;
+    g.moved = true; closeMenu();
+    try { board.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+    if (g.kind === 'pan') board.classList.add('panning');
+    else { g.rec.el.classList.add('dragging'); tools.hidden = true; if (g.touch) raise(g.rec); }
+  }
+  if (g.kind === 'pan') { V.x = g.vx + e.clientX - g.sx; V.y = g.vy + e.clientY - g.sy; return applyView(); }
+  const w = toWorld(e.clientX, e.clientY), dx = w.x - g.wx, dy = w.y - g.wy, f = g.from, lay = { ...g.rec.lay };
+  if (g.kind === 'move') { lay.x = Math.round(f.x + dx); lay.y = Math.round(f.y + dy); }
+  else {
+    if (g.dir.includes('e')) lay.w = Math.round(clamp(f.w + dx, SIZE.minW, SIZE.maxW));
+    if (g.dir.includes('s')) lay.h = Math.round(clamp(f.h + dy, SIZE.minH, SIZE.maxH));
+    if (g.dir.includes('w')) { lay.w = Math.round(clamp(f.w - dx, SIZE.minW, SIZE.maxW)); lay.x = f.x + f.w - lay.w; }
+    if (g.dir.includes('n')) { lay.h = Math.round(clamp(f.h - dy, SIZE.minH, SIZE.maxH)); lay.y = f.y + f.h - lay.h; }
+  }
+  g.rec.lay = lay; touchLayout(g.rec);
+});
+function finishGesture() {
+  const g = gesture; gesture = null;
+  board.classList.remove('panning');
+  if (!g?.rec) return;
+  g.rec.el.classList.remove('dragging');
+  if (g.moved || g.raised) saveLayout(g.rec); else if (!g.rec.layDirty && g.rec.server) g.rec.lay = { ...g.rec.server.layout };
+  render(g.rec);
+}
+addEventListener('pointerup', e => {
+  if (!ptrs.delete(e.pointerId)) return;
+  const g = gesture;
+  if (!g) return;
+  if (g.kind === 'pinch') { if (!ptrs.size) gesture = null; return; }
+  if (g.id !== e.pointerId) return;
+  finishGesture();
+  if (g.moved) { eatClick = true; setTimeout(() => { eatClick = false; }, 0); return; }
+  if (g.tap && g.touch) { select(g.tap); if (raise(g.tap)) saveLayout(g.tap); }
+  if (!g.tap && e.button === 0) { select(null); if (board.contains(document.activeElement)) document.activeElement.blur(); }
+  if (g.touch) {
+    const now = performance.now(), twice = now - lastTap.t < 330 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 26;
+    lastTap = { t: twice ? 0 : now, x: e.clientX, y: e.clientY };
+    if (twice && !e.target.closest?.('button')) { eatClick = true; setTimeout(() => { eatClick = false; }, 350); openAt(g.tap, e.clientX, e.clientY, e.target); }
+  }
+});
+addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); if (gesture && (gesture.id === e.pointerId || !ptrs.size)) finishGesture(); });
+board.addEventListener('dblclick', e => {
+  if (usingTouch || e.target.closest('button, .float, #banner, #detail, #toasts, .editor, .alert')) return;
+  const el = e.target.closest('.note'); openAt(el && byEl.get(el), e.clientX, e.clientY, e.target);
+});
+function openAt(rec, cx, cy, target) {
+  if (rec) return startEdit(rec, !!target?.closest?.('.bd'));
+  const w = toWorld(cx, cy); createNote(w.x - 14, w.y - 14);
+}
+board.addEventListener('focusin', e => {
+  const el = e.target.closest('.note'); if (!el) return;
+  const rec = byEl.get(el); select(rec);
+  if (keyNav && !rec.edit) reveal(rec);
+});
+
+board.addEventListener('wheel', e => {
+  if (e.target.closest('#detail')) return;
+  const zooming = e.ctrlKey || e.metaKey, unit = e.deltaMode === 1 ? 16 : 1;
+  if (!zooming) {
+    const area = e.target.closest('.note.sel .bd, .editor textarea');
+    if (area && area.scrollHeight > area.clientHeight + 1 && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) {
+      if (area.tagName === 'TEXTAREA') return;
+      e.preventDefault(); area.scrollTop += e.deltaY * unit / V.s;
+      area.closest('.note').classList.toggle('end', area.scrollTop + area.clientHeight >= area.scrollHeight - 2);
+      return;
+    }
+  }
+  e.preventDefault(); cancelAnimationFrame(animId);
+  if (zooming) return zoomAt(e.clientX, e.clientY, V.s * Math.exp(-clamp(e.deltaY * unit, -25, 25) * .01));
+  const swap = e.shiftKey && !e.deltaX;
+  V.x -= (swap ? e.deltaY : e.deltaX) * unit; V.y -= (swap ? 0 : e.deltaY) * unit; applyView();
+}, { passive: false });
+let gs = 1;                                    // Safari reports trackpad pinch as gesture events
+board.addEventListener('gesturestart', e => { e.preventDefault(); gs = V.s; });
+board.addEventListener('gesturechange', e => { e.preventDefault(); if (!ptrs.size) zoomAt(e.clientX, e.clientY, gs * e.scale); });
+
+/* ---------- Create and edit ---------- */
+const composing = e => e.isComposing || e.keyCode === 229;
+function uid() { return crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`; }
+function freeSpot(w, h) {
+  const a = toWorld(box.left, box.top), b = toWorld(box.left + box.width, box.top + box.height), cx = (a.x + b.x - w) / 2, cy = (a.y + b.y - h) / 2;
+  const all = [...recs].filter(r => !r.el.hidden).map(r => r.lay), gap = 16;
+  const clear = (x, y) => all.every(l => x + w + gap <= l.x || l.x + l.w + gap <= x || y + h + gap <= l.y || l.y + l.h + gap <= y);
+  let best = null, dist = Infinity;
+  for (let x = a.x + gap; x + w + gap <= b.x; x += 40) for (let y = a.y + gap; y + h + gap <= b.y; y += 40) {
+    const d = Math.hypot(x - cx, y - cy); if (d < dist && clear(x, y)) { best = { x, y }; dist = d; }
+  }
+  if (best) return best;
+  let x = cx, y = cy; while (all.some(l => Math.abs(l.x - x) < 12 && Math.abs(l.y - y) < 12)) { x += 24; y += 24; }
+  return { x, y };
+}
+function createNote(x, y) {
+  if (editing) commitEdit();
+  if (query || (filter !== 'all' && filter !== 'open')) { $('#q').value = query = ''; filter = 'all'; filterAll(); }
+  const w = 240, h = 200; if (x == null) ({ x, y } = freeSpot(w, h));
+  const color = store.get(LAST_COLOR), rec = newRec({ key: uid(), lay: { x: Math.round(x), y: Math.round(y), w, h, z: topZ() + 1 } });
+  rec.newColor = COLORS[color] ? color : 'yellow';
+  mount(rec); startEdit(rec);
+}
+function startEdit(rec, inBody = false) {
+  if (editing === rec) return;
+  if (editing) commitEdit();
+  const n = shown(rec), p = rec.pending;
+  rec.edit = { title: n.title, body: n.body, base: { title: n.title, body: n.body }, rev: p ? p.rev : rec.server?.rev };
+  editing = rec; select(rec);
+  const ed = document.createElement('div'); ed.className = 'editor';
+  const ti = document.createElement('input'), ta = document.createElement('textarea'), row = document.createElement('div'), hint = document.createElement('span');
+  ti.maxLength = 60; ti.placeholder = '標題'; ti.setAttribute('aria-label', '標題'); ti.value = n.title; ti.autocomplete = 'off';
+  ta.maxLength = 2000; ta.placeholder = '內容'; ta.setAttribute('aria-label', '內容'); ta.value = n.body;
+  row.className = 'row'; hint.className = 'hint';
+  row.append(button('儲存', () => commitEdit(true)), button('取消', () => cancelEdit()), hint);
+  ed.append(ti, ta, row); $('.sheet', rec.el).prepend(ed);
+  const onInput = () => { rec.edit.title = ti.value; rec.edit.body = ta.value; persist(rec); };
+  ti.oninput = ta.oninput = onInput;
+  ed.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (composing(e)) return;
+    if (e.key === 'Escape') { e.preventDefault(); cancelEdit(); }
+    else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); commitEdit(true); }
+    else if (e.key === 'Enter' && e.target === ti) { e.preventDefault(); ta.focus(); }
+  });
+  ed.addEventListener('focusout', e => { if (editing === rec && e.relatedTarget && !rec.el.contains(e.relatedTarget)) commitEdit(); });
+  render(rec);
+  if (V.s < .75) {                              // typing at a tiny scale is unreadable
+    const { x, y, w, h } = rec.lay; goTo({ s: 1, x: box.width / 2 - (x + w / 2), y: box.height * (narrow.matches ? .3 : .45) - (y + h / 2) });
+  } else reveal(rec);
+  const target = inBody || (!n.title && n.body) ? ta : ti;
+  target.focus({ preventScroll: true }); target.setSelectionRange(target.value.length, target.value.length);
+}
+function closeEditor(rec) { editing = null; rec.edit = null; $('.editor', rec.el)?.remove(); }
+function commitEdit(refocus) {
+  const rec = editing; if (!rec) return;
+  const e = rec.edit, title = e.title.trim(), body = e.body.replace(/\s+$/, '');
+  closeEditor(rec);
+  if (!title && !body.trim()) {
+    if (!rec.id && rec.pending?.state !== 'saving') return dropRec(rec);
+    persist(rec); render(rec); toast('標題和內容都空白，已保留原本的內容'); return;
+  }
+  const fields = {};
+  if (title !== e.base.title) fields.title = title;
+  if (body !== e.base.body) fields.body = body;
+  if (!rec.id && !rec.pending) fields.color = rec.newColor;
+  if (Object.keys(fields).length) queue(rec, fields, e.rev, rec.server ? e.base : null); else { persist(rec); render(rec); }
+  if (refocus) rec.el.focus({ preventScroll: true });
+}
+function cancelEdit() {
+  const rec = editing; if (!rec) return;
+  closeEditor(rec);
+  if (!rec.id && !rec.pending) return dropRec(rec);
+  persist(rec); render(rec); rec.el.focus({ preventScroll: true });
+}
+
+/* ---------- Actions ---------- */
+function setStatus(rec, status) {
+  const before = shown(rec).status; if (before === status) return;
+  if (!rec.id && status === 'archived') return discard(rec);
+  queue(rec, { status });
+  if (!rec.visible || status === 'archived' || before === 'archived') {
+    const text = status === 'archived' ? `已封存 ${nameOf(rec)}` : before === 'archived' ? `已還原 ${nameOf(rec)}` : `${nameOf(rec)} 改為${STATUS[status]}`;
+    toast(text, '復原', () => { queue(rec, { status: before }); if (rec.visible) select(rec); });
+  }
+}
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* fall through */ }
+  const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch { /* unsupported */ } t.remove(); return ok;
+}
+async function copyId(rec) {
+  const el = $('.nid', rec.el);
+  if (!await copy(rec.id)) return toast(`沒有複製成功，請手動選取：${rec.id}`);
+  el.style.minWidth = `${el.offsetWidth}px`; el.classList.add('ok'); el.textContent = '已複製';
+  clearTimeout(rec.idTimer); rec.idTimer = setTimeout(() => { el.classList.remove('ok'); el.style.minWidth = ''; render(rec); }, 1100);
+}
+async function handoff(rec) {
+  if (!rec.id) return toast('這張還沒存好，存好後才有 ID 可以交辦');
+  const n = shown(rec), text = `處理便簽 ${rec.id}：${n.title || n.body.trim().split('\n')[0].slice(0, 40)}`;
+  toast(await copy(text) ? `已複製「${text}」，貼給 Agent 就能交辦` : `沒有複製成功，請手動選取：${text}`);
+}
+async function tidy() {
+  const list = visibleRecs(); if (!list.length) return;
+  const GAP = 20, GROUP = 80, up = v => Math.ceil(v / 20) * 20;
+  let x = Math.round(Math.min(...list.map(r => r.lay.x)) / 20) * 20; const y0 = Math.round(Math.min(...list.map(r => r.lay.y)) / 20) * 20;
+  const old = list.map(r => ({ rec: r, layout: { ...r.lay } })), next = [];
+  for (const status of Object.keys(STATUS)) {
+    const group = list.filter(r => shown(r).status === status); if (!group.length) continue;
+    const cols = group.length <= 3 ? 1 : group.length <= 8 ? 2 : Math.ceil(Math.sqrt(group.length));
+    const cw = up(Math.max(...group.map(r => r.lay.w))), hs = Array(cols).fill(y0);
+    for (const rec of group) {
+      const c = hs.indexOf(Math.min(...hs));
+      next.push({ rec, layout: { ...rec.lay, x: x + c * (cw + GAP), y: hs[c] } }); hs[c] += up(rec.lay.h) + GAP;
+    }
+    x += cols * (cw + GAP) - GAP + GROUP;
+  }
+  const view = { ...V };
+  if (await applyLayouts(next)) toast('已依狀態排好', '復原', () => { applyLayouts(old); goTo(view); });
+}
+async function applyLayouts(items) {
+  world.classList.add('gliding'); setTimeout(() => world.classList.remove('gliding'), 320);
+  for (const { rec, layout } of items) if (recs.has(rec)) { rec.lay = { ...layout }; touchLayout(rec); rec.sentSeq = rec.laySeq; }
+  fit(items.map(i => i.rec), 1);
+  const saved = items.filter(i => i.rec.id && recs.has(i.rec));
+  if (!saved.length) return true;
+  const r = await api('POST', `${API}/layout`, { items: saved.map(i => ({ id: i.rec.id, layout: i.layout })) });
+  const ok = r.status === 200;
+  for (const { rec, layout } of saved) {
+    if (ok) {
+      if (r.data.version >= rec.ver || r.started > rec.tick) { rec.server = { ...rec.server, layout: { ...layout } }; rec.ver = Math.max(rec.ver, r.data.version); rec.tick = ++tick; }
+      if (rec.laySeq === rec.sentSeq) rec.layDirty = rec.layFail = false; else if (gesture?.rec !== rec) saveLayout(rec);
+    } else if (r.net || r.status >= 500) rec.layFail = true;
+    else if (rec.laySeq === rec.sentSeq) { rec.layDirty = false; rec.lay = { ...rec.server.layout }; }
+    persist(rec); render(rec);
+  }
+  if (r.net) setOnline(false);
+  if (!ok) toast(r.net || r.status >= 500 ? '位置尚未儲存，連上後會自動補存' : `沒有排成功，已放回原位：${r.data?.error || r.status}`);
+  return ok;
+}
+
+/* ---------- Conflict ---------- */
+const cf = $('#conflict'); let cfRec = null;
+function openConflict(rec) {
+  cfRec = rec; const mine = shown(rec), theirs = rec.server, p = rec.pending; if (!p) return;
+  const text = n => {
+    const lines = [n.title, n.body].filter(Boolean);
+    if ('status' in p.fields || mine.status !== theirs.status) lines.push(`狀態：${STATUS[n.status]}`);
+    if ('color' in p.fields) lines.push(`顏色：${COLORS[n.color] || n.color}`);
+    return lines.join('\n\n');
+  };
+  $('#cf-title').textContent = `${rec.id} 有兩個版本`;
+  $('[data-v=mine]', cf).textContent = text(mine); $('[data-v=theirs]', cf).textContent = text(theirs);
+  cf.showModal();
+}
+cf.addEventListener('click', e => {
+  const a = e.target.closest('[data-a]')?.dataset.a, rec = cfRec; if (!a || !rec) return;
+  cf.close();
+  const p = rec.pending; if (p?.state !== 'conflict') return;
+  if (a === 'mine') { rebase(p, rec.server); flush(rec); } else rec.pending = null;
+  persist(rec); render(rec); rec.el.focus({ preventScroll: true });
+});
+
+/* ---------- Full content panel ---------- */
+let detailRec = null, detailSeq = 0, detailShown = '';
+async function openDetail(rec) {
+  if (!rec.id) return toast('這張還沒存好，存好後才有完整內容');
+  detailRec = rec; detailShown = ''; detail.hidden = false; $('pre', detail).textContent = '讀取中'; $('pre', detail).scrollTop = 0;
+  $('[data-a=copy]', detail).disabled = true;
+  detail.focus({ preventScroll: true }); await refreshDetail();
+}
+async function refreshDetail() {
+  const rec = detailRec, n = rec.server, seq = ++detailSeq;
+  $('h2 b', detail).textContent = rec.id; $('h2 span', detail).textContent = shown(rec).title;
+  $('.stale', detail).hidden = !(n && n.rev > n.detailRev);
+  const stamp = n ? `${n.rev}/${n.detailRev}/${n.updated}` : '';     // the agent may rewrite only the detail file
+  if (stamp && stamp === detailShown) return;
+  const r = await api('GET', `${API}/${rec.id}/detail`);
+  if (seq !== detailSeq || detailRec !== rec) return;
+  const ok = r.status === 200 && typeof r.data?.markdown === 'string';
+  if (ok) detailShown = stamp;
+  $('pre', detail).textContent = ok ? r.data.markdown : `讀不到完整內容。${r.net ? `${LAUNCH_HINT}後再試。` : r.data?.error || `伺服器回應 ${r.status}`}`;
+  $('[data-a=copy]', detail).disabled = !ok;
+}
+function closeDetail() { const rec = detailRec; detailRec = null; detailSeq++; detail.hidden = true; if (rec && recs.has(rec)) rec.el.focus({ preventScroll: true }); }
+detail.addEventListener('click', async e => {
+  const a = e.target.closest('[data-a]')?.dataset.a;
+  if (a === 'close') closeDetail();
+  if (a === 'copy') toast(await copy($('pre', detail).textContent) ? '已複製全文' : '沒有複製成功，請在面板中手動選取');
+});
+
+/* ---------- Toolbar, menu, toast ---------- */
+function placeTools() {
+  const rec = sel;
+  if (!rec || rec.edit || (gesture?.rec === rec && gesture.moved) || !recs.has(rec) || !rec.visible) { tools.hidden = true; return; }
+  const n = shown(rec), archived = n.status === 'archived', a = $('[data-a=archive]', tools);
+  tools.hidden = false;
+  tools.dataset.color = n.color; $('[data-a=status] use', tools).setAttribute('href', `#i-${n.status}`);
+  $('use', a).setAttribute('href', archived ? '#i-restore' : '#i-archived');
+  a.title = archived ? '還原到待處理' : '移除 (Delete)'; a.setAttribute('aria-label', archived ? '還原' : '移除');
+  $('[data-a=handoff]', tools).disabled = $('[data-a=detail]', tools).disabled = !rec.id;
+  if (narrow.matches) return;
+  const r = rectOf(rec), w = tools.offsetWidth, h = tools.offsetHeight, right = box.width - (detail.hidden ? 0 : detail.offsetWidth);
+  let y = r.t - h - 10; if (y < 8) y = r.b + 12; if (y + h > box.height - 8) y = clamp(r.t + 8, 8, box.height - h - 8);
+  tools.style.left = `${clamp((r.l + r.r - w) / 2, 8, Math.max(8, right - w - 8))}px`; tools.style.top = `${y}px`;
+}
+tools.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'), rec = sel; if (!b || !rec) return;
+  ({ handoff: () => handoff(rec), detail: () => openDetail(rec), edit: () => startEdit(rec), color: () => openMenu(rec, 'color', b), status: () => openMenu(rec, 'status', b),
+    archive: () => setStatus(rec, shown(rec).status === 'archived' ? 'open' : 'archived') })[b.dataset.a]();
+});
+tools.addEventListener('keydown', e => {
+  const items = [...tools.querySelectorAll('button:not(:disabled)')], i = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); items[(i + (e.key === 'ArrowRight' ? 1 : items.length - 1)) % items.length].focus(); }
+  if (e.key === 'Escape') { e.stopPropagation(); sel?.el.focus({ preventScroll: true }); }
+});
+let menuBack = null;
+function openMenu(rec, kind, anchor) {
+  const cur = shown(rec)[kind], opts = kind === 'color' ? COLORS : { open: STATUS.open, doing: STATUS.doing, done: STATUS.done };
+  menu.replaceChildren(...Object.entries(opts).map(([k, label]) => {
+    const b = button(label, () => {
+      closeMenu(); rec.el.focus({ preventScroll: true });
+      if (k === cur) return;
+      if (kind === 'color') { store.set(LAST_COLOR, k); queue(rec, { color: k }); } else setStatus(rec, k);
+    });
+    b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(k === cur)); b.tabIndex = -1;
+    if (kind === 'color') { const s = document.createElement('span'); s.className = 'swatch'; s.dataset.color = k; b.prepend(s); } else b.prepend(icon(k));
+    return b;
+  }));
+  menu.setAttribute('aria-label', kind === 'color' ? '顏色' : '狀態'); menu.hidden = false; menuBack = rec.el;
+  const r = anchor.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+  let y = r.bottom - box.top + 6; if (y + h > box.height - 8) y = Math.max(8, r.top - box.top - h - 6);
+  menu.style.left = `${clamp(r.left - box.left, 8, Math.max(8, box.width - w - 8))}px`; menu.style.top = `${y}px`;
+  ($('[aria-checked=true]', menu) || menu.firstElementChild).focus({ preventScroll: true });
+}
+function closeMenu(refocus) { if (menu.hidden) return; menu.hidden = true; if (refocus) menuBack?.focus({ preventScroll: true }); }
+menu.addEventListener('keydown', e => {
+  const items = [...menu.children], i = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+  else if (e.key === 'Escape' || e.key === 'Tab') closeMenu(true);
+  else if (e.key === 'Enter' || e.key === ' ') return e.stopPropagation();
+  else return;
+  e.preventDefault(); e.stopPropagation();
+});
+function toast(text, label, fn) {
+  const t = document.createElement('div'), s = document.createElement('span'); t.className = 'toast'; s.textContent = text; t.append(s);
+  let timer; const arm = () => { clearTimeout(timer); timer = setTimeout(() => t.remove(), label ? 9000 : 4500); };
+  if (!label) $('#toasts .plain')?.remove(), t.classList.add('plain');
+  if (label) t.append(button(label, () => { t.remove(); fn(); }));
+  t.onmouseenter = t.onfocus = () => clearTimeout(timer); t.onmouseleave = arm; arm();
+  $('#toasts').append(t); while ($('#toasts').children.length > 3) $('#toasts').firstElementChild.remove();
+}
+
+/* ---------- Global controls ---------- */
+$('#add').onclick = () => createNote();
+$('#tidy').onclick = tidy;
+$('#zoom').addEventListener('click', e => {
+  const a = e.target.closest('[data-a]')?.dataset.a;
+  if (a === 'in') zoomTo(V.s * 1.25); if (a === 'out') zoomTo(V.s / 1.25);
+  if (a === 'reset') zoomTo(1); if (a === 'fit') fitAll(); if (a === 'help') $('#help').showModal();
+});
+let nudgeTimer = 0;
+function nudge(rec, dx, dy, resize, far) {
+  const l = { ...rec.lay }, step = far ? 50 : 10;
+  if (resize) { l.w = clamp(l.w + dx * step, SIZE.minW, SIZE.maxW); l.h = clamp(l.h + dy * step, SIZE.minH, SIZE.maxH); } else { l.x += dx * step; l.y += dy * step; }
+  rec.lay = l; touchLayout(rec); reveal(rec, false); placeTools();
+  clearTimeout(nudgeTimer); nudgeTimer = setTimeout(() => { saveLayout(rec); render(rec); }, 350);
+}
+addEventListener('keydown', e => {
+  keyNav = true;
+  if (composing(e) || e.target.closest?.('input, textarea, dialog')) return;
+  // With a Chinese layout active e.key may be a Bopomofo symbol, so fall back to the physical key.
+  const key = /^[\x20-\x7e]$/.test(e.key) || e.key.length > 1 ? e.key.toLowerCase() : e.code.replace(/^(Key|Digit)/, '').toLowerCase();
+  if (e.key === 'Escape') { if (!detail.hidden) return closeDetail(); if (sel) { sel.el.blur(); select(null); } return; }
+  if (e.ctrlKey || e.metaKey) return;
+  const onButton = e.target.closest?.('button'), rec = e.target.closest?.('.note') ? sel : null;
+  if (rec && !onButton) {
+    const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (arrow) { e.preventDefault(); return nudge(rec, ...arrow, e.altKey, e.shiftKey); }
+    const act = { enter: () => startEdit(rec), f2: () => startEdit(rec), c: () => handoff(rec), d: () => openDetail(rec), s: () => openMenu(rec, 'status', $('.st', rec.el)),
+      delete: () => setStatus(rec, 'archived'), backspace: () => setStatus(rec, 'archived'), '.': () => $('button:not(:disabled)', tools).focus() }[key];
+    if (act && !e.altKey) { e.preventDefault(); return act(); }
+  }
+  if (e.altKey || e.target.closest?.('#detail')) return;
+  const act = { n: () => createNote(), 0: () => zoomTo(1), 1: () => fitAll(), '+': () => zoomTo(V.s * 1.25), '=': () => zoomTo(V.s * 1.25), '-': () => zoomTo(V.s / 1.25),
+    '/': () => $('#q').focus(), '?': () => $('#help').showModal() }[key];
+  if (act) { e.preventDefault(); act(); }
+});
+world.addEventListener('click', e => {
+  const el = e.target.closest('.note'), rec = el && byEl.get(el); if (!rec) return;
+  if (e.target.closest('.nid') && rec.id) { copyId(rec); el.focus({ preventScroll: true }); }
+  if (e.target.closest('.st') && !rec.edit) openMenu(rec, 'status', e.target.closest('.st'));
+});
+
+/* ---------- Start ---------- */
+if (!/^https?:$/.test(location.protocol)) {
+  for (const s of ['#bar', '#board']) $(s).hidden = true;
+  $('#blocked').hidden = false;
+} else {
+  measure();
+  const v = store.get(VIEW);
+  if (v && [v.x, v.y, v.s].every(Number.isFinite)) Object.assign(V, { x: v.x, y: v.y, s: clamp(v.s, ZOOM.min, ZOOM.max) });
+  applyView(); restoreDrafts(); poll();
+}
+})();
+</script>
+</body>
+</html>

@@ -180,6 +180,16 @@ def consume_migration_notices() -> list[str]:
         return notices
 
 
+def _archive_migrated(path: Path) -> None:
+    # Reconnecting after a period without KnowRepo must preserve previous backups.
+    backup = path.with_suffix(path.suffix + ".migrated")
+    index = 1
+    while os.path.lexists(backup):
+        backup = path.with_suffix(path.suffix + f".migrated.{index}")
+        index += 1
+    path.rename(backup)
+
+
 def _migrate_projects_locked(priv: Path) -> None:
     local_file = get_local_projects_file()
     if not local_file.is_file():
@@ -212,7 +222,7 @@ def _migrate_projects_locked(priv: Path) -> None:
 
     if added:
         _write_json(private_cfg, {"projects": private_items})
-    local_file.replace(local_file.with_name(local_file.name + ".migrated"))
+    _archive_migrated(local_file)
     if added:
         _record_notice(f"已自動從 .local-projects.json 繼承 {len(added)} 個專案至 {private_cfg}")
 
@@ -262,7 +272,7 @@ def _migrate_bundles_locked(priv: Path) -> None:
     private_cfg = priv / "private-config" / "bundles.json"
     if not private_cfg.is_file():
         _write_json(private_cfg, {"bundles": local_bundles})
-        local_file.replace(local_file.with_name(local_file.name + ".migrated"))
+        _archive_migrated(local_file)
         _record_notice(f"已自動將 .local-bundles.json 繼承至 {private_cfg}")
         return
 
@@ -285,7 +295,7 @@ def _migrate_bundles_locked(priv: Path) -> None:
                     added_count += 1
     if added_count:
         _write_json(private_cfg, {"bundles": private_bundles})
-    local_file.replace(local_file.with_name(local_file.name + ".migrated"))
+    _archive_migrated(local_file)
     if added_count:
         _record_notice(f"已自動將 .local-bundles.json 合併繼承至 {private_cfg}")
 
@@ -321,7 +331,7 @@ def _migrate_external_locked(priv: Path) -> None:
             added += 1
     if added:
         _write_json(private_cfg, {"skills": private_skills})
-    local_file.replace(local_file.with_name(local_file.name + ".migrated"))
+    _archive_migrated(local_file)
     if added:
         _record_notice(f"已自動將 .local-external-skills.json 中的 {added} 筆外部 Skill 紀錄繼承至 {private_cfg}")
 

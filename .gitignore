@@ -10,6 +10,7 @@ Thumbs.db
 .local-bundles.json.migrated
 .local-external-skills.json
 .local-external-skills.json.migrated
+.local-*.json.migrated.*
 .local-skills/
 AGENTS.local.md
 /skills/config.toml

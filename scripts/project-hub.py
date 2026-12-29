@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """
 CapaRepo 專案掛載與 Skills／Bundles 管理面板本機服務（零外部依賴，支援 macOS / Windows / Linux）：
-- 預設啟動於 http://127.0.0.1:8766/（與 KnowRepo 8765 錯開，可同時開啟）
-- 提供 /knowledge/ 直接瀏覽本機公開知識庫（離線可用）
+- 所有網頁都在 http://127.0.0.1:8766/，每頁最上方有同一條切換列
+- 接上 KnowRepo 時提供 /knowrepo/ 的知識庫與便簽板
 - 支援平放三層 Skill 總庫（KnowRepo/private-skills、CapaRepo/skills、CapaRepo/.local-skills）
 - 支援 bundles.json 視覺化拖拉分組、GitHub 連結展開挑選外部 Skill、升格收錄至 Repo 與刪除同步清理 symlink
 """
 
 from __future__ import annotations
 
+import argparse
 import atexit
 import concurrent.futures
 import filecmp
+import html
+import http.client
+import importlib.util
 import json
 import mimetypes
 import os
@@ -28,19 +32,35 @@ import urllib.request
 import uuid
 import webbrowser
 from datetime import datetime
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from typing import Callable
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+
+from live_server import LiveServer, scripts_state  # 要最先載入，它會關掉 .pyc
 import ai_rules
 import capa_core as core
+import knowrepo_manager
+import publishing
 import local_audit
 import plugin_manager as pm
 
 HTML_FILE = SCRIPT_DIR / "project-hub.html"
+PRIVATE_URL = "/knowrepo/"
+BOARD = "00-inbox/board/"
+# 不查系統的對照表：Windows 的登錄檔可能把它們改成別的類型，樣式和切換列就會失效
+TEXT_TYPES = {
+    ".html": "text/html",
+    ".css": "text/css",
+    ".js": "text/javascript",
+    ".json": "application/json",
+    ".md": "text/markdown",
+    ".svg": "image/svg+xml",
+}
 SETUP_SCRIPT = SCRIPT_DIR / "setup_links.py"
 PORT = int(os.environ.get("CAPA_HUB_PORT", "8766"))
 
@@ -49,6 +69,7 @@ COPY_IGNORE = shutil.ignore_patterns(".git", "node_modules", "__pycache__", ".DS
 
 INSPECT_LOCK = threading.Lock()
 INSPECT_SESSIONS: dict[str, dict] = {}
+KEEP_ON_UPDATE = ("INSPECT_SESSIONS",)  # 換成新版時沿用，正在挑選的外部 Skill 才不會過期
 INSPECT_TTL_SECONDS = 900
 _GH_TOKEN_CACHE: tuple[bool, str] = (False, "")
 
@@ -252,7 +273,9 @@ def run_setup(action: str, project_path: str, bundles: list[str] | None = None) 
     cmd = [sys.executable, str(SETUP_SCRIPT), action, project_path]
     if action == "link" and bundles:
         cmd.append(",".join(core.normalize_bundles(bundles)))
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    # Windows 的管線預設不是 UTF-8，setup_links.py 印出 ✓ 時會失敗，明明掛載好了卻回報錯誤
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    proc = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", env=env)
     if proc.returncode != 0:
         raise RuntimeError((proc.stderr or proc.stdout).strip() or "setup_links.py 執行失敗")
     return proc.stdout.strip()
@@ -1014,7 +1037,7 @@ def update_skill_from_upstream(skill: dict, today: str) -> dict:
 def pick_folder_cross_platform() -> str:
     if sys.platform == "darwin":
         proc = subprocess.run(
-            ["osascript", "-e", 'POSIX path of (choose folder with prompt "選擇要加入掛載清單的專案資料夾")'],
+            ["osascript", "-e", 'POSIX path of (choose folder with prompt "選擇資料夾")'],
             capture_output=True,
             text=True,
         )
@@ -1022,28 +1045,128 @@ def pick_folder_cross_platform() -> str:
 
     if sys.platform == "win32":
         ps_cmd = (
+            "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
             "Add-Type -AssemblyName System.Windows.Forms; "
             "$f = New-Object System.Windows.Forms.FolderBrowserDialog; "
-            "$f.Description = '選擇要加入掛載清單的專案資料夾'; "
+            "$f.Description = '選擇資料夾'; "
             "if ($f.ShowDialog() -eq 'OK') { Write-Output $f.SelectedPath }"
         )
-        proc = subprocess.run(["powershell", "-NoProfile", "-Command", ps_cmd], capture_output=True, text=True)
+        proc = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps_cmd], capture_output=True, encoding="utf-8", errors="replace"
+        )
         return proc.stdout.strip() if proc.returncode == 0 else ""
 
-    proc = subprocess.run(["zenity", "--file-selection", "--directory"], capture_output=True, text=True)
-    if proc.returncode == 0:
-        return proc.stdout.strip()
+    if shutil.which("zenity"):
+        proc = subprocess.run(["zenity", "--file-selection", "--directory"], capture_output=True, text=True)
+        return proc.stdout.strip() if proc.returncode == 0 else ""
     try:
         import tkinter as tk
         from tkinter import filedialog
 
         root = tk.Tk()
         root.withdraw()
-        selected = filedialog.askdirectory(title="選擇要加入掛載清單的專案資料夾")
+        selected = filedialog.askdirectory(title="選擇資料夾")
         root.destroy()
         return selected or ""
     except Exception:
         return ""
+
+
+def get_private_site() -> Path | None:
+    """回傳 KnowRepo 的位置。沒有設定或裡面沒有網頁時為 None。"""
+    private = core.get_private_dir()
+    return private.resolve() if private and (private / "index.html").is_file() else None
+
+
+def site_pages() -> dict[str, tuple[str, str]]:
+    """缺少私人庫時入口仍可用，並記住啟用後要前往的頁面。"""
+    private = get_private_site()
+    board = private and (private / BOARD / "index.html").is_file()
+    return {
+        "hub": ("掛載管理", "/"),
+        "knowledge": ("知識庫", PRIVATE_URL if private else "/?enable=knowledge"),
+        "board": ("便簽板", PRIVATE_URL + BOARD if board else "/?enable=board"),
+    }
+
+
+# 各頁自己的固定頁首用 --site-nav-h 讓出位置，沒有切換列時是 0
+SITE_NAV_STYLE = """<style>
+:root { --site-nav-h: 40px; }
+#siteNav { position: sticky; top: 0; z-index: 50; flex: none; box-sizing: border-box; height: var(--site-nav-h);
+  display: flex; align-items: stretch; gap: 4px; padding: 0 12px; background: #0f172a;
+  font: 600 14px/1 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+#siteNav a { display: flex; align-items: center; padding: 0 12px; color: #b6c2d4; text-decoration: none; white-space: nowrap;
+  border-block: 3px solid transparent; }
+#siteNav a:hover { color: #fff; }
+#siteNav a[aria-current] { color: #fff; border-bottom-color: #60a5fa; }
+#siteNav span { margin-left: auto; align-self: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  line-height: 1.5; color: #fcd34d; }
+#siteNav a:focus-visible { outline: 2px solid #93c5fd; outline-offset: -4px; border-radius: 6px; }
+@media print { #siteNav { display: none; } }
+</style>"""
+
+
+def add_site_nav(raw: bytes, url_path: str, notice: str = "") -> bytes:
+    """在頁面最上方加上切換列。頁面檔案不必知道有哪些其他頁面，單獨開啟時也不會有失效的連結。"""
+    pages = site_pages()
+    current = "hub"
+    if url_path.startswith(PRIVATE_URL):
+        current = "board" if url_path.startswith(PRIVATE_URL + BOARD) else "knowledge"
+    links = "".join(
+        f'<a href="{path}"{" aria-current=page" if page == current else ""}>{title}</a>'
+        for page, (title, path) in pages.items()
+    )
+    if notice:
+        notice = html.escape(notice)
+        links += f'<span role="status" title="{notice}">{notice}</span>'
+    nav = f'{SITE_NAV_STYLE}<nav id="siteNav" aria-label="切換頁面">{links}</nav>'.encode("utf-8")
+    return re.sub(rb"<body\b[^>]*>", lambda match: match.group() + nav, raw, count=1, flags=re.IGNORECASE)
+
+
+NO_PRIVATE_SITE = "找不到 KnowRepo 的這個網頁。請確認 CapaRepo 的 .local.env 有設定 PRIVATE_REPO_DIR，而且那個資料夾裡有它的 index.html。"
+_private_api: dict[Path, tuple[dict, Callable]] = {}
+_private_api_lock = threading.Lock()
+
+
+def load_private_api(private: Path) -> Callable:
+    """載入 KnowRepo 的 API，程式改過就重新載入。失敗時不記住，修好後重新整理就能用。"""
+    with _private_api_lock:
+        state = scripts_state(private / "scripts")
+        if _private_api.get(private, (None,))[0] != state:
+            spec = importlib.util.spec_from_file_location("knowrepo_api", private / "scripts" / "serve.py")
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            # A local library can live on another disk.
+            module.CAPA_DIR = core.CAPA_ROOT
+            _private_api[private] = (state, module.handle_api)
+        return _private_api[private][1]
+
+
+def auto_start_state(server) -> dict:
+    """頁面上「開機後自動啟動」的開關，只有 macOS 有。"""
+    # 指定其他埠時不碰已經裝好的服務。沒有 by_launchd 是啟動程式還沒換成新版，重新啟動後才能用
+    if sys.platform != "darwin" or os.environ.get("CAPA_HUB_PORT") or not hasattr(server, "by_launchd"):
+        return {"supported": False}
+    import web_service
+
+    return {
+        "supported": True,
+        "on": server.by_launchd and web_service.plist_path(True).exists(),
+        "switching": server.switching,
+        "error": server.auto_start_error,
+    }
+
+
+def switch_auto_start(server, on: bool) -> dict:
+    if not isinstance(on, bool) or not auto_start_state(server)["supported"]:
+        raise ValueError("這裡不能切換自動啟動。")
+    import web_service
+
+    if server.by_launchd:
+        web_service.set_auto_start(on, server.server_port)
+    elif on:
+        server.switching = True  # 要先讓出埠才能裝，由 main 接手
+    return auto_start_state(server)
 
 
 class HubHandler(BaseHTTPRequestHandler):
@@ -1057,17 +1180,28 @@ class HubHandler(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def is_foreign_request(self) -> bool:
-        # 擋下其他網站與 DNS rebinding 的請求，否則開著的網頁就能操作這個面板
-        host = self.headers.get("Host", "")
+        # 擋下其他網站與 DNS rebinding 的請求，否則開著的網頁就能操作這裡，包含公開筆記、推送 GitHub，
+        # 以及寫入會被 Agent 當成交辦內容的便簽
         port = self.server.server_port
-        origin = self.headers.get("Origin")
-        if host not in (f"127.0.0.1:{port}", f"localhost:{port}") or origin not in (None, f"http://{host}"):
+        hosts = self.headers.get_all("Host") or []
+        if len(hosts) != 1 or hosts[0].lower() not in (f"127.0.0.1:{port}", f"localhost:{port}"):
+            return True
+        if any(origin.lower() != f"http://{hosts[0].lower()}" for origin in self.headers.get_all("Origin") or []):
             return True
         # 別站用 <script> 或 <img> 讀取時沒有 Origin，只能靠這兩個標頭分辨。點連結過來的照常開啟，
         # 但 iframe 也算這一種，所以 API 不放行
         site = self.headers.get("Sec-Fetch-Site", "none")
-        opens_page = self.headers.get("Sec-Fetch-Mode") == "navigate" and not self.path.startswith("/api/")
+        opens_page = self.headers.get("Sec-Fetch-Mode") == "navigate" and not self.path.startswith(
+            ("/api/", PRIVATE_URL + "api/"))
         return site not in ("none", "same-origin") and not opens_page
+
+    def refuse_foreign_request(self) -> bool:
+        if not self.is_foreign_request():
+            return False
+        # 先收掉送來的內容再回應，否則連線直接重置，對方看不到原因
+        self.rfile.read(min(max(0, int(self.headers.get("Content-Length") or 0)), 1024 * 1024))
+        self.send_json(403, {"ok": False, "error": "請從本機管理面板操作。"})
+        return True
 
     def build_state(self) -> dict:
         items = core.read_projects()
@@ -1099,7 +1233,8 @@ class HubHandler(BaseHTTPRequestHandler):
             "bundlesPath": str(core.get_active_bundles_path()),
             "externalManifestPath": str(core.get_external_manifest_path()),
             "hasPrivateRepo": core.get_private_dir() is not None,
-            "hasPublicKnowledge": (core.CAPA_ROOT / "knowledge" / "index.html").is_file(),
+            "hasPrivateSite": get_private_site() is not None,
+            "missingPrivate": bool(core.load_local_env().get("PRIVATE_REPO_DIR")) and not get_private_site(),
             "bundles": ordered_bundle_ids,
             "bundlesDetail": bundles_cfg,
             "skills": skills,
@@ -1108,22 +1243,34 @@ class HubHandler(BaseHTTPRequestHandler):
             "localAuditSummary": audit_quick,
             "projects": enrich_projects(items),
             "aiRules": ai_rules.status(),
+            "autoStart": auto_start_state(self.server),
         }
         notices = core.consume_migration_notices()
         if notices:
             state["migrationNotice"] = "；".join(notices)
         return state
 
-    def serve_public_knowledge(self, url_path: str) -> None:
-        if url_path == "/knowledge":
-            self.send_response(302)
-            self.send_header("Location", "/knowledge/")
-            self.end_headers()
-            return
+    def send_file(self, target: Path, url_path: str, frame_options: str = "SAMEORIGIN") -> None:
+        suffix = target.suffix.lower()
+        ctype = TEXT_TYPES.get(suffix) or mimetypes.guess_type(str(target))[0] or "application/octet-stream"
+        raw = target.read_bytes()
+        if ctype == "text/html":
+            raw = add_site_nav(raw, url_path, getattr(self.server, "notice", ""))
+        if ctype.startswith("text/") or suffix in TEXT_TYPES:
+            ctype = f"{ctype}; charset=utf-8"
 
-        root = (core.CAPA_ROOT / "knowledge").resolve()
-        rel_str = urllib.parse.unquote(url_path[len("/knowledge/"):]).lstrip("/")
-        target = (root / rel_str).resolve()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("X-Frame-Options", frame_options)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def serve_folder(self, root: Path, base_url: str, url_path: str) -> None:
+        root = root.resolve()
+        parts = urllib.parse.unquote(url_path[len(base_url):]).lstrip("/")
+        target = (root / parts).resolve()
         if not target.is_relative_to(root):
             self.send_error(403, "Forbidden")
             return
@@ -1134,48 +1281,78 @@ class HubHandler(BaseHTTPRequestHandler):
                 self.send_header("Location", url_path + "/")
                 self.end_headers()
                 return
-            target = target / "index.html"
+            target = (target / "index.html").resolve()
+            if not target.is_relative_to(root):
+                self.send_error(403, "Forbidden")
+                return
 
-        if not target.is_file():
+        # 隱藏檔可能有憑證，例如 .git/config
+        relative = target.relative_to(root)
+        if (not target.is_file() or any(part.startswith(".") for part in relative.parts)
+                or relative.parts[0].lower() in ("private-config", "private-skills", "scripts")):
             self.send_error(404, "Not found")
             return
+        self.send_file(target, url_path)
 
-        raw = target.read_bytes()
-        ctype, _ = mimetypes.guess_type(str(target))
-        if not ctype:
-            ctype = "application/octet-stream"
-        if ctype.startswith("text/") or ctype in (
-            "application/javascript",
-            "text/javascript",
-            "application/json",
-            "image/svg+xml",
-        ):
-            ctype = f"{ctype}; charset=utf-8"
+    def serve_knowledge(self, url_path: str) -> bool:
+        """處理知識庫與便簽板的網址，不是這兩種時回傳 False。"""
+        if url_path in ("/knowledge", "/knowledge/", PRIVATE_URL.rstrip("/")):
+            self.send_response(302)
+            self.send_header("Location", PRIVATE_URL)
+            self.end_headers()
+            return True
+        if url_path.startswith("/knowledge/"):
+            self.send_json(404, {"ok": False, "error": "舊版公開區已移除。請從知識庫開啟網站。"})
+            return True
+        if not url_path.startswith(PRIVATE_URL):
+            return False
 
-        self.send_response(200)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Length", str(len(raw)))
-        self.end_headers()
-        self.wfile.write(raw)
+        private = get_private_site()
+        if self.command == "GET" and url_path in (PRIVATE_URL, PRIVATE_URL + BOARD) and (
+                not private or (url_path.endswith(BOARD) and not (private / BOARD / "index.html").is_file())):
+            self.send_response(302)
+            self.send_header("Location", "/?enable=" + ("knowledge" if url_path == PRIVATE_URL else "board"))
+            self.end_headers()
+        elif not private:
+            self.send_json(404, {"ok": False, "error": NO_PRIVATE_SITE})
+        elif url_path.startswith(PRIVATE_URL + "api/"):
+            # Old libraries wrote public notes into CapaRepo from these endpoints.
+            if url_path.split("/")[-1] in ("sync", "publish", "publish-info", "toggle-visibility"):
+                self.send_json(410, {"ok": False, "error": "請重新整理知識庫並使用新版發布功能。"})
+                return True
+            try:
+                handle_api = load_private_api(private)
+            except Exception as exc:
+                self.send_json(500, {"ok": False, "error": f"KnowRepo 的 serve.py 無法載入：{type(exc).__name__}: {exc}"})
+                return True
+            handle_api(self, self.path[len(PRIVATE_URL) - 1:])
+        elif self.command == "GET":
+            rel = urllib.parse.unquote(url_path[len(PRIVATE_URL):])
+            if rel in ("", "index.html") and (private / "scripts/build-index.py").is_file():
+                # Restored libraries may contain the retired dual-push UI.
+                reader = core.CAPA_ROOT / "templates/knowrepo/index.html"
+                self.send_file(reader if reader.is_file() else private / "index.html", url_path)
+            else:
+                self.serve_folder(private, PRIVATE_URL, url_path)
+        else:
+            self.send_json(404, {"ok": False, "error": "Not found"})
+        return True
 
     def do_GET(self):
         parsed = urllib.parse.urlsplit(self.path)
         url_path = parsed.path
 
-        if self.is_foreign_request():
-            self.send_json(403, {"ok": False, "error": "請從本機管理面板操作。"})
+        if self.refuse_foreign_request() or self.serve_knowledge(url_path):
             return
 
         if url_path in ("/", "/index.html"):
-            raw = HTML_FILE.read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("X-Frame-Options", "DENY")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", str(len(raw)))
-            self.end_headers()
-            self.wfile.write(raw)
+            self.send_file(HTML_FILE, url_path, "DENY")
+            return
+        if url_path in ("/publishing.js", "/publishing.css"):
+            self.send_file(SCRIPT_DIR / url_path[1:], url_path, "DENY")
+            return
+        if url_path == "/knowrepo-setup.js":
+            self.send_file(SCRIPT_DIR / "knowrepo-setup.js", url_path, "DENY")
             return
 
         if url_path == "/api/projects":
@@ -1216,28 +1393,27 @@ class HubHandler(BaseHTTPRequestHandler):
             self.send_json(200, local_audit.audit_local_skills(plugin_skill_map))
             return
 
-        if url_path == "/knowledge" or url_path.startswith("/knowledge/"):
-            self.serve_public_knowledge(url_path)
-            return
-
         self.send_json(404, {"ok": False, "error": "Not found"})
 
+    def do_PATCH(self):
+        if not self.refuse_foreign_request() and not self.serve_knowledge(urllib.parse.urlsplit(self.path).path):
+            self.send_json(404, {"ok": False, "error": "Not found"})
+
     def do_POST(self):
+        url_path = urllib.parse.urlsplit(self.path).path
+        if self.refuse_foreign_request() or self.serve_knowledge(url_path):
+            return
         length = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(length) if length > 0 else b"{}"
-        if self.is_foreign_request():
-            self.send_json(403, {"ok": False, "error": "請從本機管理面板操作。"})
-            return
         try:
             data = json.loads(body.decode("utf-8") or "{}")
         except json.JSONDecodeError:
             self.send_json(400, {"ok": False, "error": "Invalid JSON"})
             return
 
-        url_path = urllib.parse.urlsplit(self.path).path
-
         try:
-            if url_path in ("/api/ai-rules", "/api/skills/update-from-upstream"):
+            if url_path.startswith(("/api/knowrepo/", "/api/publishing/")) or url_path in (
+                    "/api/ai-rules", "/api/auto-start", "/api/skills/update-from-upstream"):
                 host = self.headers.get("Host", "")
                 port = self.server.server_port
                 if (host not in (f"127.0.0.1:{port}", f"localhost:{port}")
@@ -1245,11 +1421,26 @@ class HubHandler(BaseHTTPRequestHandler):
                         or self.headers.get_content_type() != "application/json"):
                     self.send_json(403, {"ok": False, "error": "請從本機管理面板操作。"})
                     return
+            if url_path.startswith("/api/publishing/"):
+                result = publishing.dispatch(url_path.removeprefix("/api/publishing/"), data)
+                self.send_json(200, {"ok": True, **result})
+                return
+            if url_path.startswith("/api/knowrepo/"):
+                result = knowrepo_manager.dispatch(url_path.removeprefix("/api/knowrepo/"), data)
+                self.send_json(200, {"ok": True, **result})
+                return
             if url_path == "/api/ai-rules":
                 if not isinstance(data, dict) or set(data) != {"tool", "action"}:
                     raise ValueError("請指定工具及操作。")
                 ai_rules.update(data["tool"], data["action"])
                 self.send_json(200, {"ok": True, "aiRules": ai_rules.status()})
+                return
+
+            if url_path == "/api/auto-start":
+                state = switch_auto_start(self.server, data.get("on"))
+                self.send_json(200, {"ok": True, "autoStart": state})
+                if state["switching"]:
+                    threading.Thread(target=self.server.shutdown, daemon=True).start()
                 return
 
             # --- 專案掛載管理 ---
@@ -1577,21 +1768,43 @@ def stop_existing_server(port: int) -> None:
         time.sleep(0.1)
 
 
+def responds(url: str) -> bool:
+    try:
+        # 由 launchd 代管時，這個請求會順便啟動服務，外接碟第一次讀取比較慢
+        with urllib.request.urlopen(url, timeout=30):
+            return True
+    except (OSError, http.client.HTTPException):
+        return False
+
+
 def main() -> None:
-    open_browser = "--no-browser" not in sys.argv
-    url = f"http://127.0.0.1:{PORT}/"
+    parser = argparse.ArgumentParser(description="啟動管理面板並開啟網頁")
+    parser.add_argument("--page", choices=("hub", "knowledge", "board"), default="hub", help="要開啟的頁面")
+    parser.add_argument("--no-browser", action="store_true", help="只啟動服務，不開瀏覽器")
+    parser.add_argument("--auto-start-error", default="", help=argparse.SUPPRESS)  # web_service.py 沒裝成功的原因
+    args = parser.parse_args()
+    # KnowRepo 的 .command 才會指定其他頁面，沒接上時不能默默改開公開版
+    if args.page != "hub" and (not get_private_site() or site_pages()[args.page][1].startswith("/?")):
+        sys.exit(NO_PRIVATE_SITE)
+    url = f"http://127.0.0.1:{PORT}{site_pages()[args.page][1]}"
+    open_browser = not args.no_browser
 
     if is_port_open(PORT):
-        print(f"↻ 偵測到舊服務正在執行（port {PORT}），自動重新啟動最新版...")
-        stop_existing_server(PORT)
-        if is_port_open(PORT):
-            print(f"✓ 專案掛載管理面板已在執行中：{url}")
+        # 只是要看其他頁面時沿用執行中的服務，不打斷正在進行的操作
+        reuse = args.page != "hub" and responds(url)
+        if not reuse:
+            print(f"↻ 偵測到舊服務正在執行（port {PORT}），自動重新啟動最新版...")
+            stop_existing_server(PORT)
+        if reuse or is_port_open(PORT):
+            if not reuse and not responds(url):
+                sys.exit(f"無法啟動：port {PORT} 正被其他程式使用。")
+            print(f"✓ 已在執行中：{url}")
             if open_browser:
                 webbrowser.open(url)
             return
 
-    core.migrate_all_local_configs_if_needed()
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), HubHandler)
+    server = LiveServer(("127.0.0.1", PORT))
+    server.auto_start_error = args.auto_start_error
     print(f"🔗 CapaRepo 專案掛載管理已啟動：{url}")
     print("   （按 Ctrl+C 停止服務）")
 
@@ -1600,6 +1813,19 @@ def main() -> None:
 
     try:
         server.serve_forever()
+        while server.switching:  # 在頁面上打開了自動啟動，改由 macOS 代管，不成功就繼續在這裡執行
+            import web_service
+
+            server.server_close()
+            url, error = web_service.try_install(True)
+            if not error:
+                print(f"✓ 之後直接開 {url} 即可，重新開機後也一樣。這個視窗可以關掉。")
+                break
+            print(f"✗ 沒有設定成功：{error}", file=sys.stderr)
+            web_service.wait_for_port(sys.modules[__name__])
+            server = LiveServer(("127.0.0.1", PORT))
+            server.auto_start_error = error
+            server.serve_forever()
     except KeyboardInterrupt:
         print("\n已停止專案掛載管理服務。")
     finally:
