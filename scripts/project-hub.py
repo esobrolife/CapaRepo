@@ -1056,6 +1056,19 @@ class HubHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def is_foreign_request(self) -> bool:
+        # 擋下其他網站與 DNS rebinding 的請求，否則開著的網頁就能操作這個面板
+        host = self.headers.get("Host", "")
+        port = self.server.server_port
+        origin = self.headers.get("Origin")
+        if host not in (f"127.0.0.1:{port}", f"localhost:{port}") or origin not in (None, f"http://{host}"):
+            return True
+        # 別站用 <script> 或 <img> 讀取時沒有 Origin，只能靠這兩個標頭分辨。點連結過來的照常開啟，
+        # 但 iframe 也算這一種，所以 API 不放行
+        site = self.headers.get("Sec-Fetch-Site", "none")
+        opens_page = self.headers.get("Sec-Fetch-Mode") == "navigate" and not self.path.startswith("/api/")
+        return site not in ("none", "same-origin") and not opens_page
+
     def build_state(self) -> dict:
         items = core.read_projects()
         bundles_cfg = core.load_bundles()
@@ -1150,6 +1163,10 @@ class HubHandler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlsplit(self.path)
         url_path = parsed.path
 
+        if self.is_foreign_request():
+            self.send_json(403, {"ok": False, "error": "請從本機管理面板操作。"})
+            return
+
         if url_path in ("/", "/index.html"):
             raw = HTML_FILE.read_bytes()
             self.send_response(200)
@@ -1208,6 +1225,9 @@ class HubHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         length = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(length) if length > 0 else b"{}"
+        if self.is_foreign_request():
+            self.send_json(403, {"ok": False, "error": "請從本機管理面板操作。"})
+            return
         try:
             data = json.loads(body.decode("utf-8") or "{}")
         except json.JSONDecodeError:

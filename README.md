@@ -106,6 +106,7 @@ CapaRepo/
     ├── local_audit.py              # 母目錄專案批次掃描與本機舊 Skills 盤點／納管／安全清理
     ├── plugin_manager.py           # 三家工具官方 Plugin CLI 橋接模組（claude / agy / codex）
     ├── project-hub.py / .html      # 專案掛載、Skills／Bundles 與 Plugins 管理面板（port 8766）
+    ├── web_service.py              # macOS 開網址自動啟動面板與知識庫（launchd，選用）
     ├── setup_links.py              # 跨平台核心掛載腳本（symlink + agy .agent/skills 實體同步）
     ├── validate_repo.py            # 本機與 CI 規範驗證腳本
     └── setup-links.sh              # Shell 薄外殼
@@ -124,6 +125,7 @@ CapaRepo/
    * **macOS**：雙擊 `開啟專案掛載管理.command`
    * **Windows**：雙擊 `開啟專案掛載管理.bat`
    * **Linux / 終端機**：`python3 scripts/project-hub.py`
+   * **macOS 免啟動（選用）**：執行一次 `python3 scripts/web_service.py install`，之後直接開 `http://127.0.0.1:8766/`（有 `KnowRepo` 時還有 `http://127.0.0.1:8765/`）就會自動啟動，閒置 30 分鐘自動結束，重新開機後仍有效。移動儲存庫後要重跑一次，不需要時改用 `uninstall`。
 3. 在「AI 自動讀取 CapaRepo 規則」中，為常用工具按「啟用自動讀取」。若只需要通用規則，開新對話即可。
 4. 需要各專案的技能與補充規則時，依畫面 3 步驟完成收編與掛載。
    * **① 批次建立專案清單**：點 **「🔎 掃描母資料夾加入專案」** 選你的開發總目錄，自動找出全部 Git 專案（並標註內含多少本地 Skills），勾選一次加入。
